@@ -72,9 +72,10 @@ public class TdxTqServiceImpl implements TdxTqService {
     public List<KlineDTO> get_market_data(String code,
                                           PeriodEnum periodEnum,
                                           LocalDate startDate,
-                                          LocalDate endDate) {
+                                          LocalDate endDate,
+                                          DividendTypeEnum dividendTypeEnum) {
 
-        return TdxTqAPI.get_market_data(code, periodEnum, startDate, endDate, DividendTypeEnum.FRONT);
+        return TdxTqAPI.get_market_data(code, periodEnum, startDate, endDate, dividendTypeEnum);
     }
 
 

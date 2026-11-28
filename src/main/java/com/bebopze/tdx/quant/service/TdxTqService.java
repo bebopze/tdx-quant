@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.service;
 
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
+import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
 import com.bebopze.tdx.quant.common.constant.tq.PeriodEnum;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
 import com.bebopze.tdx.quant.common.domain.dto.trade.StockSnapshotKlineDTO;
@@ -37,16 +38,18 @@ public interface TdxTqService {
     /**
      * 获取历史行情数据
      *
-     * @param code       通达信 代码（股票/ETF/板块/期权）
-     * @param periodEnum K线周期
-     * @param startDate  开始日期
-     * @param endDate    结束日期
+     * @param code             通达信 代码（股票/ETF/板块/期权）
+     * @param periodEnum       K线周期
+     * @param startDate        开始日期
+     * @param endDate          结束日期
+     * @param dividendTypeEnum 复权类型
      * @return
      */
     List<KlineDTO> get_market_data(String code,
                                    PeriodEnum periodEnum,
                                    LocalDate startDate,
-                                   LocalDate endDate);
+                                   LocalDate endDate,
+                                   DividendTypeEnum dividendTypeEnum);
 
 
     /**

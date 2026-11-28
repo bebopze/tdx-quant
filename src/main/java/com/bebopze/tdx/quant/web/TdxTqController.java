@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.web;
 
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
+import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
 import com.bebopze.tdx.quant.common.constant.tq.PeriodEnum;
 import com.bebopze.tdx.quant.common.domain.Result;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
@@ -45,7 +46,7 @@ public class TdxTqController {
 
     @Operation(summary = "获取历史行情")
     @GetMapping("/get_market_data")
-    public Result<List<KlineDTO>> get_market_data(@Schema(description = "通达信 代码（股票/ETF/板块/期权，推荐带市场后缀）", example = "600519.SH")
+    public Result<List<KlineDTO>> get_market_data(@Schema(description = "通达信 代码（股票/ETF/板块/期权，推荐带市场后缀[TdxTqMarketEnum]）", example = "600519.SH")
                                                   @RequestParam String code,
 
                                                   @Schema(description = "周期（笔/分钟/日/周/月）", example = "DAY", implementation = PeriodEnum.class)
@@ -55,9 +56,12 @@ public class TdxTqController {
                                                   @RequestParam(required = false) LocalDate startDate,
 
                                                   @Schema(description = "结束日期", example = "")
-                                                  @RequestParam(required = false) LocalDate endDate) {
+                                                  @RequestParam(required = false) LocalDate endDate,
 
-        return Result.SUC(tdxTqService.get_market_data(code, periodEnum, startDate, endDate));
+                                                  @Schema(description = "复权类型（NONE/FRONT/BACK）", example = "", implementation = DividendTypeEnum.class)
+                                                  @RequestParam(required = false, defaultValue = "FRONT") DividendTypeEnum dividendTypeEnum) {
+
+        return Result.SUC(tdxTqService.get_market_data(code, periodEnum, startDate, endDate, dividendTypeEnum));
     }
 
 
@@ -87,5 +91,6 @@ public class TdxTqController {
 
         return Result.SUC(tdxTqService.getAll(stockTypeEnum));
     }
+
 
 }
