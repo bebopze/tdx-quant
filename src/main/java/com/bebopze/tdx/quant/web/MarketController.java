@@ -1,9 +1,11 @@
 package com.bebopze.tdx.quant.web;
 
 import com.bebopze.tdx.quant.common.domain.Result;
+import com.bebopze.tdx.quant.common.domain.dto.market.MarketCycleDTO;
 import com.bebopze.tdx.quant.dal.entity.QaMarketMidCycleDO;
 import com.bebopze.tdx.quant.service.MarketService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,9 +52,28 @@ public class MarketController {
      */
     @Operation(summary = "大盘量化 - info", description = "大盘量化 - info")
     @GetMapping(value = "/marketMidCycle/info")
-    public Result<QaMarketMidCycleDO> marketInfo(@RequestParam(required = false) LocalDate date) {
+    public Result<QaMarketMidCycleDO> marketInfo(@Schema(description = "查询日期（不传 = 今天）")
+                                                 @RequestParam(required = false) LocalDate date) {
+
         date = date == null ? LocalDate.now() : date;
         return Result.SUC(marketService.marketInfo(date));
     }
+
+
+    /**
+     * 查询日期所属的大盘中期周期（底 -> 顶 / 顶 -> 底）
+     *
+     * @param date 查询日期（不传 = 今天）
+     * @return 顶/底枢轴日期；具体指数/ETF/期权高低点由前端在 K 线内二次计算
+     */
+    @Operation(summary = "大盘中期周期 - 当前区间", description = "返回查询日期所属的 底->顶 / 顶->底 枢轴区间")
+    @GetMapping(value = "/marketMidCycle/current")
+    public Result<MarketCycleDTO> currentCycle(@Schema(description = "查询日期（不传 = 今天）")
+                                               @RequestParam(required = false) LocalDate date) {
+
+        date = date == null ? LocalDate.now() : date;
+        return Result.SUC(marketService.currentCycle(date));
+    }
+
 
 }

@@ -864,6 +864,29 @@
             background: var(--border);
         }
 
+        .cycle-note {
+            margin: 2px 0 6px;
+            padding: 5px 7px;
+            border-left: 2px solid var(--gold);
+            background: var(--panel-2);
+            border-radius: 0 5px 5px 0;
+            font: 10px/1.55 var(--mono);
+            color: var(--muted);
+            white-space: normal
+        }
+
+        .cycle-note .up {
+            color: var(--up)
+        }
+
+        .cycle-note .down {
+            color: var(--down)
+        }
+
+        .cycle-note .dim {
+            color: var(--dim)
+        }
+
         #detailChart {
             height: 260px;
             border: 1px solid var(--border);
@@ -1177,6 +1200,7 @@
         <div class="sectitle">合约日K线
             <span class="mono" id="dKlineHint" style="color:var(--muted);font-size:11.5px"></span>
         </div>
+        <div class="cycle-note hidden" id="detailCycle"></div>
         <div id="detailChart"></div>
         <div class="sectitle">说明</div>
         <p style="font-size:12px;color:var(--muted);line-height:1.8;margin:0">
@@ -1212,6 +1236,14 @@
             </li>
             <li><code>GET /api/option/kline?code=</code> — 单合约 K线（详情抽屉）</li>
             <li><code>GET /api/option/tradeDates?underlyingCode=</code> — 交易日历（上一/下一交易日、日期校验）</li>
+            <li><code>GET /api/market/marketMidCycle/current?date=</code> — 当前日期所属大盘中期周期（底→顶 / 顶→底）</li>
+        </ul>
+
+        <h4>周期区间口径</h4>
+        <ul>
+            <li>周期枢轴取自 <code>qa_market_mid_cycle</code>：<code>market_mid_status</code> 1/3 的连续状态块首个交易日，分别作为「底」「顶」枢轴，按底→顶、顶→底交替形成区间。</li>
+            <li>图表在周期区间内二次计算：<b>最低价 / 最高价</b>（K线 low/high）、<b>区间涨跌幅</b>、<b>当前日期收盘价 → 目标价涨跌幅</b>；ETF 与合约 K 线分别计算。</li>
+            <li>黄色虚线为所选日期；绿色/红色区间底色和竖线为当前大盘周期；区间超出已加载 K 线范围时会提示截断，并按需扩展 ETF K 线加载月份。</li>
         </ul>
 
         <h4>行情口径</h4>
@@ -1282,6 +1314,7 @@
             sort: 'asc',
             chartTab: 'etf',
             etfKline: null,
+            cycle: null,            // 大盘中期周期（底->顶 / 顶->底）
             detail: null,           // 当前抽屉合约
             busy: 0,
             autoTimer: null
@@ -1330,6 +1363,7 @@
             dBadge: $('dBadge'),
             dKv: $('dKv'),
             dKlineHint: $('dKlineHint'),
+            detailCycle: $('detailCycle'),
             detailChart: $('detailChart'),
             copyCodeBtn: $('copyCodeBtn'),
             exportCsvBtn: $('exportCsvBtn'),
@@ -1616,16 +1650,34 @@
             return true;
         }
 
-        async function loadEtfKline() {
+        async function loadEtfKline(months) {
             try {
                 S.etfKline = await api('/api/option/underlyingKline', {
                     underlyingCode: S.underlying,
                     date: S.date,
-                    months: 3
+                    months: months || 3
                 });
             } catch (e) {
                 S.etfKline = null;
             }
+        }
+
+        async function loadCycle() {
+            try {
+                S.cycle = await api('/api/market/marketMidCycle/current', {date: S.date});
+            } catch (e) {
+                S.cycle = null;
+            }
+        }
+
+        // 让 ETF K线覆盖完整周期（前后各留 3 个月），最多 36 个月，避免高/低点被截断
+        function cycleMonths(cycle) {
+            if (!cycle || !cycle.startDate || !cycle.endDate) return 3;
+            var d = new Date(S.date + 'T00:00:00');
+            var s = new Date(cycle.startDate + 'T00:00:00');
+            var e = new Date(cycle.endDate + 'T00:00:00');
+            var days = Math.max(Math.abs(d - s) / DAY_MS, Math.abs(d - e) / DAY_MS);
+            return Math.min(36, Math.max(3, Math.ceil(days / 30) + 3));
         }
 
         async function loadAll(silent) {
@@ -1651,8 +1703,10 @@
                 await loadTradeDates();
                 el.dateInput.value = S.date;
 
+                // 先取大盘中期周期，再按周期范围加载标的ETF K线
+                await loadCycle();
                 var ok = await loadTQuote();
-                await loadEtfKline();
+                await loadEtfKline(cycleMonths(S.cycle));
 
                 renderStatus();
                 renderStats();
@@ -1911,6 +1965,259 @@
             return {color: up ? UP : DOWN, color0: up ? UP : DOWN};
         }
 
+        // ------------------------------------------------------------------ 大盘中期周期区间
+
+        function cyclePrice(v) {
+            var n = num(v);
+            return n === null ? '—' : n.toFixed(4);
+        }
+
+        function cyclePct(v) {
+            var n = num(v);
+            return n === null ? '—' : (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+        }
+
+        /**
+         * 在 K 线数据内，按 qa_market_mid_cycle 给出的顶/底枢轴区间，
+         * 二次计算：区间最低/最高、当前收盘、区间涨跌幅、当前收盘到目标价涨跌幅。
+         */
+        function buildCycleOverlay(bars, cycle, selectedDate) {
+            if (!cycle || !cycle.startDate || !cycle.endDate || !bars || !bars.length) return null;
+            var type = cycle.type === 'UP' ? 'UP' : (cycle.type === 'DOWN' ? 'DOWN' : null);
+            if (!type) return null;
+
+            var start = cycle.startDate;
+            var end = cycle.endDate;
+            var inRange = bars.filter(function (b) {
+                return b.date >= start && b.date <= end;
+            });
+            if (!inRange.length) return null;
+
+            var lowBar = null, highBar = null;
+            inRange.forEach(function (b) {
+                var low = num(b.low), high = num(b.high);
+                if (low === null || high === null) return;
+                if (!lowBar || low < num(lowBar.low)) lowBar = b;
+                if (!highBar || high > num(highBar.high)) highBar = b;
+            });
+            if (!lowBar || !highBar) return null;
+
+            var selected = selectedDate || S.date;
+            var currentBar = null;
+            for (var i = bars.length - 1; i >= 0; i--) {
+                if (bars[i].date <= selected) {
+                    currentBar = bars[i];
+                    break;
+                }
+            }
+            if (!currentBar) currentBar = inRange[inRange.length - 1];
+
+            var low = num(lowBar.low);
+            var high = num(highBar.high);
+            var currentClose = num(currentBar.close);
+            if (low === null || high === null || low <= 0 || high <= 0) return null;
+
+            var target = type === 'UP' ? high : low;
+            var rangePct = type === 'UP'
+                ? (high / low - 1) * 100
+                : (low / high - 1) * 100;
+            var currentPct = currentClose === null || currentClose === 0
+                ? null
+                : (target / currentClose - 1) * 100;
+
+            var lowIdx = bars.indexOf(lowBar);
+            var highIdx = bars.indexOf(highBar);
+            var midIdx = bars.length / 2;
+            return {
+                type: type,
+                startDate: start,
+                endDate: end,
+                startLabel: cycle.startLabel || (type === 'UP' ? '底' : '顶'),
+                endLabel: cycle.endLabel || (type === 'UP' ? '顶' : '底'),
+                open: !!cycle.open,
+                lowBar: lowBar,
+                highBar: highBar,
+                currentBar: currentBar,
+                low: low,
+                high: high,
+                currentClose: currentClose,
+                target: target,
+                rangePct: rangePct,
+                currentPct: currentPct,
+                displayStart: inRange[0].date,
+                displayEnd: inRange[inRange.length - 1].date,
+                lowLabelPos: lowIdx > midIdx ? 'left' : 'right',
+                highLabelPos: highIdx > midIdx ? 'left' : 'right',
+                truncatedStart: start < bars[0].date,
+                truncatedEnd: end > bars[bars.length - 1].date
+            };
+        }
+
+        function cycleColor(overlay) {
+            return overlay && overlay.type === 'DOWN' ? DOWN : UP;
+        }
+
+        function cycleGoldColor() {
+            return document.documentElement.getAttribute('data-theme') === 'light' ? '#b8860b' : '#f3c24b';
+        }
+
+        function cycleMutedColor() {
+            return document.documentElement.getAttribute('data-theme') === 'light' ? '#475569' : '#9fb0c6';
+        }
+
+        function cycleSummary(overlay, compact) {
+            if (!overlay) return ['', '', ''];
+            var dir = overlay.type === 'UP'
+                ? (compact ? '底→顶' : '大盘 底→顶')
+                : (compact ? '顶→底' : '大盘 顶→底');
+            var dateSpan = compact
+                ? overlay.startDate.slice(5) + '~' + overlay.endDate.slice(5)
+                : overlay.startDate + ' ~ ' + overlay.endDate;
+            var line1 = dir + ' ' + dateSpan + (overlay.open ? '（进行中）' : '');
+            var line2;
+            if (overlay.type === 'UP') {
+                line2 = compact
+                    ? '区间 ' + cyclePct(overlay.rangePct) + ' · 当前→高 ' + cyclePct(overlay.currentPct)
+                    : '区间最低→最高 ' + cyclePct(overlay.rangePct)
+                        + '　当前收盘→最高 ' + cyclePct(overlay.currentPct);
+            } else {
+                line2 = compact
+                    ? '区间 ' + cyclePct(overlay.rangePct) + ' · 当前→低 ' + cyclePct(overlay.currentPct)
+                    : '区间最高→最低 ' + cyclePct(overlay.rangePct)
+                        + '　当前收盘→最低 ' + cyclePct(overlay.currentPct);
+            }
+            var line3 = (overlay.truncatedStart || overlay.truncatedEnd)
+                ? (compact ? '区间超出K线范围，已截断' : 'K线范围外区间已截断') : '';
+            return [line1, line2, line3];
+        }
+
+        function cycleGraphic(overlay, compact) {
+            if (!overlay) return [];
+            var lines = cycleSummary(overlay, compact);
+            var color = cycleColor(overlay);
+            var font = compact ? 8 : 10;
+            var family = 'ui-monospace, "SF Mono", monospace';
+            var graphic = [
+                {
+                    type: 'text', left: 'center', top: 2,
+                    style: {text: lines[0], fill: color, fontSize: font, fontFamily: family, textAlign: 'center'}
+                },
+                {
+                    type: 'text', left: 'center', top: compact ? 12 : 17,
+                    style: {text: lines[1], fill: cycleMutedColor(), fontSize: font, fontFamily: family, textAlign: 'center'}
+                }
+            ];
+            if (lines[2]) {
+                graphic.push({
+                    type: 'text', left: 'center', top: compact ? 22 : 31,
+                    style: {text: lines[2], fill: cycleMutedColor(), fontSize: compact ? 7 : 9, fontFamily: family, textAlign: 'center'}
+                });
+            }
+            return graphic;
+        }
+
+        function cycleMarkArea(overlay) {
+            if (!overlay) return undefined;
+            var color = overlay.type === 'UP' ? 'rgba(255,77,79,.075)' : 'rgba(23,201,100,.075)';
+            return {
+                silent: true,
+                itemStyle: {color: color},
+                label: {show: false},
+                data: [[{xAxis: overlay.displayStart}, {xAxis: overlay.displayEnd}]]
+            };
+        }
+
+        function cycleMarkPoint(overlay) {
+            if (!overlay) return undefined;
+            var color = cycleColor(overlay);
+            var points = [
+                {
+                    name: '区间最低', coord: [overlay.lowBar.date, overlay.low], value: overlay.low,
+                    symbol: 'circle', symbolSize: 7,
+                    itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
+                    label: {
+                        show: true, position: overlay.lowLabelPos, distance: 6,
+                        formatter: '低 ' + cyclePrice(overlay.low), color: color, fontSize: 10
+                    }
+                },
+                {
+                    name: '区间最高', coord: [overlay.highBar.date, overlay.high], value: overlay.high,
+                    symbol: 'circle', symbolSize: 7,
+                    itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
+                    label: {
+                        show: true, position: overlay.highLabelPos, distance: 6,
+                        formatter: '高 ' + cyclePrice(overlay.high), color: color, fontSize: 10
+                    }
+                }
+            ];
+            return {symbol: 'circle', data: points};
+        }
+
+        function cycleMarkLine(overlay, markDate) {
+            var data = [];
+            var gold = cycleGoldColor();
+            if (markDate) {
+                data.push({
+                    xAxis: markDate,
+                    lineStyle: {color: gold, type: 'dashed', width: 1},
+                    label: {color: gold, fontSize: 10, formatter: '所选日期'}
+                });
+            }
+            if (!overlay) {
+                return {
+                    silent: true, symbol: 'none',
+                    lineStyle: {color: gold, type: 'dashed', width: 1},
+                    label: {color: gold, fontSize: 10, position: 'insideEndTop'},
+                    data: data
+                };
+            }
+            var color = cycleColor(overlay);
+            data.push({
+                xAxis: overlay.displayStart,
+                lineStyle: {color: color, type: 'dashed', width: 1},
+                label: {color: color, fontSize: 10, formatter: overlay.startLabel, position: 'insideEndBottom'}
+            });
+            if (overlay.displayEnd !== overlay.displayStart) {
+                data.push({
+                    xAxis: overlay.displayEnd,
+                    lineStyle: {color: color, type: 'dashed', width: 1},
+                    label: {color: color, fontSize: 10, formatter: overlay.endLabel, position: 'insideEndBottom'}
+                });
+            }
+            data.push({
+                yAxis: overlay.low,
+                lineStyle: {color: gold, type: 'dotted', width: 1},
+                label: {show: false}
+            });
+            data.push({
+                yAxis: overlay.high,
+                lineStyle: {color: gold, type: 'dotted', width: 1},
+                label: {show: false}
+            });
+            return {
+                silent: true, symbol: 'none',
+                lineStyle: {color: gold, type: 'dashed', width: 1},
+                label: {color: gold, fontSize: 10},
+                data: data
+            };
+        }
+
+        function cycleZoom(overlay, dates, defaultStart) {
+            var fallback = {start: defaultStart == null ? 40 : defaultStart, end: 100};
+            if (!overlay || !dates || !dates.length) return fallback;
+            var si = -1, ei = -1;
+            for (var i = 0; i < dates.length; i++) {
+                if (si < 0 && dates[i] >= overlay.displayStart) si = i;
+                if (dates[i] <= overlay.displayEnd) ei = i;
+            }
+            if (si < 0 || ei < si) return fallback;
+            var pad = Math.max(3, Math.round((ei - si) * 0.12));
+            return {
+                start: Math.max(0, ((si - pad) / dates.length) * 100),
+                end: Math.min(100, ((ei + pad + 1) / dates.length) * 100)
+            };
+        }
+
         function renderEtfChart(dto) {
             if (!CH.etf) {
                 CH.etf = echarts.init(el.etfChart, null, {renderer: 'canvas'});
@@ -1960,19 +2267,23 @@
 
             var lastBar = bars[bars.length - 1];
             var markDate = dto.quoteDate || S.date;
+            var overlay = buildCycleOverlay(bars, S.cycle, S.date);
+            var zoom = cycleZoom(overlay, dates, 40);
             var label = (dto.underlyingName || dto.underlyingCode) + ' ' + Number(lastBar.close).toFixed(4);
             var chgPct = dto.changePct == null ? null : Number(dto.changePct);
             el.etfHint.textContent = (dto.underlyingName || dto.underlyingCode || '') + ' · '
-                + (dto.barCount || bars.length) + '根 · ' + (markDate ? markDate : '');
+                + (dto.barCount || bars.length) + '根 · ' + (markDate ? markDate : '')
+                + (overlay ? ' · ' + (overlay.type === 'UP' ? '底→顶' : '顶→底') : '');
 
             CH.etf.clear();
             CH.etf.setOption({
                 animation: false,
                 backgroundColor: 'transparent',
                 grid: [
-                    {left: 52, right: 12, top: 26, height: '58%'},
+                    {left: 52, right: 12, top: overlay ? 68 : 26, height: overlay ? '52%' : '58%'},
                     {left: 52, right: 12, top: '75%', height: '17%'}
                 ],
+                graphic: cycleGraphic(overlay),
                 tooltip: {
                     trigger: 'axis',
                     axisPointer: {type: 'cross', lineStyle: {color: '#3a4a60'}},
@@ -2035,7 +2346,7 @@
                         splitLine: {show: false}
                     }
                 ],
-                dataZoom: [{type: 'inside', xAxisIndex: [0, 1], start: 40, end: 100}],
+                dataZoom: [{type: 'inside', xAxisIndex: [0, 1], start: zoom.start, end: zoom.end}],
                 series: [
                     {
                         name: 'ETF', type: 'candlestick', data: ohlc,
@@ -2043,16 +2354,9 @@
                             color: UP, color0: DOWN,
                             borderColor: UP, borderColor0: DOWN
                         },
-                        markLine: {
-                            silent: true,
-                            symbol: 'none',
-                            lineStyle: {color: '#f3c24b', type: 'dashed', width: 1},
-                            label: {
-                                color: '#f3c24b', fontSize: 10, position: 'insideEndTop', rotate: 0,
-                                formatter: '所选日期'
-                            },
-                            data: markDate ? [{xAxis: markDate}] : []
-                        }
+                        markLine: cycleMarkLine(overlay, markDate),
+                        markArea: cycleMarkArea(overlay),
+                        markPoint: cycleMarkPoint(overlay)
                     },
                     {
                         name: 'MA5', type: 'line', data: ma(5), smooth: true, symbol: 'none',
@@ -2222,11 +2526,10 @@
             }
 
             var bars = dto.klineList || [];
-            el.dKlineHint.textContent = bars.length
-                ? (bars.length + ' 根 · ' + bars[0].date + ' ~ ' + bars[bars.length - 1].date)
-                : '无K线数据';
-
             if (!bars.length) {
+                el.dKlineHint.textContent = '无K线数据';
+                el.detailCycle.innerHTML = '';
+                el.detailCycle.classList.add('hidden');
                 CH.detail.clear();
                 return;
             }
@@ -2245,12 +2548,32 @@
             });
 
             var markDate = q && q.barDate ? q.barDate : null;
+            var overlay = buildCycleOverlay(bars, S.cycle, markDate || S.date);
+            var zoom = cycleZoom(overlay, dates, 0);
+            el.dKlineHint.textContent = bars.length
+                ? (bars.length + ' 根 · ' + bars[0].date + ' ~ ' + bars[bars.length - 1].date
+                    + (overlay ? ' · ' + (overlay.type === 'UP' ? '底→顶' : '顶→底') : ''))
+                : '无K线数据';
+
+            if (overlay) {
+                var lines = cycleSummary(overlay, true);
+                el.detailCycle.innerHTML = '<span class="' + (overlay.type === 'UP' ? 'up' : 'down') + '">'
+                    + esc(lines[0]) + '</span><br><span>' + esc(lines[1]) + '</span>'
+                    + (lines[2] ? '<br><span class="dim">' + esc(lines[2]) + '</span>' : '');
+                el.detailCycle.classList.remove('hidden');
+            } else {
+                el.detailCycle.innerHTML = '';
+                el.detailCycle.classList.add('hidden');
+            }
 
             CH.detail.clear();
             CH.detail.setOption({
                 animation: false,
                 backgroundColor: 'transparent',
-                grid: [{left: 52, right: 12, top: 16, height: '56%'}, {left: 52, right: 12, top: '74%', height: '18%'}],
+                grid: [
+                    {left: 52, right: 12, top: 16, height: '56%'},
+                    {left: 52, right: 12, top: '74%', height: '18%'}
+                ],
                 tooltip: {
                     trigger: 'axis',
                     axisPointer: {type: 'cross', lineStyle: {color: '#3a4a60'}},
@@ -2304,17 +2627,14 @@
                         splitLine: {show: false}
                     }
                 ],
-                dataZoom: [{type: 'inside', xAxisIndex: [0, 1]}],
+                dataZoom: [{type: 'inside', xAxisIndex: [0, 1], start: zoom.start, end: zoom.end}],
                 series: [
                     {
                         name: '合约', type: 'candlestick', data: ohlc,
                         itemStyle: {color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN},
-                        markLine: {
-                            silent: true, symbol: 'none',
-                            lineStyle: {color: '#f3c24b', type: 'dashed'},
-                            label: {color: '#f3c24b', fontSize: 9, rotate: 0, formatter: '所选日期'},
-                            data: markDate ? [{xAxis: markDate}] : []
-                        }
+                        markLine: cycleMarkLine(overlay, markDate),
+                        markArea: cycleMarkArea(overlay),
+                        markPoint: cycleMarkPoint(overlay)
                     },
                     {name: '成交量', type: 'bar', data: vols, xAxisIndex: 1, yAxisIndex: 1, barWidth: '60%'}
                 ]

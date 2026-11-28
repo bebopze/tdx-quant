@@ -1,18 +1,23 @@
 package com.bebopze.tdx.quant.service.impl;
 
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.domain.dto.market.MarketCycleDTO;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.dal.entity.QaMarketMidCycleDO;
 import com.bebopze.tdx.quant.dal.service.IQaMarketMidCycleService;
 import com.bebopze.tdx.quant.parser.tdxdata.MarketReportParser;
 import com.bebopze.tdx.quant.service.MarketService;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -62,6 +67,101 @@ public class MarketServiceImpl implements MarketService {
 
 
         return entity;
+    }
+
+
+    @Override
+    public MarketCycleDTO currentCycle(LocalDate date) {
+        LocalDate queryDate = date == null ? LocalDate.now() : date;
+
+
+        List<QaMarketMidCycleDO> rows = qaMarketMidCycleService.list()
+                                                               .stream()
+                                                               .filter(e -> e.getDate() != null && e.getMarketMidStatus() != null)
+                                                               .sorted(Comparator.comparing(QaMarketMidCycleDO::getDate))
+                                                               .toList();
+        if (CollectionUtils.isEmpty(rows)) {
+            return null;
+        }
+
+
+        // 顶/底枢轴 = 每个连续 1（底部）/ 3（顶部）状态块的首个交易日。
+        List<Pivot> pivots = new ArrayList<>();
+        Integer lastPivotStatus = null;
+        for (QaMarketMidCycleDO row : rows) {
+            int status = row.getMarketMidStatus();
+            if (status != 1 && status != 3) {
+                continue;
+            }
+            if (lastPivotStatus == null || lastPivotStatus != status) {
+                pivots.add(new Pivot(row.getDate(), status));
+                lastPivotStatus = status;
+            }
+        }
+
+        if (CollectionUtils.isEmpty(pivots)) {
+            return null;
+        }
+
+
+        QaMarketMidCycleDO selected = null;
+        for (QaMarketMidCycleDO row : rows) {
+            if (!row.getDate().isAfter(queryDate)) {
+                selected = row;
+            } else {
+                break;
+            }
+        }
+        if (selected == null) {
+            return null;
+        }
+
+
+        // 区间：底->顶 / 顶->底；start 包含、end 不包含。
+        // 查询日恰好是枢轴时，优先作为新周期的起点（底->顶 或 顶->底）。
+        for (int i = 0; i < pivots.size() - 1; i++) {
+            Pivot start = pivots.get(i);
+            Pivot end = pivots.get(i + 1);
+            if (start.status == end.status) {
+                continue;
+            }
+            if (!queryDate.isBefore(start.date) && queryDate.isBefore(end.date)) {
+                return buildCycle(queryDate, selected, start, end.date, false);
+            }
+        }
+
+
+        // 最后一个枢轴之后：进行中周期，结束日暂取查询日。
+        Pivot last = pivots.get(pivots.size() - 1);
+        if (!queryDate.isBefore(last.date)) {
+            return buildCycle(queryDate, selected, last, queryDate, true);
+        }
+
+
+        return null;
+    }
+
+    private MarketCycleDTO buildCycle(LocalDate queryDate,
+                                      QaMarketMidCycleDO selected,
+                                      Pivot start,
+                                      LocalDate endDate,
+                                      boolean open) {
+
+
+        MarketCycleDTO dto = new MarketCycleDTO();
+
+        dto.setDate(queryDate);
+        dto.setStatus(selected == null ? null : selected.getMarketMidStatus());
+        dto.setType(start.status == 1 ? "UP" : "DOWN");
+        dto.setStartDate(start.date);
+        dto.setEndDate(endDate);
+        dto.setStartLabel(start.status == 1 ? "底" : "顶");
+        dto.setEndLabel(open ? "当前" : (start.status == 1 ? "顶" : "底"));
+        dto.setOpen(open);
+        dto.setLowDay(selected == null ? null : selected.getMarketLowDay());
+        dto.setHighDay(selected == null ? null : selected.getMarketHighDay());
+
+        return dto;
     }
 
 
@@ -195,6 +295,19 @@ public class MarketServiceImpl implements MarketService {
 
         return NumUtil.double2Decimal(positionPct);
     }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    @AllArgsConstructor
+    private static class Pivot {
+        private final LocalDate date;
+        private final int status;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
 
 
 }
