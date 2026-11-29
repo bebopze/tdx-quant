@@ -95,14 +95,17 @@ public class LdayParser {
 
 
     public static List<LdayDTO> parseByStockCode(String stockCode) {
-        return parseByStockCode(stockCode, UpdateTypeEnum.HIS.days, DividendTypeEnum.FRONT);
+        return parseByStockCode(stockCode, UpdateTypeEnum.HIS.days, DividendTypeEnum.FRONT, null);
     }
 
 
-    public static List<LdayDTO> parseByStockCode(String stockCode, int nd, DividendTypeEnum dividendTypeEnum) {
+    public static List<LdayDTO> parseByStockCode(String stockCode,
+                                                 int nd,
+                                                 DividendTypeEnum dividendTypeEnum,
+                                                 LocalDate startDate) {
 
         // xx.lday 文件   ->   解析
-        List<LdayDTO> dtoList = exec_parseByStockCode(stockCode, nd, dividendTypeEnum);
+        List<LdayDTO> dtoList = exec_parseByStockCode(stockCode, nd, dividendTypeEnum, startDate);
 
         // 每日股本（流通股本、总股本、换手率）
         fill_gbInfo(stockCode, dtoList);
@@ -121,10 +124,12 @@ public class LdayParser {
      * @param stockCode        证券代码
      * @param nd
      * @param dividendTypeEnum
+     * @param startDate
      * @return
      */
     @SneakyThrows
-    public static List<LdayDTO> exec_parseByStockCode(String stockCode, int nd, DividendTypeEnum dividendTypeEnum) {
+    public static List<LdayDTO> exec_parseByStockCode(String stockCode, int nd, DividendTypeEnum dividendTypeEnum,
+                                                      LocalDate startDate) {
 
 
         String filePath = stockFilePath__lday(stockCode);
@@ -168,12 +173,13 @@ public class LdayParser {
 
             // TQ   -替换->   无 导出txt
             if (CollectionUtils.isEmpty(txt__dtoList) || ListUtil.size(txt__dtoList) < ListUtil.size(lday__dtoList)) {
-                log.info("txt__dtoList 为空 / txt_size[{}] < lday_size[{}]，使用 TQ API 获取数据 - start     >>>     code : {} , txt__dtoList : {} ",
+                log.info("txt__dtoList 为空 / txt_size[{}] < lday_size[{}]，使用 TQ API 获取数据 - start     >>>     code : {} , txt__dtoList : {}",
                          ListUtil.size(txt__dtoList), ListUtil.size(lday__dtoList), stockCode, ListUtil.size(txt__dtoList));
 
 
                 // 交易日（250） -> 自然日（365 [ -> 390 多给出几天的弹性空间 ]）
-                LocalDate kline__start_date = DateTimeUtil.max(KLINE_START_DATE, LocalDate.now().minusDays(nd * 390 / 250));
+                startDate = startDate == null ? KLINE_START_DATE : startDate;
+                LocalDate kline__start_date = DateTimeUtil.max(startDate, LocalDate.now().minusDays(nd * 390 / 250));
                 // LocalDate kline__start_date = KLINE_START_DATE;
 
 

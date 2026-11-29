@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -583,7 +584,9 @@ public class KlineServiceImpl implements KlineService {
 
 
         // 通达信   本地读取   ->   不复权（期权回测 -> 必须用 不复权）
-        List<String> klines = klinesFromTdx(optionUnderlyingCode, UpdateTypeEnum.HIS, DividendTypeEnum.NONE);
+        // 首个ETF期权（2015-2-9   上证50ETF华夏）
+        LocalDate ouKline__startDate = LocalDate.of(2015, 1, 1);
+        List<String> klines = klinesFromTdx(optionUnderlyingCode, UpdateTypeEnum.HIS, DividendTypeEnum.NONE, ouKline__startDate);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -1229,16 +1232,18 @@ public class KlineServiceImpl implements KlineService {
 
     private List<String> klinesFromTdx(String stockCode, UpdateTypeEnum updateTypeEnum) {
         // 前复权（默认）
-        return klinesFromTdx(stockCode, updateTypeEnum, DividendTypeEnum.FRONT);
+        return klinesFromTdx(stockCode, updateTypeEnum, DividendTypeEnum.FRONT, null);
     }
 
 
     private List<String> klinesFromTdx(String stockCode,
                                        UpdateTypeEnum updateTypeEnum,
-                                       DividendTypeEnum dividendTypeEnum) {
+                                       DividendTypeEnum dividendTypeEnum,
+                                       LocalDate startDate) {
+
 
         // 个股 - K线数据
-        List<LdayParser.LdayDTO> ldayDTOList = LdayParser.parseByStockCode(stockCode, updateTypeEnum.days, dividendTypeEnum);
+        List<LdayParser.LdayDTO> ldayDTOList = LdayParser.parseByStockCode(stockCode, updateTypeEnum.days, dividendTypeEnum, startDate);
 
 
         List<String> klines = Lists.newArrayList();
