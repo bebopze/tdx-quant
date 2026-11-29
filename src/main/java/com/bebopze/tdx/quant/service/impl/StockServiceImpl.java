@@ -92,7 +92,7 @@ public class StockServiceImpl implements StockService {
 
 
     @Override
-    public BaseStockDTO info(String stockCode, Integer updateType) {
+    public BaseStockDTO info(String stockCode, Integer updateType, boolean isOptionUnderlying) {
 
 
         // 默认使用 ALL_RANGE（读取全部 nd + his）
@@ -105,7 +105,7 @@ public class StockServiceImpl implements StockService {
         BaseStockDO entity = new BaseStockDO();
 
 
-        if (StockTypeEnum.isStock(stockCode)) {
+        if (!isOptionUnderlying && StockTypeEnum.isStock(stockCode)) {
 
             entity = baseStockService.getByCodeAndUpdateType(stockCode, updateType);
 

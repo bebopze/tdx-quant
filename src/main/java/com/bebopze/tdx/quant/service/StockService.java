@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.service;
 
+import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
 import com.bebopze.tdx.quant.common.domain.dto.base.BaseStockDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.StockBlockInfoDTO;
 import com.bebopze.tdx.quant.common.domain.tq.SimpleStockDTO;
@@ -29,9 +30,10 @@ public interface StockService {
      *
      * @param stockCode
      * @param updateType
+     * @param isOptionUnderlying
      * @return
      */
-    BaseStockDTO info(String stockCode, Integer updateType);
+    BaseStockDTO info(String stockCode, Integer updateType, boolean isOptionUnderlying);
 
 
     /**

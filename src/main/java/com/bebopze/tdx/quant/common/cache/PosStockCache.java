@@ -66,7 +66,7 @@ public class PosStockCache {
 
     private PosStockCache refreshStock(String stockCode) {
         PosStockCache dto = new PosStockCache();
-        dto.setBaseStockDTO(stockService.info(stockCode, UpdateTypeEnum.ALL_RANGE.type));
+        dto.setBaseStockDTO(stockService.info(stockCode, UpdateTypeEnum.ALL_RANGE.type, false));
         dto.setStockBlockInfoDTO(stockService.blockInfo(stockCode));
         return dto;
     }

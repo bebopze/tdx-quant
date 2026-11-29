@@ -65,9 +65,13 @@ public class StockController {
                                      @RequestParam String stockCode,
 
                                      @Schema(description = "行情字段 读取类型：1-近N日更新（nd）；2-历史更新（his）；3-全部更新（nd+his）", example = "3")
-                                     @RequestParam(required = false, defaultValue = "3") int updateType) {
+                                     @RequestParam(required = false, defaultValue = "3") int updateType,
 
-        return Result.SUC(stockService.info(stockCode, updateType));
+                                     @Schema(description = "是否期权标的", example = "false")
+                                     @RequestParam(required = false, defaultValue = "false") boolean isOptionUnderlying) {
+
+
+        return Result.SUC(stockService.info(stockCode, updateType, isOptionUnderlying));
     }
 
 
