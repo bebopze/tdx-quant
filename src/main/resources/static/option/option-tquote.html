@@ -864,27 +864,162 @@
             background: var(--border);
         }
 
-        .cycle-note {
-            margin: 2px 0 6px;
-            padding: 5px 7px;
-            border-left: 2px solid var(--gold);
-            background: var(--panel-2);
-            border-radius: 0 5px 5px 0;
-            font: 10px/1.55 var(--mono);
-            color: var(--muted);
+        /* 企业级周期 K-V（方案 A：中性标签 + 语义数值 + 单一周期强调色） */
+        .cycle-kv {
+            margin: 2px 0 8px;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 8px 8px 0;
+            background: linear-gradient(90deg, rgba(47, 129, 247, .075), transparent 62%);
             white-space: normal
         }
 
-        .cycle-note .up {
+        .cycle-kv.long {
+            border-left-color: var(--up);
+            background: linear-gradient(90deg, rgba(217, 43, 43, .065), transparent 62%)
+        }
+
+        .cycle-kv.short {
+            border-left-color: var(--down);
+            background: linear-gradient(90deg, rgba(15, 143, 77, .065), transparent 62%)
+        }
+
+        .cycle-kv.hidden {
+            display: none
+        }
+
+        .cycle-kv-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 8px
+        }
+
+        .cycle-k {
+            font-size: 10.5px;
+            color: var(--muted);
+            font-weight: 500
+        }
+
+        .cycle-badge {
+            display: inline-flex;
+            align-items: center;
+            height: 18px;
+            padding: 0 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(47, 129, 247, .28);
+            background: rgba(47, 129, 247, .10);
+            color: var(--accent);
+            font: 700 10px/1 var(--mono);
+            letter-spacing: .02em;
+            white-space: nowrap
+        }
+
+        .cycle-badge.long {
+            color: var(--up);
+            border-color: rgba(217, 43, 43, .28);
+            background: rgba(217, 43, 43, .08)
+        }
+
+        .cycle-badge.short {
+            color: var(--down);
+            border-color: rgba(15, 143, 77, .28);
+            background: rgba(15, 143, 77, .08)
+        }
+
+        .cycle-badge.hidden {
+            display: none
+        }
+
+        .cycle-date {
+            font: 10px/1.4 var(--mono);
+            color: var(--muted)
+        }
+
+        .cycle-kv-head .cycle-date {
+            white-space: nowrap
+        }
+
+        .cycle-open {
+            color: var(--gold);
+            font-size: 10px;
+            font-weight: 600
+        }
+
+        .cycle-kv-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 5px;
+            margin-top: 7px
+        }
+
+        .cycle-kv-item {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            min-width: 0;
+            white-space: nowrap
+        }
+
+        .cycle-kv-item .cycle-k {
+            flex: 0 0 auto
+        }
+
+        .cycle-kv-item .cycle-v {
+            flex: 0 0 auto
+        }
+
+        .cycle-v {
+            font: 600 13px/1.25 var(--mono);
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap
+        }
+
+        .cycle-v.up {
             color: var(--up)
         }
 
-        .cycle-note .down {
+        .cycle-v.down {
             color: var(--down)
         }
 
-        .cycle-note .dim {
+        .cycle-v.dim {
             color: var(--dim)
+        }
+
+        .cycle-kv-foot {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 3px;
+            margin-top: 8px;
+            padding-top: 7px;
+            border-top: 1px solid var(--border)
+        }
+
+        .cycle-kv-foot > span {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 5px;
+            min-width: 0
+        }
+
+        .cycle-kv-foot .v {
+            font: 600 11px/1.3 var(--mono);
+            color: var(--text);
+            font-variant-numeric: tabular-nums
+        }
+
+        .cycle-kv-note {
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 1.45
+        }
+
+        .cycle-kv-note.warn {
+            color: var(--gold)
         }
 
         #detailChart {
@@ -1199,8 +1334,9 @@
         <div class="kv" id="dKv"></div>
         <div class="sectitle">合约日K线
             <span class="mono" id="dKlineHint" style="color:var(--muted);font-size:11.5px"></span>
+            <span class="cycle-badge hidden" id="dCycleBadge"></span>
         </div>
-        <div class="cycle-note hidden" id="detailCycle"></div>
+        <div class="cycle-kv hidden" id="detailCycle"></div>
         <div id="detailChart"></div>
         <div class="sectitle">说明</div>
         <p style="font-size:12px;color:var(--muted);line-height:1.8;margin:0">
@@ -1375,6 +1511,7 @@
             dBadge: $('dBadge'),
             dKv: $('dKv'),
             dKlineHint: $('dKlineHint'),
+            dCycleBadge: $('dCycleBadge'),
             detailCycle: $('detailCycle'),
             detailChart: $('detailChart'),
             copyCodeBtn: $('copyCodeBtn'),
@@ -2115,6 +2252,10 @@
             return overlay && overlay.type === 'DOWN' ? DOWN : UP;
         }
 
+        function cycleAccent() {
+            return document.documentElement.getAttribute('data-theme') === 'light' ? '#1F6FEB' : '#2F81F7';
+        }
+
         function cycleGoldColor() {
             return document.documentElement.getAttribute('data-theme') === 'light' ? '#b8860b' : '#f3c24b';
         }
@@ -2594,6 +2735,79 @@
             renderDetailChart(dto, q);
         }
 
+        function cycleValueClass(v) {
+            if (v === null || v === undefined) return 'dim';
+            return v > 0 ? 'up' : (v < 0 ? 'down' : 'dim');
+        }
+
+        function renderDetailCycle(overlay) {
+            if (!overlay) {
+                el.dCycleBadge.textContent = '';
+                el.dCycleBadge.classList.remove('long', 'short');
+                el.dCycleBadge.classList.add('hidden');
+                el.detailCycle.innerHTML = '';
+                el.detailCycle.classList.remove('long', 'short');
+                el.detailCycle.classList.add('hidden');
+                return;
+            }
+
+            var isUp = overlay.type === 'UP';
+            var dir = isUp ? '底→顶' : '顶→底';
+            var dirText = dir + (isUp ? ' · 做多' : ' · 做空');
+            var dirClass = isUp ? 'long' : 'short';
+            var rangeLabel = isUp ? '区间最大涨幅' : '区间最大跌幅';
+            var targetLabel = isUp ? '当前→后续最高' : '当前→后续最低';
+
+            el.dCycleBadge.textContent = dirText;
+            el.dCycleBadge.classList.remove('long', 'short');
+            el.dCycleBadge.classList.add(dirClass);
+            el.dCycleBadge.classList.remove('hidden');
+
+            var rangeVal = overlay.rangePct === null ? '—' : cyclePct(overlay.rangePct);
+            var currentVal = overlay.currentPct === null ? '—' : cyclePct(overlay.currentPct);
+            var rangeCls = cycleValueClass(overlay.rangePct);
+            var currentCls = cycleValueClass(overlay.currentPct);
+
+            var foot = '';
+            if (overlay.lowBar && overlay.highBar) {
+                var firstLabel = isUp ? '区间低点' : '区间高点';
+                var secondLabel = isUp ? '区间高点' : '区间低点';
+                var firstBar = isUp ? overlay.lowBar : overlay.highBar;
+                var secondBar = isUp ? overlay.highBar : overlay.lowBar;
+                var firstVal = isUp ? overlay.low : overlay.high;
+                var secondVal = isUp ? overlay.high : overlay.low;
+                foot = '<div class="cycle-kv-foot">'
+                    + '<span><span class="cycle-k">' + firstLabel + '</span><span class="v">' + cyclePrice(firstVal) + '</span><span class="cycle-date">' + esc(firstBar.date) + '</span></span>'
+                    + '<span><span class="cycle-k">' + secondLabel + '</span><span class="v">' + cyclePrice(secondVal) + '</span><span class="cycle-date">' + esc(secondBar.date) + '</span></span>'
+                    + '</div>';
+            }
+
+            var notes = [];
+            if (overlay.open) notes.push('周期进行中，终点暂取所选日期');
+            if (overlay.truncatedStart || overlay.truncatedEnd) notes.push('区间超出已加载K线范围，已截断');
+            if (!overlay.lowBar) notes.push(isUp ? '区间内无有效的先低→后高组合' : '区间内无有效的先高→后低组合');
+
+            var noteHtml = notes.length
+                ? '<div class="cycle-kv-note warn">' + notes.map(esc).join(' · ') + '</div>'
+                : '';
+
+            el.detailCycle.classList.remove('long', 'short');
+            el.detailCycle.classList.add(dirClass);
+            el.detailCycle.innerHTML = '<div class="cycle-kv-head">'
+                + '<span class="cycle-k">周期</span>'
+                + '<span class="cycle-badge ' + dirClass + '">' + dirText + '</span>'
+                + '<span class="cycle-date">' + esc(overlay.startDate) + ' ~ ' + esc(overlay.endDate) + '</span>'
+                + (overlay.open ? '<span class="cycle-open">进行中</span>' : '')
+                + '</div>'
+                + '<div class="cycle-kv-grid">'
+                + '<div class="cycle-kv-item"><span class="cycle-k">' + rangeLabel + '</span><span class="cycle-v ' + rangeCls + '">' + esc(rangeVal) + '</span></div>'
+                + '<div class="cycle-kv-item"><span class="cycle-k">' + targetLabel + '</span><span class="cycle-v ' + currentCls + '">' + esc(currentVal) + '</span></div>'
+                + '</div>'
+                + foot
+                + noteHtml;
+            el.detailCycle.classList.remove('hidden');
+        }
+
         function renderDetailChart(dto, q) {
             if (!CH.detail) {
                 CH.detail = echarts.init(el.detailChart, null, {renderer: 'canvas'});
@@ -2602,7 +2816,11 @@
             var bars = dto.klineList || [];
             if (!bars.length) {
                 el.dKlineHint.textContent = '无K线数据';
+                el.dCycleBadge.textContent = '';
+                el.dCycleBadge.classList.remove('long', 'short');
+                el.dCycleBadge.classList.add('hidden');
                 el.detailCycle.innerHTML = '';
+                el.detailCycle.classList.remove('long', 'short');
                 el.detailCycle.classList.add('hidden');
                 CH.detail.clear();
                 return;
@@ -2625,20 +2843,10 @@
             var overlay = buildCycleOverlay(bars, S.cycle, markDate || S.date);
             var zoom = cycleZoom(overlay, dates, 0);
             el.dKlineHint.textContent = bars.length
-                ? (bars.length + ' 根 · ' + bars[0].date + ' ~ ' + bars[bars.length - 1].date
-                    + (overlay ? ' · ' + (overlay.type === 'UP' ? '底→顶' : '顶→底') : ''))
+                ? (bars.length + ' 根 · ' + bars[0].date + ' ~ ' + bars[bars.length - 1].date)
                 : '无K线数据';
 
-            if (overlay) {
-                var lines = cycleSummary(overlay, true);
-                el.detailCycle.innerHTML = '<span class="' + (overlay.type === 'UP' ? 'up' : 'down') + '">'
-                    + esc(lines[0]) + '</span><br><span>' + esc(lines[1]) + '</span>'
-                    + (lines[2] ? '<br><span class="dim">' + esc(lines[2]) + '</span>' : '');
-                el.detailCycle.classList.remove('hidden');
-            } else {
-                el.detailCycle.innerHTML = '';
-                el.detailCycle.classList.add('hidden');
-            }
+            renderDetailCycle(overlay);
 
             CH.detail.clear();
             CH.detail.setOption({
