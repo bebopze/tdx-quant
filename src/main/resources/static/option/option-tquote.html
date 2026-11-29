@@ -1400,6 +1400,9 @@
             <li>「当前收盘 → 后续最高/最低」只取所选日期之后的 K 线；如果最高/最低已经发生在当前日期之前，显示
                 <code>—</code>，不会把历史价格当成未来收益。
             </li>
+            <li><b>标的K线均线</b>按通达信公式：MA10 黄、MA20 洋红虚线、MA50 绿、MA100 灰、MA250 青；MA5 / MA30 / MA60 / MA120
+                / MA200 为 NODRAW，不在主图绘制。
+            </li>
             <li>黄色虚线为所选日期；绿色/红色区间底色和竖线为当前大盘周期；区间超出已加载 K 线范围时会提示截断，并按需扩展
                 ETF K 线加载月份。
             </li>
@@ -1455,6 +1458,16 @@
         var THEME_KEY = 'tdx.option.tquote.theme';
         var UP = '#ff4d4f', DOWN = '#17c964';
         var DAY_MS = 86400000;
+
+        // 通达信主图均线：只绘制非 NODRAW 的 MA
+        // MA10 黄 / MA20 洋红虚线 / MA50 绿 / MA100 灰 / MA250 青
+        var MA_LINES = [
+            {n: 10, color: '#FFFF00', type: 'solid'},
+            {n: 20, color: '#FF00FF', type: 'dotted'},
+            {n: 50, color: '#00FF00', type: 'solid'},
+            {n: 100, color: '#808080', type: 'solid'},
+            {n: 250, color: '#00FFFF', type: 'solid'}
+        ];
 
         var DEFAULT_UNDERLYING = '510300';
         var AUTO_REFRESH_MS = 60000;
@@ -2633,14 +2646,18 @@
                         markArea: cycleMarkArea(overlay),
                         markPoint: cycleMarkPoint(overlay, selectedPoint)
                     },
-                    {
-                        name: 'MA5', type: 'line', data: ma(5), smooth: true, symbol: 'none',
-                        lineStyle: {width: 1, color: '#f3c24b', opacity: .8}
-                    },
-                    {
-                        name: 'MA20', type: 'line', data: ma(20), smooth: true, symbol: 'none',
-                        lineStyle: {width: 1, color: '#2f81f7', opacity: .8}
-                    },
+                    ...MA_LINES.map(function (m) {
+                        return {
+                            name: 'MA' + m.n,
+                            type: 'line',
+                            data: ma(m.n),
+                            smooth: false,
+                            symbol: 'none',
+                            connectNulls: false,
+                            lineStyle: {width: 1, color: m.color, type: m.type, opacity: .9},
+                            emphasis: {lineStyle: {width: 1.5}}
+                        };
+                    }),
                     {
                         name: '成交量', type: 'bar', data: vols, xAxisIndex: 1, yAxisIndex: 1,
                         barWidth: '60%'
