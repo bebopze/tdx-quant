@@ -866,8 +866,8 @@
 
         /* 企业级周期 K-V（方案 A：中性标签 + 语义数值 + 单一周期强调色） */
         .cycle-kv {
-            margin: 2px 0 8px;
-            padding: 8px 10px;
+            margin: 2px 0 6px;
+            padding: 6px 9px;
             border: 1px solid var(--border);
             border-left: 3px solid var(--accent);
             border-radius: 0 8px 8px 0;
@@ -897,7 +897,7 @@
         }
 
         .cycle-k {
-            font-size: 10.5px;
+            font-size: 10px;
             color: var(--muted);
             font-weight: 500
         }
@@ -933,7 +933,7 @@
         }
 
         .cycle-date {
-            font: 10px/1.4 var(--mono);
+            font: 9.5px/1.4 var(--mono);
             color: var(--muted)
         }
 
@@ -948,16 +948,19 @@
         }
 
         .cycle-kv-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: 5px;
-            margin-top: 7px
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: baseline;
+            gap: 16px;
+            margin-top: 4px;
+            overflow: hidden
         }
 
         .cycle-kv-item {
             display: flex;
             align-items: baseline;
-            gap: 10px;
+            flex: 0 1 auto;
+            gap: 6px;
             min-width: 0;
             white-space: nowrap
         }
@@ -967,7 +970,8 @@
         }
 
         .cycle-kv-item .cycle-v {
-            flex: 0 0 auto
+            flex: 0 0 auto;
+            font-size: 12.5px
         }
 
         .cycle-v {
@@ -990,25 +994,32 @@
         }
 
         .cycle-kv-foot {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: 3px;
-            margin-top: 8px;
-            padding-top: 7px;
-            border-top: 1px solid var(--border)
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: baseline;
+            gap: 14px;
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px solid var(--border);
+            overflow: hidden
         }
 
         .cycle-kv-foot > span {
             display: inline-flex;
             align-items: baseline;
-            gap: 5px;
-            min-width: 0
+            gap: 4px;
+            min-width: 0;
+            white-space: nowrap
         }
 
         .cycle-kv-foot .v {
-            font: 600 11px/1.3 var(--mono);
+            font: 600 10.5px/1.3 var(--mono);
             color: var(--text);
             font-variant-numeric: tabular-nums
+        }
+
+        .cycle-kv-foot .cycle-date {
+            font-size: 9px
         }
 
         .cycle-kv-note {
@@ -2338,40 +2349,88 @@
             };
         }
 
-        function cycleMarkPoint(overlay) {
-            if (!overlay || !overlay.lowBar || !overlay.highBar || overlay.low === null || overlay.high === null) return undefined;
-            var color = cycleColor(overlay);
-            var points = [
-                {
-                    name: '区间最低', coord: [overlay.lowBar.date, overlay.low], value: overlay.low,
-                    symbol: 'circle', symbolSize: 7,
-                    itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
-                    label: {
-                        show: true, position: overlay.lowLabelPos, distance: 6,
-                        formatter: '低 ' + cyclePrice(overlay.low), color: color, fontSize: 10
-                    }
-                },
-                {
-                    name: '区间最高', coord: [overlay.highBar.date, overlay.high], value: overlay.high,
-                    symbol: 'circle', symbolSize: 7,
-                    itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
-                    label: {
-                        show: true, position: overlay.highLabelPos, distance: 6,
-                        formatter: '高 ' + cyclePrice(overlay.high), color: color, fontSize: 10
-                    }
+        function selectedClosePoint(bars, selectedDate, fallbackClose) {
+            if (!bars || !bars.length || !selectedDate) return null;
+            var bar = null;
+            for (var i = 0; i < bars.length; i++) {
+                if (bars[i].date <= selectedDate) bar = bars[i];
+                else break;
+            }
+            if (!bar) return null;
+            var close = num(bar.close);
+            if (close === null) close = num(fallbackClose);
+            if (close === null) return null;
+            var idx = bars.indexOf(bar);
+            return {
+                name: '所选日期收盘',
+                coord: [bar.date, close],
+                value: close,
+                symbol: 'circle',
+                symbolSize: 7,
+                itemStyle: {color: cycleGoldColor(), borderColor: '#fff', borderWidth: 1},
+                label: {
+                    show: true,
+                    position: idx < bars.length / 2 ? 'right' : 'left',
+                    distance: 7,
+                    formatter: '所选 ' + cyclePrice(close),
+                    color: cycleGoldColor(),
+                    fontSize: 10,
+                    fontWeight: 700
                 }
-            ];
-            return {symbol: 'circle', data: points};
+            };
         }
 
-        function cycleMarkLine(overlay, markDate) {
+        function cycleMarkPoint(overlay, selectedPoint) {
+            var data = [];
+            if (overlay && overlay.lowBar && overlay.highBar && overlay.low !== null && overlay.high !== null) {
+                var color = cycleColor(overlay);
+                data.push(
+                    {
+                        name: '区间最低', coord: [overlay.lowBar.date, overlay.low], value: overlay.low,
+                        symbol: 'circle', symbolSize: 7,
+                        itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
+                        label: {
+                            show: true, position: overlay.lowLabelPos, distance: 6,
+                            formatter: '低 ' + cyclePrice(overlay.low), color: color, fontSize: 10
+                        }
+                    },
+                    {
+                        name: '区间最高', coord: [overlay.highBar.date, overlay.high], value: overlay.high,
+                        symbol: 'circle', symbolSize: 7,
+                        itemStyle: {color: color, borderColor: '#fff', borderWidth: 1},
+                        label: {
+                            show: true, position: overlay.highLabelPos, distance: 6,
+                            formatter: '高 ' + cyclePrice(overlay.high), color: color, fontSize: 10
+                        }
+                    }
+                );
+            }
+            if (selectedPoint) data.push(selectedPoint);
+            return data.length ? {symbol: 'circle', data: data} : undefined;
+        }
+
+        function cycleMarkLine(overlay, markDate, selectedClose) {
             var data = [];
             var gold = cycleGoldColor();
             if (markDate) {
                 data.push({
                     xAxis: markDate,
                     lineStyle: {color: gold, type: 'dashed', width: 1},
-                    label: {color: gold, fontSize: 10, formatter: '所选日期'}
+                    label: {
+                        color: gold, fontSize: 9,
+                        formatter: selectedClose === null || selectedClose === undefined
+                            ? '所选日期' : '所选 ' + cyclePrice(selectedClose)
+                    }
+                });
+            }
+            if (selectedClose !== null && selectedClose !== undefined) {
+                data.push({
+                    yAxis: selectedClose,
+                    lineStyle: {color: gold, type: 'dotted', width: 1, opacity: .65},
+                    label: {
+                        show: true, color: gold, fontSize: 9,
+                        formatter: '所选收盘 ' + cyclePrice(selectedClose)
+                    }
                 });
             }
             if (!overlay) {
@@ -2482,6 +2541,7 @@
 
             var lastBar = bars[bars.length - 1];
             var markDate = dto.quoteDate || S.date;
+            var selectedPoint = selectedClosePoint(bars, markDate, dto.close);
             var overlay = buildCycleOverlay(bars, S.cycle, S.date);
             var zoom = cycleZoom(overlay, dates, 40);
             var label = (dto.underlyingName || dto.underlyingCode) + ' ' + Number(lastBar.close).toFixed(4);
@@ -2569,9 +2629,9 @@
                             color: UP, color0: DOWN,
                             borderColor: UP, borderColor0: DOWN
                         },
-                        markLine: cycleMarkLine(overlay, markDate),
+                        markLine: cycleMarkLine(overlay, markDate, selectedPoint ? selectedPoint.value : null),
                         markArea: cycleMarkArea(overlay),
-                        markPoint: cycleMarkPoint(overlay)
+                        markPoint: cycleMarkPoint(overlay, selectedPoint)
                     },
                     {
                         name: 'MA5', type: 'line', data: ma(5), smooth: true, symbol: 'none',
@@ -2840,7 +2900,9 @@
             });
 
             var markDate = q && q.barDate ? q.barDate : null;
-            var overlay = buildCycleOverlay(bars, S.cycle, markDate || S.date);
+            var selectedDate = markDate || S.date;
+            var selectedPoint = selectedClosePoint(bars, selectedDate, q && q.close);
+            var overlay = buildCycleOverlay(bars, S.cycle, selectedDate);
             var zoom = cycleZoom(overlay, dates, 0);
             el.dKlineHint.textContent = bars.length
                 ? (bars.length + ' 根 · ' + bars[0].date + ' ~ ' + bars[bars.length - 1].date)
@@ -2914,9 +2976,9 @@
                     {
                         name: '合约', type: 'candlestick', data: ohlc,
                         itemStyle: {color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN},
-                        markLine: cycleMarkLine(overlay, markDate),
+                        markLine: cycleMarkLine(overlay, selectedDate, selectedPoint ? selectedPoint.value : null),
                         markArea: cycleMarkArea(overlay),
-                        markPoint: cycleMarkPoint(overlay)
+                        markPoint: cycleMarkPoint(overlay, selectedPoint)
                     },
                     {name: '成交量', type: 'bar', data: vols, xAxisIndex: 1, yAxisIndex: 1, barWidth: '60%'}
                 ]
