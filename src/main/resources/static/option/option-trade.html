@@ -2803,11 +2803,11 @@
                     </label>
                     <label class="field">
                         <span>价格间隔（%）</span>
-                        <input id="qo-pct" type="number" min="0.01" step="0.1" value="0.5" inputmode="decimal">
+                        <input id="qo-pct" type="number" min="0.01" step="0.1" value="20" inputmode="decimal">
                     </label>
                     <label class="field">
                         <span>总档数（含1档，1～50）</span>
-                        <input id="qo-levels" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
+                        <input id="qo-levels" type="number" min="1" max="50" step="1" value="10" inputmode="numeric">
                     </label>
                     <label class="field">
                         <span>每档金额（元，非总金额）</span>
@@ -2818,7 +2818,7 @@
                     <input type="checkbox" id="qo-include-first"> 包含第1档（当前实时价，默认不包含）
                 </label>
                 <div class="hint" style="margin-top:5px">
-                    默认：每日开盘挂低价买单，第1档（当前价）不提交。总档数含第1档；如需 5 档低价买单，请把总档数设为 6。
+                    默认：每日开盘挂低价买单，第1档（当前价）不提交。总档数含第1档；默认实际提交档数 = 总档数 - 1。
                 </div>
                 <div class="hint" id="qo-quote-info" style="margin-top:8px">选择合约后可看到买一 / 卖一 / 最新价。</div>
                 <div class="btn-row">

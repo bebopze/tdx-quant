@@ -1225,11 +1225,11 @@
 
         <label class="field">范围
             <select id="rangeSel" title="只看平值附近 N 档">
-                <option value="all">全部行权价</option>
+                <option value="all" selected>全部行权价</option>
                 <option value="3">平值 ±3</option>
                 <option value="5">平值 ±5</option>
                 <option value="10">平值 ±10</option>
-                <option value="20" selected>平值 ±20</option>
+                <option value="20">平值 ±20</option>
             </select>
         </label>
 
@@ -1481,7 +1481,7 @@
             tradeDates: [],         // 交易日历（升序）
             months: [],             // T型报价 月份分组
             monthKey: null,         // 当前月份分组 key
-            range: '5',             // 行权价范围
+            range: 'all',           // 行权价范围（默认全部）
             hideZero: false,
             sort: 'asc',
             chartTab: 'etf',
@@ -3068,8 +3068,10 @@
             var r = p.get('range');
             if (r) {
                 S.range = r;
-                el.rangeSel.value = r;
+            } else {
+                S.range = 'all';
             }
+            el.rangeSel.value = S.range;
         }
 
         // ------------------------------------------------------------------ 事件
