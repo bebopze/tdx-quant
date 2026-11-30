@@ -1750,6 +1750,209 @@
             color: var(--strong-text)
         }
 
+        /* 企业级风险字段：真实卖出/比例/定价/估算数量 */
+        .sell-risk-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px 7px;
+            margin: 0 0 9px;
+            padding: 7px 9px;
+            border: 1px solid var(--danger-soft-border);
+            border-left: 3px solid var(--danger);
+            border-radius: 0 8px 8px 0;
+            background: var(--danger-soft-bg);
+            color: var(--danger-soft-text);
+            font-size: 11px;
+            line-height: 1.45
+        }
+
+        .risk-chip {
+            display: inline-flex;
+            align-items: center;
+            height: 18px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: var(--danger);
+            color: #fff;
+            font: 700 10px/1 var(--mono);
+            letter-spacing: .02em;
+            white-space: nowrap
+        }
+
+        .sell-risk-strip .risk-sep {
+            width: 1px;
+            height: 12px;
+            background: var(--danger-soft-border)
+        }
+
+        .risk-low {
+            --risk-color: var(--accent);
+            --risk-soft-bg: rgba(31, 111, 235, .07);
+            --risk-soft-border: rgba(31, 111, 235, .28)
+        }
+
+        .risk-medium {
+            --risk-color: var(--warn);
+            --risk-soft-bg: var(--warn-soft-bg);
+            --risk-soft-border: var(--warn-soft-border)
+        }
+
+        .risk-high {
+            --risk-color: #d97706;
+            --risk-soft-bg: rgba(217, 119, 6, .10);
+            --risk-soft-border: rgba(217, 119, 6, .34)
+        }
+
+        .risk-critical {
+            --risk-color: var(--danger);
+            --risk-soft-bg: var(--danger-soft-bg);
+            --risk-soft-border: var(--danger-soft-border)
+        }
+
+        .risk-field {
+            border-left: 3px solid var(--risk-color, var(--accent));
+            padding-left: 8px
+        }
+
+        .risk-field > span:first-child {
+            color: var(--risk-color, var(--accent));
+            font-weight: 700
+        }
+
+        .risk-field input,
+        .risk-field select {
+            border-color: var(--risk-soft-border, rgba(31, 111, 235, .28));
+            background: var(--risk-soft-bg, rgba(31, 111, 235, .07))
+        }
+
+        .risk-flag {
+            display: inline-flex;
+            align-items: center;
+            height: 16px;
+            padding: 0 5px;
+            margin-left: 5px;
+            border-radius: 4px;
+            border: 1px solid var(--risk-soft-border, var(--danger-soft-border));
+            background: var(--risk-soft-bg, var(--danger-soft-bg));
+            color: var(--risk-color, var(--danger-soft-text));
+            font: 700 9px/1 var(--mono);
+            vertical-align: 1px;
+            white-space: nowrap
+        }
+
+        .risk-direction {
+            display: block;
+            margin-top: 2px;
+            font-size: 9.5px;
+            color: var(--muted);
+            white-space: nowrap
+        }
+
+        .risk-direction.up {
+            color: var(--up)
+        }
+
+        .risk-direction.down {
+            color: var(--down)
+        }
+
+        .offset-input-wrap {
+            display: flex;
+            align-items: center;
+            height: 32px;
+            border: 1px solid var(--risk-soft-border, var(--border));
+            border-radius: 6px;
+            background: var(--risk-soft-bg, var(--panel-3));
+            overflow: hidden
+        }
+
+        .offset-input-wrap:focus-within {
+            outline: 2px solid var(--risk-color, var(--accent));
+            outline-offset: 1px
+        }
+
+        .offset-sign-btn {
+            flex: 0 0 24px;
+            width: 24px;
+            height: 30px;
+            border: 0;
+            background: transparent;
+            padding: 0;
+            font: 700 15px/1 var(--mono);
+            cursor: pointer;
+            color: var(--up)
+        }
+
+        .offset-sign-btn[data-sign="-"] {
+            color: var(--down)
+        }
+
+        .offset-sign-btn:hover {
+            background: rgba(127, 127, 127, .10)
+        }
+
+        .offset-input-wrap input {
+            flex: 1;
+            min-width: 0;
+            height: 30px;
+            border: 0 !important;
+            background: transparent !important;
+            padding: 0 !important;
+            color: var(--text);
+            font: 600 13px/1 var(--mono);
+            box-shadow: none !important
+        }
+
+        .offset-input-wrap input:focus {
+            outline: none !important
+        }
+
+        .offset-input-wrap input.offset-positive {
+            color: var(--up);
+            font-weight: 700
+        }
+
+        .offset-input-wrap input.offset-negative {
+            color: var(--down);
+            font-weight: 700
+        }
+
+        .offset-input-wrap input.offset-zero {
+            color: var(--text)
+        }
+
+        .offset-input-wrap input::-webkit-outer-spin-button,
+        .offset-input-wrap input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0
+        }
+
+        .offset-input-wrap input[type="number"] {
+            -moz-appearance: textfield
+        }
+
+        .offset-suffix {
+            flex: 0 0 auto;
+            padding: 0 8px 0 3px;
+            color: var(--muted);
+            font: 600 12px/1 var(--mono)
+        }
+
+        .risk-summary {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            border: 1px solid var(--risk-soft-border, var(--danger-soft-border));
+            background: var(--risk-soft-bg, var(--danger-soft-bg));
+            color: var(--risk-color, var(--danger-soft-text));
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap
+        }
+
         .radio-row {
             display: flex;
             gap: 12px;
@@ -2152,6 +2355,43 @@
         .confirm-rows td.v {
             font-family: var(--mono);
             word-break: break-all
+        }
+
+        .confirm-rows tr.risk-row td {
+            background: var(--risk-soft-bg, var(--danger-soft-bg))
+        }
+
+        .confirm-rows tr.risk-row td.k {
+            color: var(--risk-color, var(--danger-soft-text));
+            font-weight: 700
+        }
+
+        .confirm-rows tr.risk-row td.k::before {
+            content: '▲ ';
+            font-size: 9px
+        }
+
+        .confirm-rows tr.risk-row td.v {
+            color: var(--risk-color, var(--danger-soft-text));
+            font-weight: 700
+        }
+
+        .confirm-rows tr.risk-row td.v.offset-positive {
+            color: var(--up)
+        }
+
+        .confirm-rows tr.risk-row td.v.offset-negative {
+            color: var(--down)
+        }
+
+        .confirm-rows tr.risk-row td.v.offset-zero {
+            color: var(--text)
+        }
+
+        .confirm-rows tr.risk-list-row td {
+            background: rgba(217, 43, 43, .025);
+            color: var(--muted);
+            font-size: 11px
         }
 
         .confirm-warning {
@@ -2577,23 +2817,41 @@
                     <span class="badge badge-muted">GET /quick/sellPosition</span>
                     <span class="badge badge-danger">后端固定 SELL_CLOSE</span>
                 </div>
+                <div class="sell-risk-strip" role="note">
+                    <span class="risk-chip">真实交易</span>
+                    <span>固定 SELL_CLOSE + LMT</span>
+                    <span class="risk-sep"></span>
+                    <span>最终委托价 × 0.995</span>
+                    <span class="risk-sep"></span>
+                    <span>数量为前端估算，接口返回 Void</span>
+                    <span class="risk-sep"></span>
+                    <span id="sell-risk-summary" class="risk-summary">综合风险：—</span>
+                </div>
                 <div class="filter-row" style="margin-bottom:6px">
-                    <label class="field" style="flex:0 0 150px">
-                        <span>卖出持仓比例（%）</span>
-                        <input id="inp-sell-pct" type="number" min="0" max="100" step="1" value="100"
+                    <label class="field risk-field" style="flex:0 0 150px">
+                        <span>卖出持仓比例（%）<b class="risk-flag" id="sell-risk-flag-pct">—</b></span>
+                        <input id="inp-sell-pct" type="number" min="0" max="100" step="1" value="30"
                                inputmode="decimal">
+                        <span class="risk-direction">默认 30% · 卖出部分做T仓位</span>
                     </label>
-                    <div class="field" style="flex:0 0 auto">
-                        <span>定价模式（互斥）</span>
+                    <div class="field risk-field" style="flex:0 0 auto">
+                        <span>定价模式（互斥）<b class="risk-flag" id="sell-risk-flag-mode">—</b></span>
                         <div class="radio-row" style="height:30px">
                             <label><input type="radio" name="sell-price-mode" value="curr" checked> 当前价偏移</label>
                             <label><input type="radio" name="sell-price-mode" value="prev"> 昨收价偏移</label>
                         </div>
                     </div>
-                    <label class="field" style="flex:0 0 150px">
-                        <span>偏移比例（%）</span>
-                        <input id="inp-sell-offset" type="number" min="-99" max="1000" step="0.5" value="0"
-                               inputmode="decimal">
+                    <label class="field risk-field" style="flex:0 0 150px">
+                        <span>偏移比例（%）<b class="risk-flag" id="sell-risk-flag-offset">—</b></span>
+                        <div class="offset-input-wrap">
+                            <button class="offset-sign-btn" id="sell-offset-sign" type="button"
+                                    data-sign="+" title="切换正负号" aria-label="切换价格偏移正负号">+
+                            </button>
+                            <input id="inp-sell-offset" type="number" min="0" max="1000" step="0.5" value="30"
+                                   inputmode="decimal">
+                            <span class="offset-suffix">%</span>
+                        </div>
+                        <span class="risk-direction" id="sell-offset-direction">+30% · 加价挂单（成交概率下降）</span>
                     </label>
                 </div>
                 <p class="hint" style="margin:0 0 8px">
@@ -3145,6 +3403,13 @@
         return s;
     }
 
+    function fmtSignedPct(value, digits) {
+        const n = toNum(value);
+        if (n === null) return '—';
+        const s = n > 0 ? '+' : '';
+        return s + n.toFixed(digits == null ? 2 : digits).replace(/\.?0+$/, '') + '%';
+    }
+
     function fmtContractMonth(value) {
         const n = toNum(value);
         if (n === null || n <= 0) return '—';
@@ -3472,6 +3737,7 @@
         posFilter: {etf: '', month: '', hylx: '', ccfx: '', onlyAvail: false},
         posSort: {key: 'marketValue', dir: 'desc'},
         orderSort: {key: 'amount', dir: 'desc'},
+        sellSort: {key: 'amount', dir: 'desc'},
         posSelected: new Set(),        // 以 hybm 为键
         revokeSelected: new Set(),     // 以 jybk|htxh 为键
         recentlyRevoked: new Map(),    // jybk|htxh -> 提交时间（防重复撤单冷却，2 分钟）
@@ -3800,7 +4066,7 @@
                     el('button', {class: 'btn btn-ghost btn-sm', type: 'button', onclick: close}, '关闭'))),
             el('div', {class: 'modal-body'},
                 opts.rows && opts.rows.length ? el('table', {class: 'confirm-rows'},
-                    el('tbody', {}, opts.rows.map((row) => el('tr', {},
+                    el('tbody', {}, opts.rows.map((row) => el('tr', {class: row[3] || ''},
                         el('td', {class: 'k', text: row[0]}),
                         el('td', {
                             class: 'v ' + (row[2] || ''),
@@ -3857,7 +4123,7 @@
 
             if (opts.rows && opts.rows.length) {
                 bodyChildren.push(el('table', {class: 'confirm-rows'},
-                    el('tbody', {}, opts.rows.map((row) => el('tr', {},
+                    el('tbody', {}, opts.rows.map((row) => el('tr', {class: row[3] || ''},
                         el('td', {class: 'k', text: row[0]}),
                         el('td', {
                             class: 'v ' + (row[2] || ''),
@@ -4578,7 +4844,8 @@
     }
 
     function sortHeader(label, key, numeric, align, kind) {
-        const target = kind === 'orders' ? state.orderSort : state.posSort;
+        const target = kind === 'orders' ? state.orderSort
+            : (kind === 'sell' ? state.sellSort : state.posSort);
         const active = target.key === key;
         const ind = active ? (target.dir === 'asc' ? '▲' : '▼') : '↕';
         const cls = [numeric ? 'num' : '', align === 'center' ? 'center' : '', 'sortable']
@@ -4593,6 +4860,7 @@
                     target.dir = 'desc';
                 }
                 if (kind === 'orders') renderOrders();
+                else if (kind === 'sell') renderSellPreview();
                 else renderPositions();
             },
         }, label, el('span', {class: 'sort-ind' + (active ? ' active' : ''), text: ind}));
@@ -4868,18 +5136,138 @@
     }
 
     /* ------------------------------------------------------------------ 15. 渲染：等比卖出预览 */
+    function sanitizeSellOffsetInput() {
+        const input = $('#inp-sell-offset');
+        const signBtn = $('#sell-offset-sign');
+        if (!input) return;
+        const raw = input.value;
+        const n = toNum(raw);
+        if (n === null) return;
+        if (n < 0) {
+            if (signBtn) signBtn.dataset.sign = '-';
+            input.value = String(Math.abs(n));
+        } else if (/^\s*\+/.test(raw)) {
+            if (signBtn) signBtn.dataset.sign = '+';
+            input.value = String(n);
+        }
+    }
+
     function sellParamsFromForm() {
+        sanitizeSellOffsetInput();
         const pct = toNum($('#inp-sell-pct') ? $('#inp-sell-pct').value : '');
-        const offset = toNum($('#inp-sell-offset') ? $('#inp-sell-offset').value : '');
+        const offsetMagnitude = toNum($('#inp-sell-offset') ? $('#inp-sell-offset').value : '');
+        const signEl = $('#sell-offset-sign');
+        const offsetSign = signEl && signEl.dataset.sign === '-' ? -1 : 1;
+        const offset = offsetMagnitude === null ? 0 : offsetSign * Math.abs(offsetMagnitude);
         const modeEl = $('input[name="sell-price-mode"]:checked');
         const mode = modeEl ? modeEl.value : 'curr';
         return {
             pct: pct === null ? null : pct,
-            offset: offset === null ? 0 : offset,
+            offset,
+            offsetSign,
+            offsetMagnitude,
             mode,
             currPricePct: mode === 'curr' ? (offset === null ? 0 : offset) : 0,
             prevPricePct: mode === 'prev' ? (offset === null ? 0 : offset) : 0,
         };
+    }
+
+    const SELL_RISK_LEVELS = ['low', 'medium', 'high', 'critical'];
+    const SELL_RISK_LABELS = {low: '低风险', medium: '关注', high: '高风险', critical: '极高风险'};
+    const SELL_RISK_RANK = {low: 0, medium: 1, high: 2, critical: 3};
+
+    function riskMax() {
+        return Array.prototype.slice.call(arguments).reduce((acc, level) => (
+            SELL_RISK_RANK[level] > SELL_RISK_RANK[acc] ? level : acc
+        ), 'low');
+    }
+
+    function sellPctRisk(pct) {
+        if (pct === null || !(pct > 0) || pct > 100) return 'critical';
+        if (pct <= 25) return 'low';
+        if (pct <= 50) return 'medium';
+        if (pct <= 80) return 'high';
+        return 'critical';
+    }
+
+    function sellOffsetRisk(offset) {
+        var abs = Math.abs(offset === null ? 0 : offset);
+        if (abs <= 2) return 'low';
+        if (abs <= 10) return 'medium';
+        if (abs <= 30) return 'high';
+        return 'critical';
+    }
+
+    function sellModeRisk(mode) {
+        return mode === 'prev' ? 'high' : 'medium';
+    }
+
+    function sellCountRisk(count) {
+        if (count >= 50) return 'critical';
+        if (count >= 20) return 'high';
+        if (count >= 5) return 'medium';
+        return 'low';
+    }
+
+    function applyRiskClass(node, level) {
+        if (!node) return;
+        SELL_RISK_LEVELS.forEach((x) => node.classList.remove('risk-' + x));
+        node.classList.add('risk-' + level);
+    }
+
+    function setRiskFlag(id, level) {
+        var node = $('#' + id);
+        if (!node) return;
+        node.className = 'risk-flag risk-' + level;
+        node.textContent = SELL_RISK_LABELS[level];
+    }
+
+    function updateSellRiskUI() {
+        var p = sellParamsFromForm();
+        var pctLevel = sellPctRisk(p.pct);
+        var offsetLevel = sellOffsetRisk(p.offset);
+        var modeLevel = sellModeRisk(p.mode);
+        var composite = riskMax(pctLevel, offsetLevel, modeLevel);
+
+        applyRiskClass($('#inp-sell-pct') ? $('#inp-sell-pct').closest('.risk-field') : null, pctLevel);
+        applyRiskClass($('input[name="sell-price-mode"]') ? $('input[name="sell-price-mode"]').closest('.risk-field') : null, modeLevel);
+        applyRiskClass($('#inp-sell-offset') ? $('#inp-sell-offset').closest('.risk-field') : null, offsetLevel);
+
+        setRiskFlag('sell-risk-flag-pct', pctLevel);
+        setRiskFlag('sell-risk-flag-mode', modeLevel);
+        setRiskFlag('sell-risk-flag-offset', offsetLevel);
+
+        var dir = $('#sell-offset-direction');
+        var off = p.offset === null ? 0 : p.offset;
+        var offsetInput = $('#inp-sell-offset');
+        var negativeSign = p.offsetSign < 0;
+        if (offsetInput) {
+            offsetInput.classList.remove('offset-positive', 'offset-negative', 'offset-zero');
+            offsetInput.classList.add(negativeSign ? 'offset-negative' : (off > 0 ? 'offset-positive' : 'offset-zero'));
+        }
+        var signBtn = $('#sell-offset-sign');
+        if (signBtn) {
+            signBtn.dataset.sign = negativeSign ? '-' : '+';
+            signBtn.textContent = negativeSign ? '-' : '+';
+        }
+        if (dir) {
+            if (off > 0) {
+                dir.className = 'risk-direction up';
+                dir.textContent = `+${off}% · 加价挂单（成交概率下降）`;
+            } else if (off < 0) {
+                dir.className = 'risk-direction down';
+                dir.textContent = `${off}% · 降价挂单（价格让步）`;
+            } else {
+                dir.className = 'risk-direction';
+                dir.textContent = '0% · 平进';
+            }
+        }
+
+        var summary = $('#sell-risk-summary');
+        if (summary) {
+            summary.className = 'risk-summary risk-' + composite;
+            summary.textContent = '综合风险：' + SELL_RISK_LABELS[composite];
+        }
     }
 
     function renderSellPreview() {
@@ -4896,17 +5284,17 @@
         }
 
         const head = el('thead', {}, el('tr', {},
-            el('th', {text: '合约'}),
-            el('th', {class: 'num', text: '持仓'}),
-            el('th', {class: 'num', text: '可用'}),
-            el('th', {class: 'num', text: '卖出比例'}),
-            el('th', {class: 'num', text: '预估数量'}),
-            el('th', {class: 'num', text: '参考价'}),
-            el('th', {class: 'num', text: '预估委托价（×0.995）'}),
-            el('th', {class: 'num', text: '预估金额'}),
-            el('th', {text: '备注'})));
+            sortHeader('合约', 'name', false, '', 'sell'),
+            sortHeader('持仓', 'holdQty', true, '', 'sell'),
+            sortHeader('可用', 'availQty', true, '', 'sell'),
+            sortHeader('卖出比例', 'pct', true, '', 'sell'),
+            sortHeader('预估数量', 'qty', true, '', 'sell'),
+            sortHeader('参考价', 'basePrice', true, '', 'sell'),
+            sortHeader('预估委托价（×0.995）', 'orderPrice', true, '', 'sell'),
+            sortHeader('预估金额', 'amount', true, '', 'sell'),
+            sortHeader('备注', 'note', false, '', 'sell')));
 
-        const rows = sp.rows.map((r) => el('tr', {
+        const rows = sortByState(sp.rows, state.sellSort).map((r) => el('tr', {
                 class: r.blocked ? 'is-blocked' : '',
             },
             el('td', {class: 'cell-wrap'},
@@ -4925,7 +5313,7 @@
             el('td', {class: 'cell-wrap hint', text: r.note})));
 
         const note = sp.submittable.length
-            ? `共 ${sp.rows.length} 个合约，其中 ${sp.submittable.length} 个将提交；定价模式：${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${sp.offset}%；预估总数量 ${fmt.qty(sp.totalQty)} 张。预览为前端估算，后端会重新取行情并再乘 0.995。`
+            ? `共 ${sp.rows.length} 个合约，其中 ${sp.submittable.length} 个将提交；定价模式：${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}；预估总数量 ${fmt.qty(sp.totalQty)} 张。预览为前端估算，后端会重新取行情并再乘 0.995。`
             : '没有可提交的合约（预估数量为 0 或行情不可用）。';
 
         replaceNode(wrap,
@@ -6260,7 +6648,7 @@
             return;
         }
         if (params.mode === 'curr' && (params.offset < -50 || params.offset > 50)) {
-            if (!window.confirm(`当前价偏移 ${params.offset}% 超出常规范围（-50%～50%），仍要继续生成预览吗？`)) return;
+            if (!window.confirm(`当前价偏移 ${fmtSignedPct(params.offset)} 超出常规范围（-50%～50%），仍要继续生成预览吗？`)) return;
         }
         setBusy('生成等比卖出预览');
         try {
@@ -6359,12 +6747,19 @@
             `后端会重新获取行情，最终委托价 = 参考价 × <b>0.995</b>，按 4 位小数 HALF_UP 处理。`,
             '页面数量为前端估算；实际数量与成交结果以后端委托单为准。接口返回 Void，单笔失败可能被服务层吞掉。',
         ];
+        const countRisk = sellCountRisk(sp.submittable.length);
+        const pctRisk = sellPctRisk(sp.pct);
+        const offsetRisk = sellOffsetRisk(sp.offset);
+        const modeRisk = sellModeRisk(sp.mode);
+        const pricingRisk = riskMax(offsetRisk, modeRisk);
+        const totalRisk = riskMax(pctRisk, offsetRisk, modeRisk);
+        const offsetSignClass = sp.offset > 0 ? 'offset-positive' : (sp.offset < 0 ? 'offset-negative' : 'offset-zero');
         const rows = [
-            ['合约数量', `${sp.submittable.length} 个`],
-            ['卖出比例', `${sp.pct}%`],
-            ['定价模式', `${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${sp.offset}%`],
-            ['预估总数量', `${fmt.qty(sp.totalQty)} 张（估算）`],
-            ['sellStockCodeList', sp.submittable.map((r) => r.hybm).join(',')],
+            ['合约数量', `${sp.submittable.length} 个`, '', 'risk-row risk-' + countRisk],
+            ['卖出比例', `${sp.pct}%`, '', 'risk-row risk-' + pctRisk],
+            ['定价模式', `${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}`, offsetSignClass, 'risk-row risk-' + pricingRisk],
+            ['预估总数量', `${fmt.qty(sp.totalQty)} 张（估算）`, '', 'risk-row risk-' + totalRisk],
+            ['sellStockCodeList', sp.submittable.map((r) => r.hybm).join(','), '', 'risk-list-row'],
         ];
         const res = await openConfirmDialog({
             title: '确认执行指定合约等比卖出',
@@ -6392,7 +6787,7 @@
             const timeout = Math.min(150000, 30000 + sp.submittable.length * 3000);
             await api.tradeGet(ENDPOINTS.sell.path, query, {timeout});
             logAction('等比卖出', 'success',
-                `接口已返回：${sp.submittable.length} 个合约、比例 ${sp.pct}%、${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${sp.offset}%`,
+                `接口已返回：${sp.submittable.length} 个合约、比例 ${sp.pct}%、${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}`,
                 sp.submittable.map((r) => [r.hybm, `${r.name} · 预估 ${r.qty} 张 @ ${fmt.price(r.orderPrice)}`]));
             toast('success', '等比卖出请求已返回，正在刷新持仓与委托核对真实结果', 7000);
             await refreshAfterTrade();
@@ -7469,14 +7864,77 @@
 
         ['inp-sell-pct', 'inp-sell-offset'].forEach((id) => on(id, 'input', () => {
             state.sellPreview = null;
+            updateSellRiskUI();
             renderSellPreview();
         }));
         $$('input[name="sell-price-mode"]').forEach((radio) => {
             radio.addEventListener('change', () => {
                 state.sellPreview = null;
+                updateSellRiskUI();
                 renderSellPreview();
             });
         });
+        on('inp-sell-offset', 'input', () => {
+            updateSellRiskUI();
+        });
+        on('inp-sell-offset', 'keydown', (e) => {
+            const input = $('#inp-sell-offset');
+            const signBtn = $('#sell-offset-sign');
+            if (!input || !signBtn) return;
+
+            // 输入 + / - 仅切换符号框，不写入数字输入框
+            const plainKey = !e.ctrlKey && !e.metaKey && !e.altKey;
+            if (plainKey && (e.key === '+' || e.key === 'NumpadAdd' || (e.key === '=' && e.shiftKey))) {
+                e.preventDefault();
+                signBtn.dataset.sign = '+';
+                updateSellRiskUI();
+                return;
+            }
+            if (plainKey && (e.key === '-' || e.key === 'NumpadSubtract')) {
+                e.preventDefault();
+                signBtn.dataset.sign = '-';
+                updateSellRiskUI();
+                return;
+            }
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            const sign = signBtn.dataset.sign === '-' ? -1 : 1;
+            const mag = toNum(input.value);
+            const current = sign * (mag === null ? 0 : Math.abs(mag));
+            const next = Math.max(-1000, Math.min(1000, current + (e.key === 'ArrowUp' ? 0.5 : -0.5)));
+            signBtn.dataset.sign = next < 0 ? '-' : '+';
+            input.value = String(Math.abs(next));
+            updateSellRiskUI();
+        });
+        on('inp-sell-offset', 'beforeinput', (e) => {
+            if (e.data !== '+' && e.data !== '-') return;
+            const signBtn = $('#sell-offset-sign');
+            if (!signBtn) return;
+            e.preventDefault();
+            signBtn.dataset.sign = e.data;
+            updateSellRiskUI();
+        });
+        on('inp-sell-offset', 'paste', (e) => {
+            const input = $('#inp-sell-offset');
+            const signBtn = $('#sell-offset-sign');
+            if (!input || !signBtn) return;
+            const text = (e.clipboardData || window.clipboardData).getData('text');
+            const raw = String(text || '').trim();
+            if (!raw || (raw[0] !== '+' && raw[0] !== '-')) return;
+            e.preventDefault();
+            const n = toNum(raw);
+            if (n === null) return;
+            signBtn.dataset.sign = raw[0] === '-' ? '-' : '+';
+            input.value = String(Math.abs(n));
+            updateSellRiskUI();
+        });
+        on('sell-offset-sign', 'click', () => {
+            const signBtn = $('#sell-offset-sign');
+            if (!signBtn) return;
+            signBtn.dataset.sign = signBtn.dataset.sign === '-' ? '+' : '-';
+            updateSellRiskUI();
+        });
+        updateSellRiskUI();
         on('btn-sell-preview', 'click', previewSell);
         on('btn-sell-execute', 'click', executeSell);
 
