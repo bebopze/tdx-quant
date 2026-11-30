@@ -2536,6 +2536,12 @@
                     </select>
                 </label>
                 <label class="field" style="flex:0 0 118px">
+                    <span>合约月份</span>
+                    <select id="pos-filter-month">
+                        <option value="">全部</option>
+                    </select>
+                </label>
+                <label class="field" style="flex:0 0 118px">
                     <span>合约类型</span>
                     <select id="pos-filter-hylx">
                         <option value="">全部</option>
@@ -2779,7 +2785,7 @@
             <section class="panel" id="quick-option-panel" aria-labelledby="qo-title">
                 <div class="panel-head">
                     <h2 id="qo-title">快捷分档下单</h2>
-                    <span class="badge badge-warn">P0-05 / P0-06</span>
+                    <span class="badge badge-warn">P0-05</span>
                     <span class="badge badge-muted">GET /quick/quickOption</span>
                 </div>
                 <div class="field-grid">
@@ -2800,13 +2806,19 @@
                         <input id="qo-pct" type="number" min="0.01" step="0.1" value="0.5" inputmode="decimal">
                     </label>
                     <label class="field">
-                        <span>总档数（1～50）</span>
+                        <span>总档数（含1档，1～50）</span>
                         <input id="qo-levels" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
                     </label>
                     <label class="field">
                         <span>每档金额（元，非总金额）</span>
                         <input id="qo-amount" type="number" min="1" step="100" value="1000" inputmode="decimal">
                     </label>
+                </div>
+                <label class="check" style="margin-top:7px">
+                    <input type="checkbox" id="qo-include-first"> 包含第1档（当前实时价，默认不包含）
+                </label>
+                <div class="hint" style="margin-top:5px">
+                    默认：每日开盘挂低价买单，第1档（当前价）不提交。总档数含第1档；如需 5 档低价买单，请把总档数设为 6。
                 </div>
                 <div class="hint" id="qo-quote-info" style="margin-top:8px">选择合约后可看到买一 / 卖一 / 最新价。</div>
                 <div class="btn-row">
@@ -2822,10 +2834,10 @@
                     </div>
                 </div>
                 <div class="risk-list">
-                    <b>已登记后端风险：</b>起始价固定取 <code class="mono">fivequote.buy1</code>；仅 SELL_CLOSE 使用正向阶梯，
-                    其余交易类型反向阶梯；每档数量按“金额 / 价格”向下取整为期权张数（P0-03 已修复，不再使用股票 100 股取整）；
-                    金额换算未显式处理合约单位（P0-06）；接口返回 <code class="mono">Void</code>，无法确认逐档受理结果。
-                    执行后必须刷新委托核对，超时不得重发整组请求。
+                    <b>当前口径：</b>起始价固定取 <code class="mono">fivequote.buy1</code>；仅 SELL_CLOSE 使用正向阶梯，
+                    其余交易类型反向阶梯；每档数量按「金额 ÷ 价格 ÷ 合约单位」向下取整为张数，合约单位优先取持仓
+                    <code class="mono">hydw</code>，未取到按 <b>10000</b>；不足 1 张的档位跳过，不提交 0 张委托。
+                    接口返回 <code class="mono">Void</code>，无法确认逐档受理结果；执行后必须刷新委托核对，超时不得重发整组请求。
                 </div>
             </section>
         </div>
@@ -2942,6 +2954,7 @@
         QUOTE_STALE_MS: 60000,
         HISTORY_DEFAULT_DAYS: 7,
         MAX_QUICK_LEVELS: 50,
+        DEFAULT_OPTION_UNIT: 10000,
         MAX_LOG_ENTRIES: 120,
         PRICE_SCALE: 4,
     });
@@ -3130,6 +3143,13 @@
         if (!s) return '—';
         if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
         return s;
+    }
+
+    function fmtContractMonth(value) {
+        const n = toNum(value);
+        if (n === null || n <= 0) return '—';
+        const s = String(n);
+        return s.length === 6 ? `${s.slice(0, 4)}-${s.slice(4, 6)}` : s;
     }
 
     function fmtTime(value) {
@@ -3449,7 +3469,7 @@
         revokeAt: null,
         activeTab: 'today',
 
-        posFilter: {etf: '', hylx: '', ccfx: '', onlyAvail: false},
+        posFilter: {etf: '', month: '', hylx: '', ccfx: '', onlyAvail: false},
         posSort: {key: 'marketValue', dir: 'desc'},
         orderSort: {key: 'amount', dir: 'desc'},
         posSelected: new Set(),        // 以 hybm 为键
@@ -3479,6 +3499,7 @@
             hybm: String(pick(raw, 'Hybm', '')),
             hydm: String(pick(raw, 'Hydm', '')),
             hyjc: String(pick(raw, 'Hyjc', '')),
+            contractMonth: toNum(pick(raw, 'contractMonth')),
             hylx: String(pick(raw, 'Hylx', '')),
             ccfx: String(pick(raw, 'Ccfx', '')),
             etfCode: String(pick(raw, 'bdzqdm', '')),
@@ -4547,6 +4568,7 @@
         const f = state.posFilter;
         const arr = state.positions.filter((p) => {
             if (f.etf && p.etfCode !== f.etf) return false;
+            if (f.month && String(p.contractMonth) !== f.month) return false;
             if (f.hylx && p.hylx !== f.hylx) return false;
             if (f.ccfx && p.ccfx !== f.ccfx) return false;
             if (f.onlyAvail && !(p.avail > 0)) return false;
@@ -4620,6 +4642,7 @@
         const days = weightedBy(list, 'daysLeft', 'qty');
         return el('tr', {class: 'total-row', title: `共 ${list.length} 个合约`},
             el('td', {class: 'pos-etf-cell'}, el('span', {class: 'total-label', text: '合计'})),
+            el('td', {class: 'total-empty', text: '—'}),
             el('td', {class: 'total-empty', text: '—'}),
             el('td', {class: 'total-empty', text: '—'}),
             el('td', {class: 'total-empty', text: '—'}),
@@ -4708,6 +4731,7 @@
             sortHeader('合约编码', 'hybm'),
             sortHeader('合约代码', 'hydm'),
             sortHeader('合约名称', 'hyjc'),
+            sortHeader('合约月份', 'contractMonth', true, 'center'),
             sortHeader('类型', 'hylx', false, 'center'),
             sortHeader('方向', 'ccfx', false, 'center'),
             sortHeader('成本价', 'costPrem', true),
@@ -4769,6 +4793,7 @@
                         text: p.hyjc || '—',
                         onclick: () => selectContract(contractFromPosition(p), {focusOrder: true})
                     })),
+                el('td', {class: 'mono center', text: fmtContractMonth(p.contractMonth)}),
                 el('td', {class: 'center', text: p.hylx || '—'}),
                 el('td', {class: 'center'},
                     el('span', {class: 'badge ' + (short ? 'badge-danger' : 'badge-info'), text: p.ccfx || '—'})),
@@ -5279,16 +5304,19 @@
             '后端已改为“当前市值 × 减仓比例 / 价格”后向下取整为期权张数；前端已移除股票取整警告。'],
         ['P0-03', '已修复', 'quickOption() → 分档数量取整',
             '已修复：原先复用 StockUtil.quantity(qty, stockName) 的股票取整规则，且传入的是合约名称。',
-            '后端已改为“金额 / 价格”向下取整为期权张数；前端预览按同口径展示，不再按 100 取整。'],
+            '后端已改为“金额 ÷ 价格 ÷ 合约单位”向下取整为张数；前端预览按同口径展示，不足 1 张跳过。'],
         ['P0-04', '阻断', 'quickClearPosition / quickSellPosition / equalRatio_sellPosition',
             '固定使用 SELL_CLOSE，未按持仓 Ccfx 区分权利仓/义务仓。',
             '义务仓平仓方向可能错误（会变成卖出开仓）。前端保护：存在义务仓时禁用一键清仓；等比卖出仅允许权利仓。'],
         ['P0-05', '阻断', 'quickOption()',
             '起始价固定取 fivequote.buy1；仅 SELL_CLOSE 正向阶梯，其余三种类型反向阶梯。',
             '价格阶梯方向可能与交易意图不一致。前端展示方向但不改写后端逻辑。'],
-        ['P0-06', '阻断', 'quickOption()',
+        ['P0-06', '已修复', 'quickOption()',
             '金额换算未显式处理合约单位（hydw），amount 口径需后端核验。',
-            '每档金额与张数口径可能不一致。前端不把预估金额当作准确值。'],
+            '后端已按金额 ÷ 价格 ÷ 10000 计算张数；前端同口径，并默认合约单位 10000；不足 1 张档位跳过。'],
+        ['P0-07', '已修复', 'quickOption() → 第1档',
+            '默认应挂低价买单，不包含当前实时价第1档。',
+            '后端新增 includeFirstLevel 参数，默认 false；前端未勾选时第1档跳过，需包含时显式勾选。'],
         ['P1-01', '高', 'quickClearPosition()',
             '清仓流程先调用 quickCancelOrder()，撤销范围是全部未成交委托（含买单），不是仅撤卖单。',
             '页面确认框与文案明确写明“全部未成交委托（含买单）”。'],
@@ -5359,7 +5387,7 @@
             replaceNode(blockers,
                 el('p', {
                     class: 'hint',
-                    text: '以下为后端风险登记与当前状态：P0-01 / P0-02 / P0-03 已由后端修复，前端对应解除阻断、移除股票取整警告；P0-04 / P0-05 / P0-06 等仍未修复项继续保留确认或阻断。前端不绕过、不伪造、不隐藏。'
+                    text: '以下为后端风险登记与当前状态：P0-01 / P0-02 / P0-03 / P0-06 已由后端修复，前端对应解除阻断、移除股票取整警告；P0-04 / P0-05 等仍未修复项继续保留确认或阻断。前端不绕过、不伪造、不隐藏。'
                 }),
                 el('div', {class: 'table-scroll'}, el('table', {class: 'data'},
                     el('thead', {}, el('tr', {},
@@ -5491,6 +5519,8 @@
             state.positions.forEach((p) => {
                 if (p.etfCode && p.etfName) state.etfNames.set(p.etfCode, p.etfName);
             });
+            // 先校正月份筛选项，避免刷新后残留已不存在的月份导致列表被过滤为空
+            updatePositionMonthOptions();
             state.accountError = null;
             state.positionsError = null;
             state.accountAt = new Date();
@@ -5839,6 +5869,24 @@
         else if (prev) sel.value = '';
     }
 
+    function updatePositionMonthOptions() {
+        const sel = $('#pos-filter-month');
+        if (!sel) return;
+        const prev = sel.value;
+        const months = Array.from(new Set(state.positions
+            .map((p) => p.contractMonth)
+            .filter((m) => m !== null && m > 0)))
+            .sort((a, b) => a - b);
+        replaceNode(sel, el('option', {value: '', text: '全部'}),
+            months.map((m) => el('option', {value: String(m), text: fmtContractMonth(m)})));
+        if (months.some((m) => String(m) === prev)) {
+            sel.value = prev;
+        } else {
+            sel.value = '';
+            state.posFilter.month = '';
+        }
+    }
+
     function updateTargetDictStatus() {
         const host = $('#target-dict-status');
         if (!host) return;
@@ -5863,6 +5911,7 @@
     function updateEtfOptions() {
         updateEtfSearchOptions();
         updatePositionEtfOptions();
+        updatePositionMonthOptions();
         updateTargetDictStatus();
     }
 
@@ -6106,6 +6155,7 @@
                 hybm: contract.id,
                 price: Number(price.toFixed(CONFIG.PRICE_SCALE)),
                 amount,
+                includeFirstLevel: plan.includeFirstLevel ? 'true' : 'false',
                 optionTradeTypeEnum: type.value,
                 optionPriceTypeEnum: priceType.value,
             };
@@ -6884,7 +6934,7 @@
     /* ------------------------------------------------------------------ 27. 快捷分档下单 */
     function quickPlanSignature(plan) {
         if (!plan) return '';
-        return [plan.hybm, plan.type, plan.levels, plan.pct, plan.amount, plan.stockCode].join('|');
+        return [plan.hybm, plan.type, plan.levels, plan.pct, plan.amount, plan.includeFirstLevel, plan.stockCode].join('|');
     }
 
     async function previewQuickOption() {
@@ -6905,6 +6955,7 @@
         const pct = toNum($('#qo-pct') ? $('#qo-pct').value : '');
         const levels = toNum($('#qo-levels') ? $('#qo-levels').value : '');
         const amount = toNum($('#qo-amount') ? $('#qo-amount').value : '');
+        const includeFirstLevel = $('#qo-include-first') ? $('#qo-include-first').checked : false;
         if (pct === null || !(pct > 0)) {
             toast('warn', '价格间隔百分比必须大于 0');
             return;
@@ -6933,18 +6984,21 @@
                 return;
             }
             const sign = type.value === 'SELL_CLOSE' ? 1 : -1;
-            const unit = currentContractUnit();
+            const unit = currentContractUnit() || CONFIG.DEFAULT_OPTION_UNIT;
             const rows = [];
             let price = buy1;
             for (let i = 0; i < levels; i += 1) {
                 if (i > 0) price *= (1 + sign * pct * 0.01);
                 const displayPrice = roundHalfUp(price, CONFIG.PRICE_SCALE);
-                const qty = Math.max(0, Math.trunc(amount / price));
+                const skippedFirst = i === 0 && !includeFirstLevel;
+                // 1 张 = 合约单位份（默认 10000）；后端同口径
+                const qty = skippedFirst ? 0 : Math.max(0, Math.trunc(amount / price / unit));
                 rows.push({
                     level: i + 1,
                     price: displayPrice,
                     qty,
                     amount: unit ? displayPrice * qty * unit : null,
+                    skippedFirstLevel: skippedFirst,
                 });
             }
             state.quickPlan = {
@@ -6954,7 +7008,7 @@
                 type: type.value,
                 typeLabel: type.label,
                 sign,
-                pct, levels, amount, buy1, unit,
+                pct, levels, amount, buy1, unit, includeFirstLevel,
                 rows,
                 at: new Date(),
             };
@@ -6979,7 +7033,7 @@
             el('th', {class: 'num', text: '档位'}),
             el('th', {class: 'num', text: '价格'}),
             el('th', {class: 'num', text: '相对买一'}),
-            el('th', {class: 'num', text: '数量（张，金额/价格取整）'}),
+            el('th', {class: 'num', text: '数量（张，金额÷价格÷合约单位）'}),
             el('th', {class: 'num', text: '预估金额'}),
             el('th', {text: '说明'})));
         const rows = plan.rows.map((r) => {
@@ -6995,7 +7049,11 @@
                 el('td', {class: 'num', text: r.amount === null ? '—' : fmt.num(r.amount, 2)}),
                 el('td', {
                     class: 'hint',
-                    text: r.qty === 0 ? '金额/价格不足 1 张（后端可能提交 0 张）' : '按金额/价格向下取整'
+                    text: r.skippedFirstLevel
+                        ? '默认不包含第1档（当前实时价），跳过'
+                        : (r.qty === 0
+                            ? `不足 1 张（1 张成本约 ${fmt.num(r.price * (plan.unit || CONFIG.DEFAULT_OPTION_UNIT), 2)} 元，跳过）`
+                            : '按金额÷价格÷合约单位向下取整')
                 }));
         });
         const totalAmount = plan.rows.reduce((s, r) => s + (r.amount || 0), 0);
@@ -7003,12 +7061,14 @@
             el('table', {class: 'data'}, head, el('tbody', {}, rows)),
             el('div', {class: 'hint', style: 'padding:8px 9px'},
                 `起始价 = fivequote.buy1 = ${fmt.price(plan.buy1)}；方向：${plan.sign > 0 ? '正向加价' : '反向降价'}（仅 SELL_CLOSE 正向）；` +
-                `间隔 ${plan.pct}%、${plan.levels} 档、每档 ${fmt.num(plan.amount, 2)} 元；预估总金额 ${totalAmount ? fmt.num(totalAmount, 2) + ' 元' : '合约单位未知'}。` +
-                ' 以上为前端推算，后端会重新取行情并按“金额 / 价格”向下取整为期权张数（不再按股票 100 股取整），实际以委托单为准。'),
-            totalAmount > plan.amount * plan.levels * 5
+                `间隔 ${plan.pct}%、${plan.levels} 档（含1档）、每档 ${fmt.num(plan.amount, 2)} 元；合约单位 ${fmt.qty(plan.unit || CONFIG.DEFAULT_OPTION_UNIT)}；` +
+                `第1档：${plan.includeFirstLevel ? '包含' : '默认不包含'}；预估总金额 ${fmt.num(totalAmount, 2)} 元。` +
+                ' 以上为前端推算，后端会重新取行情并按「金额 ÷ 价格 ÷ 合约单位」向下取整为张数；不足 1 张的档位不提交，实际以委托单为准。'),
+            plan.rows.some((r) => r.qty === 0 || r.skippedFirstLevel)
                 ? el('div', {class: 'risk-list'},
-                    `⚠ 预估总金额约为每档输入金额合计的 ${Math.round(totalAmount / (plan.amount * plan.levels))} 倍：后端金额换算未显式乘入合约单位（P0-06），` +
-                    '数量口径可能放大约合约单位倍数。该功能未通过生产核验，请勿在真实账户直接使用。')
+                    (plan.includeFirstLevel ? '' : '第1档为当前实时价，按默认设置跳过；') +
+                    `${plan.rows.filter((r) => !r.skippedFirstLevel && r.qty === 0).length} 个非首档不足 1 张，后端将跳过这些档位；` +
+                    `当前每档金额 ${fmt.num(plan.amount, 2)} 元，至少需要约 ${fmt.num(plan.buy1 * (plan.unit || CONFIG.DEFAULT_OPTION_UNIT), 2)} 元/档（按首档价格估算）。`)
                 : null);
     }
 
@@ -7030,8 +7090,16 @@
         const pct = toNum($('#qo-pct').value);
         const levels = toNum($('#qo-levels').value);
         const amount = toNum($('#qo-amount').value);
-        if (plan.type !== type.value || plan.pct !== pct || plan.levels !== levels || plan.amount !== amount) {
+        const includeFirstLevel = $('#qo-include-first') ? $('#qo-include-first').checked : false;
+        if (plan.type !== type.value || plan.pct !== pct || plan.levels !== levels || plan.amount !== amount
+            || plan.includeFirstLevel !== includeFirstLevel) {
             toast('warn', '参数已变化，请重新生成档位预览');
+            return;
+        }
+        const validRows = plan.rows.filter((r) => r.qty > 0);
+        const skippedRows = plan.rows.length - validRows.length;
+        if (!validRows.length) {
+            toast('error', `每档金额 ${fmt.num(amount, 2)} 元不足 1 张，未提交任何委托`, 9000);
             return;
         }
 
@@ -7046,11 +7114,14 @@
                 ['价格间隔', `${pct}%`],
                 ['总档数', `${levels} 档`],
                 ['每档金额', `${fmt.num(amount, 2)} 元`],
+                ['合约单位', `${fmt.qty(plan.unit || CONFIG.DEFAULT_OPTION_UNIT)}`],
+                ['包含第1档', plan.includeFirstLevel ? '是（当前实时价）' : '否（默认跳过）'],
+                ['有效档位 / 跳过', `${validRows.length} / ${skippedRows}`],
                 ['价格方向', `${plan.sign > 0 ? '正向（逐档加价）' : '反向（逐档降价）'}，起始价 ${fmt.price(plan.buy1)}`],
             ],
             warnings: [
                 '该接口会按档位<b>连续提交多个真实委托</b>（LMT 限价，档间随机等待约 500ms），返回 <b>Void</b>，不提供逐档委托号或错误明细。',
-                '每档数量按“金额 / 价格”向下取整为期权张数（P0-03 已修复，不再按股票 100 股取整）；金额/合约单位口径未核验（P0-06）；起始价与方向见 P0-05。',
+                '每档数量按「金额 ÷ 价格 ÷ 合约单位」向下取整为期权张数（P0-03 / P0-06 已修复）；不足 1 张的档位后端跳过；第1档是否提交由「包含第1档」控制，默认不提交。',
                 '若请求超时，<b>禁止直接重发整组请求</b>，必须先刷新当日委托核对，避免产生重复委托。',
             ],
             checkLabel: '我已知晓上述风险，确认逐档提交真实委托',
@@ -7076,7 +7147,7 @@
             }, {timeout});
             logAction('分档下单', 'success',
                 `接口已返回：${type.label} ${levels} 档 × ${fmt.num(amount, 2)} 元，间隔 ${pct}%`,
-                plan.rows.map((r) => [`第 ${r.level} 档`, `价格 ${fmt.price(r.price)} · 预估 ${r.qty} 张`]));
+                validRows.map((r) => [`第 ${r.level} 档`, `价格 ${fmt.price(r.price)} · 预估 ${r.qty} 张`]));
             toast('success', '分档下单请求已返回，正在刷新账户、持仓与当日委托核对', 7000);
             await refreshAfterTrade();
             const nowOrders = state.todayOrders || [];
@@ -7360,6 +7431,10 @@
 
         on('pos-filter-etf', 'change', (e) => {
             state.posFilter.etf = e.target.value;
+            renderPositions();
+        });
+        on('pos-filter-month', 'change', (e) => {
+            state.posFilter.month = e.target.value;
             renderPositions();
         });
         on('pos-filter-hylx', 'change', (e) => {

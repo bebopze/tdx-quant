@@ -245,5 +245,8 @@ public interface OptionTradeService {
                      double priceRangePct,
                      int rangeTotal,
                      double amount,
-                     OptionTradeTypeEnum optionTradeTypeEnum);
+                     OptionTradeTypeEnum optionTradeTypeEnum,
+                     boolean includeFirstLevel);
+
+
 }

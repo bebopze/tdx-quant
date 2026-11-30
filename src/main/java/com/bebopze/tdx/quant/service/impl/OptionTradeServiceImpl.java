@@ -739,13 +739,15 @@ public class OptionTradeServiceImpl implements OptionTradeService {
                             double priceRangePct,
                             int rangeTotal,
                             double amount,
-                            OptionTradeTypeEnum optionTradeTypeEnum) {
+                            OptionTradeTypeEnum optionTradeTypeEnum,
+                            boolean includeFirstLevel) {
 
 
         // 实时行情：买5 / 卖5
         SHSZQuoteSnapshotResp resp = EastMoneyOptionTradeAPI.SHSZQuoteSnapshot(hybm);
         String stockName = resp.getName();
         double buy1 = resp.getFivequote().getBuy1();
+        Assert.isTrue(buy1 > 0, String.format("买一价不可用：buy1=[%s]", buy1));
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -760,6 +762,11 @@ public class OptionTradeServiceImpl implements OptionTradeService {
         // int priceScale = StockUtil.priceScale(stockCode);
 
 
+        Assert.isTrue(rangeTotal > 0, "总档数必须大于 0");
+        Assert.isTrue(amount > 0, "每档金额必须大于 0");
+        Assert.isTrue(priceRangePct > 0, "价格间隔必须大于 0");
+
+
         // S -> 价格正向（阶梯 加价卖出）；B -> 价格负向（阶梯 降价买入）；
         int sign = optionTradeTypeEnum.equals(OptionTradeTypeEnum.SELL_CLOSE) ? +1 : -1;
 
@@ -767,23 +774,36 @@ public class OptionTradeServiceImpl implements OptionTradeService {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 价格区间   ->   10档
-        for (int i = 1; i < rangeTotal; i++) {
+        // 价格区间：第 1 档 = buy1，后续逐档按比例递进；共 rangeTotal 档
+        int submitted = 0;
+        for (int i = 0; i < rangeTotal; i++) {
 
 
             // price = buy1 * (1 ± 0.5% * i);
             // price = buy1 * (1 + sign * priceRangePct * 0.01 * i);
 
 
+            // i=0: buy1；i>0: 上一档 x (1 ± priceRangePct%)
             if (i > 0) {
                 // price x (1 ± 0.5%)
                 price = price * (1 + sign * priceRangePct * 0.01);
             }
-            // System.out.println(i + "   " + price);
+            // System.out.println((i + 1) + "   " + price);
 
 
+            // 默认不包含第1档（当前实时价 buy1）；仅当 includeFirstLevel=true 才提交
+            if (i == 0 && !includeFirstLevel) {
+                log.info("includeFirstLevel=[{}]   -   默认[不包含]1档 -> 跳过     >>>     buy1 : {}", includeFirstLevel, buy1);
+                continue;
+            }
+
+
+            // 1 张期权 = 1_0000 份；qty 单位：张；不足 1 张的档位跳过
             int qty = (int) (amount / price / 1_0000);
-            // int quantity = StockUtil.quantity(qty, stockName);
+            if (qty <= 0) {
+                log.warn("qty 不足1张 -> 跳过     >>>     amount : {} , price : {}", amount, price);
+                continue;
+            }
 
 
             // -----------------------------------------------------------
@@ -802,10 +822,14 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
             Integer wtbh = bs(param);
+            submitted++;
 
 
             SleepUtils.randomSleep(500);
         }
+
+
+        Assert.isTrue(submitted > 0, String.format("每档金额[%s]元不足 1 张期权（价格[%s] x 合约单位[10000]），未提交任何委托", amount, buy1));
     }
 
 

@@ -298,10 +298,13 @@ public class OptionTradeController {
                                     @RequestParam double amount,
 
                                     @Schema(description = "交易类型（BUY_OPEN-400-买入开仓；SELL_CLOSE-401-卖出平仓；SELL_OPEN-402-卖出开仓；BUY_CLOSE-403-买入平仓；）", example = "BUY_OPEN")
-                                    @RequestParam OptionTradeTypeEnum optionTradeTypeEnum) {
+                                    @RequestParam OptionTradeTypeEnum optionTradeTypeEnum,
+
+                                    @Schema(description = "是否包含第1档（当前实时价 buy1）；默认 false，不提交第1档（仅挂 低价档位）", example = "false")
+                                    @RequestParam(defaultValue = "false") boolean includeFirstLevel) {
 
 
-        optionTradeService.quickOption(stockCode, hybm, priceRangePct, rangeTotal, amount, optionTradeTypeEnum);
+        optionTradeService.quickOption(stockCode, hybm, priceRangePct, rangeTotal, amount, optionTradeTypeEnum, includeFirstLevel);
 
         return Result.SUC();
     }
