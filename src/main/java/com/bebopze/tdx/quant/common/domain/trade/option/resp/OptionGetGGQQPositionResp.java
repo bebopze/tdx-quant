@@ -7,6 +7,9 @@ import com.bebopze.tdx.quant.common.domain.dto.trade.StockSnapshotKlineDTO;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import lombok.Data;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 
 /**
  * ETF期权   -   期权持仓（列表）
@@ -187,6 +190,35 @@ public class OptionGetGGQQPositionResp {
 
 
     // ---------------------------------------------- 自定义 字段---------------------------------------------------------
+
+
+    // --------------------------------------------------- 合约月份
+
+
+    // 588000C2612M01900
+    private static final Pattern ETF_OPTION_MONTH_PATTERN = Pattern.compile("^\\d{6}[CP](\\d{2})(\\d{2})M\\d+$");
+
+
+    /**
+     * 合约月份（yyyyMM），如 588000C2612M01900 -> 202612
+     */
+    private int contractMonth;
+
+
+    public int getContractMonth() {
+        if (contractMonth == 0) {
+
+            Matcher m = ETF_OPTION_MONTH_PATTERN.matcher(Hydm);
+            if (m.matches()) {
+
+                int yy = Integer.parseInt(m.group(1)); // 26
+                int mm = Integer.parseInt(m.group(2)); // 12
+                contractMonth = (2000 + yy) * 100 + mm; // 202612
+            }
+        }
+
+        return contractMonth;
+    }
 
 
     // --------------------------------------------------- 期权 - 实时行情
