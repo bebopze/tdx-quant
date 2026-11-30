@@ -662,7 +662,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
             double sell_marketValue = e.getHysz() * sellRate;
 
             // 减仓数量  =  减仓金额 / 价格
-            int qty = (int) (sell_marketValue / price.doubleValue());
+            int qty = (int) (sell_marketValue / price.doubleValue() / 1_0000);
 
             // qty = StockUtil.quantity(qty, stkavl);
             param.setAmount(qty);
@@ -768,7 +768,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
         // 价格区间   ->   10档
-        for (int i = 0; i < rangeTotal; i++) {
+        for (int i = 1; i < rangeTotal; i++) {
 
 
             // price = buy1 * (1 ± 0.5% * i);
@@ -782,7 +782,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
             // System.out.println(i + "   " + price);
 
 
-            int qty = (int) (amount / price);
+            int qty = (int) (amount / price / 1_0000);
             // int quantity = StockUtil.quantity(qty, stockName);
 
 
@@ -2115,7 +2115,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
             // 数量 = 可用总资金 * 仓位占比 / 价格   ❌❌❌
 
             // 数量 = 净资产 * 仓位占比 / 价格   ✅✅✅   ->   所有的仓位%  都是针对 [净资产] 进行计算的❗❗❗
-            int qty = (int) (netasset * e.getPosRate() / price);
+            int qty = (int) (netasset * e.getPosRate() / price / 1_0000);
 
 
             // qty 规则计算
