@@ -16,12 +16,16 @@ import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.common.util.TdxFormatCodeUtil;
 import com.google.common.collect.Lists;
+import com.google.common.collect.Maps;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.util.Assert;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+
+import static com.bebopze.tdx.quant.parser.tdxdata.LdayParser.KLINE_START_DATE;
 
 
 /**
@@ -162,21 +166,21 @@ public class TdxTqAPI {
         // fill_data      N         bool          是否向后填充空缺数据，多只股票一起取k线时使用
 
 
+        LocalDate startDate = start_time == null ? KLINE_START_DATE : start_time;
+        LocalDate endDate = end_time == null ? LocalDate.now() : end_time;
+
+
         JSONObject result = TdxTqHttpClient.call("get_market_data",
 
                                                  Map.of("stock_list", List.of(TdxFormatCodeUtil.formatCode(stockCode)),
                                                         "field_list", List.of(),
                                                         "period", periodEnum.period,
-                                                        "start_time", DateTimeUtil.format_yyyyMMdd(start_time),
-                                                        "end_time", DateTimeUtil.format_yyyyMMdd(end_time),
+                                                        "start_time", DateTimeUtil.format_yyyyMMdd(startDate),
+                                                        "end_time", DateTimeUtil.format_yyyyMMdd(endDate),
                                                         "count", 0,
                                                         // 默认：前复权
                                                         "dividend_type", dividendTypeEnum == null ? DividendTypeEnum.FRONT.type : dividendTypeEnum.type,
                                                         "fill_data", false));
-
-
-        // 每日股本
-        // List<GetGbInfoDTO> gbInfoDTOList = get_gb_info_by_date(stockCode, start_time, end_time);
 
 
         List<KlineDTO> dtoList = Lists.newArrayList();
@@ -205,7 +209,32 @@ public class TdxTqAPI {
                       for (int i = 0; i < close_arr.size(); i++) {
                           KlineDTO dto = new KlineDTO();
 
-                          dto.setDate(DateTimeUtil.parseDate_yyyyMMdd(date_arr.getString(i)));
+
+                          // -------------------------------------------------------------------------------------------
+
+
+                          try {
+                              // date   ->   59023470（通达信 tq API  BUG：错误date   +   date重复）
+                              // java.time.format.DateTimeParseException: Text '59023470' could not be parsed: Invalid value for MonthOfYear (valid values 1 - 12): 34
+                              // exMsg : date[4526-12-24] 不在 [2017-01-01, 2026-12-02] 范围内
+                              dto.setDate(DateTimeUtil.parseDate_yyyyMMdd(date_arr.getString(i)));
+
+
+                              Assert.isTrue(DateTimeUtil.between(dto.getDate(), startDate, endDate), String.format("date[%s] 不在 [%s, %s] 范围内", dto.getDate(), startDate, endDate));
+
+
+                          } catch (Exception e) {
+                              String date_idx = date_arr.getString(i);
+                              log.error("get_market_data - error   =>   日期解析失败 - 跳过     >>>     code : {} , idx : {} , date_idx : {} , exMsg : {}",
+                                        code, i, date_idx, e.getMessage());
+                              continue;
+                          }
+
+
+                          // -------------------------------------------------------------------------------------------
+
+
+                          // dto.setDate(DateTimeUtil.parseDate_yyyyMMdd(date_arr.getString(i)));
                           // 分笔/分钟 级别
                           // dto.setTime(DateTimeUtil.parseTime_HHmmss(time_arr.getString(i)));
 
@@ -229,35 +258,18 @@ public class TdxTqAPI {
                           dto.setAmo(amount_arr.getDouble(i) * 1_0000);
 
 
-//                      // ---------- 股本（换手率、流通市值、总市值）
-//                      GetGbInfoDTO gbDTO = gbInfoDTOList.get(i);
-//
-//                      LocalDate date = gbDTO.getDate();
-//                      Long ltgb = gbDTO.getLtgb();
-//                      Long zgb = gbDTO.getZgb();
-//
-//
-//                      // 换手率 = (成交量 / 流通股本) * 100
-//                      dto.setTurnoverPct(ltgb > 0 ? NumUtil.of(dto.getVol() / ltgb * 100) : Double.NaN);
-//
-//                      // 流通市值
-//                      // double ltMarketValue = NumUtil.of(dto.getClose() * ltgb);
-//                      // 总市值
-//                      // double totalMarketValue = NumUtil.of(dto.getClose() * zgb);
-//
-//
-//                      Assert.isTrue(date.isEqual(dto.getDate()), String.format("K线.date[%s] != 股本.date[%s]", dto.getDate(), gbDTO.getDate()));
-
-
                           dtoList.add(dto);
                       }
                   }
 
-
               });
 
 
-        // LdayParser.fill_gbInfo(stockCode, dtoList);
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 去重 + date正序（通达信 tq API  BUG：错误date   +   date重复）
+        distinct_sortByDate(dtoList, startDate, endDate);
 
 
         return dtoList;
@@ -399,6 +411,10 @@ public class TdxTqAPI {
         //   end_date         Y          str       截止日期
 
 
+        start_date = start_date == null ? KLINE_START_DATE : start_date;
+        end_date = end_date == null ? LocalDate.now() : end_date;
+
+
         JSONObject result = TdxTqHttpClient.call("get_gb_info_by_date",
 
                                                  Map.of("stock_code", TdxFormatCodeUtil.formatCode(stock_code),
@@ -407,7 +423,74 @@ public class TdxTqAPI {
 
 
         String data = result.getString("Value");
-        return JSON.parseArray(data, GetGbInfoDTO.class);
+        List<GetGbInfoDTO> gbInfoDTOList = JSON.parseArray(data, GetGbInfoDTO.class);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 去重 + date正序（通达信 tq API  BUG：错误date   +   date重复）
+        distinct_sortByDate_2(gbInfoDTOList, start_date, end_date);
+
+
+        return gbInfoDTOList;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    /**
+     * 去重 + date正序                  // 通达信 tq API  BUG：错误date   +   date重复
+     *
+     * @param dtoList
+     */
+    private static void distinct_sortByDate(List<KlineDTO> dtoList, LocalDate startDate, LocalDate endDate) {
+
+        // 按日期去重 + 正序（key 冲突时保留后者，即后出现的覆盖先出现的）
+        Map<LocalDate, KlineDTO> dateMap = Maps.newTreeMap();
+
+
+        dtoList.forEach(e -> {
+            if (e.getDate() == null || !DateTimeUtil.between(e.getDate(), startDate, endDate)) {
+                log.error("date[{}] 不在 [{}, {}] 范围内", e.getDate(), startDate, endDate);
+                return;
+            }
+
+            dateMap.put(e.getDate(), e);
+        });
+
+
+        dtoList.clear();
+        dtoList.addAll(dateMap.values());
+    }
+
+
+    /**
+     * 去重 + date正序                  // 通达信 tq API  BUG：错误date   +   date重复
+     *
+     * @param dtoList
+     * @param startDate
+     * @param endDate
+     */
+    private static void distinct_sortByDate_2(List<GetGbInfoDTO> dtoList, LocalDate startDate, LocalDate endDate) {
+
+        // 按日期去重 + 正序（key 冲突时保留后者，即后出现的覆盖先出现的）
+        Map<LocalDate, GetGbInfoDTO> dateMap = Maps.newTreeMap();
+
+
+        dtoList.forEach(e -> {
+            if (e.getDate() == null || !DateTimeUtil.between(e.getDate(), startDate, endDate)) {
+                log.error("date[{}] 不在 [{}, {}] 范围内", e.getDate(), startDate, endDate);
+                return;
+            }
+
+            dateMap.put(e.getDate(), e);
+        });
+
+
+        dtoList.clear();
+        dtoList.addAll(dateMap.values());
     }
 
 
@@ -428,13 +511,17 @@ public class TdxTqAPI {
 //        System.out.println(get_stock_list_in_sector("880952", 1));
 //
 //
-//        System.out.println(get_market_data("000001.SZ", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null));
+//        System.out.println(get_market_data("000001.SZ", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
 //        System.out.println(get_market_snapshot("880003.SH"));
 //
 //
 //        System.out.println(get_gb_info_by_date("000001.SZ", LocalDate.of(2017, 1, 1), null));
 //        System.out.println(get_gb_info_by_date("880515.SH", LocalDate.of(2017, 1, 1), null));
 //        System.out.println(get_gb_info_by_date("300783.SZ", LocalDate.of(2019, 7, 12), LocalDate.of(2026, 9, 30)));
+
+
+        System.out.println(get_market_data("688220", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
+        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2017, 1, 1), LocalDate.now()));
     }
 
 
