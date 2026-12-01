@@ -214,7 +214,7 @@ public class TdxTqAPI {
 
 
                           try {
-                              // date   ->   59023470（通达信 tq API  BUG：错误date   +   date重复）
+                              // date   ->   59023470（通达信 tq API   超级BUG：错误date   +   date重复）
                               // java.time.format.DateTimeParseException: Text '59023470' could not be parsed: Invalid value for MonthOfYear (valid values 1 - 12): 34
                               // exMsg : date[4526-12-24] 不在 [2017-01-01, 2026-12-02] 范围内
                               dto.setDate(DateTimeUtil.parseDate_yyyyMMdd(date_arr.getString(i)));
@@ -268,7 +268,7 @@ public class TdxTqAPI {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 去重 + date正序（通达信 tq API  BUG：错误date   +   date重复）
+        // 去重 + date正序（通达信 tq API   超级BUG：错误date   +   date重复）
         distinct_sortByDate(dtoList, startDate, endDate);
 
 
@@ -411,15 +411,26 @@ public class TdxTqAPI {
         //   end_date         Y          str       截止日期
 
 
-        start_date = start_date == null ? KLINE_START_DATE : start_date;
-        end_date = end_date == null ? LocalDate.now() : end_date;
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 通达信 tq API   超级BUG_1：错误date   +   date重复
+        //
+        // 通达信 tq API   超级BUG_2（get_gb_info_by_date）：日期必须使用全部 -> 然后再 手动筛选 日期（直接传入 日期区间   ->   返回 不完整的 错误数据集）
+
+
+        LocalDate start_date_2 = KLINE_START_DATE;
+        LocalDate end_date_2 = LocalDate.now();
+
+
+        // -------------------------------------------------------------------------------------------------------------
 
 
         JSONObject result = TdxTqHttpClient.call("get_gb_info_by_date",
 
                                                  Map.of("stock_code", TdxFormatCodeUtil.formatCode(stock_code),
-                                                        "start_date", DateTimeUtil.format_yyyyMMdd(start_date),
-                                                        "end_date", DateTimeUtil.format_yyyyMMdd(end_date)));
+                                                        "start_date", DateTimeUtil.format_yyyyMMdd(start_date_2),
+                                                        "end_date", DateTimeUtil.format_yyyyMMdd(end_date_2)));
 
 
         String data = result.getString("Value");
@@ -429,7 +440,7 @@ public class TdxTqAPI {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 去重 + date正序（通达信 tq API  BUG：错误date   +   date重复）
+        // 去重 + date正序（通达信 tq API   超级BUG：错误date   +   date重复）
         distinct_sortByDate_2(gbInfoDTOList, start_date, end_date);
 
 
@@ -441,7 +452,7 @@ public class TdxTqAPI {
 
 
     /**
-     * 去重 + date正序                  // 通达信 tq API  BUG：错误date   +   date重复
+     * 去重 + date正序                  // 通达信 tq API   超级BUG：错误date   +   date重复
      *
      * @param dtoList
      */
@@ -467,7 +478,7 @@ public class TdxTqAPI {
 
 
     /**
-     * 去重 + date正序                  // 通达信 tq API  BUG：错误date   +   date重复
+     * 去重 + date正序                  // 通达信 tq API   超级BUG：错误date   +   date重复
      *
      * @param dtoList
      * @param startDate
@@ -522,6 +533,7 @@ public class TdxTqAPI {
 
         System.out.println(get_market_data("688220", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
         System.out.println(get_gb_info_by_date("688220", LocalDate.of(2017, 1, 1), LocalDate.now()));
+        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2022, 1, 14), LocalDate.now()));
     }
 
 
