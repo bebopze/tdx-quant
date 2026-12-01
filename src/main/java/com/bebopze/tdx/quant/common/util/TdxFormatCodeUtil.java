@@ -30,7 +30,7 @@ public final class TdxFormatCodeUtil {
     // 允许字母数字混合，并可包含 . 和 -
     private static final Pattern RAW_CODE = Pattern.compile("^(\\d{5,6}|[A-Z0-9]{1,10}([.\\-][A-Z0-9]{1,5})?)$");
     // 裸代码（股指期权）
-    private static final Pattern RAW_CODE_2 = Pattern.compile("^MO(\\d{2})(0[1-9]|1[0-2])-([PC])-(\\d+)$");
+    private static final Pattern RAW_CODE_2 = Pattern.compile("^(MO|IO|HO)(\\d{2})(0[1-9]|1[0-2])-([PC])-(\\d+)$");
 
 
     public static List<String> formatCodes(List<String> codes) {
@@ -74,7 +74,7 @@ public final class TdxFormatCodeUtil {
 
 
         String tdxTqMarket = StockMarketEnum.getTdxTqMarket(up_code);
-        Assert.notNull(tdxTqMarket, "无法识别[tdxTqMarket]的通达信证券代码 : [" + code + "]");
+        Assert.hasText(tdxTqMarket, "无法识别[tdxTqMarket]的通达信证券代码 : [" + code + "]");
 
         return up_code + "." + tdxTqMarket.toUpperCase(Locale.ROOT);
     }
@@ -106,6 +106,10 @@ public final class TdxFormatCodeUtil {
 
         System.out.println(formatCode("MO2709-C-7000.CFFO"));
         System.out.println(formatCode("MO2709-C-7000"));
+
+
+        System.out.println(formatCode("IO2612-C-5200"));
+        System.out.println(formatCode("MO2612-C-10000"));
 
     }
 

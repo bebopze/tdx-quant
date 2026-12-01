@@ -13,7 +13,6 @@ import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.common.util.TdxFormatCodeUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseBlockDO;
-import com.bebopze.tdx.quant.dal.entity.BaseOptionDO;
 import com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
@@ -121,7 +120,7 @@ public class TdxTqServiceImpl implements TdxTqService {
             codes = baseStockService.listAllSimple().stream().map(BaseStockDO::getCode).collect(Collectors.toList());
             codes.addAll(baseBlockService.listAllSimple().stream().map(BaseBlockDO::getCode).toList());
             codes.addAll(baseOptionUnderlyingService.listAllSimple().stream().map(BaseOptionUnderlyingDO::getCode).toList());
-            codes.addAll(baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList());
+            codes.addAll(baseOptionService.codeIdMapNotExpired().keySet());
         }
 
 
@@ -131,10 +130,7 @@ public class TdxTqServiceImpl implements TdxTqService {
         // 板块/指数
         else if (stockTypeEnum == StockTypeEnum.TDX_BLOCK) {
 
-            codes = baseBlockService.listAllSimple().stream()
-                                    // .filter(e -> Objects.equals(stockTypeEnum.getType(), e.getType()))
-                                    .map(BaseBlockDO::getCode)
-                                    .toList();
+            codes = baseBlockService.listAllSimple().stream().map(BaseBlockDO::getCode).toList();
 
         }
 
@@ -154,7 +150,7 @@ public class TdxTqServiceImpl implements TdxTqService {
 
         // 期权
         else if (StockTypeEnum.isOption(stockTypeEnum)) {
-            codes = baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList();
+            codes = baseOptionService.codeIdMapNotExpired().keySet().stream().toList();
         }
 
 

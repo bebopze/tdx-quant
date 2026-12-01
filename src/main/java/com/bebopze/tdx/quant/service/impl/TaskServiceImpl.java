@@ -5,6 +5,7 @@ import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
 import com.bebopze.tdx.quant.service.*;
+import com.bebopze.tdx.quant.task.MemoryMonitorTask;
 import com.bebopze.tdx.quant.task.TdxTask;
 import com.bebopze.tdx.quant.task.progress.TaskProgress;
 import com.bebopze.tdx.quant.task.progress.TaskProgressManager;
@@ -61,6 +62,10 @@ public class TaskServiceImpl implements TaskService {
 
     @Autowired
     private TaskProgressManager taskProgressManager;
+
+
+    @Autowired
+    private MemoryMonitorTask memoryMonitorTask;
 
 
     /**
@@ -144,7 +149,7 @@ public class TaskServiceImpl implements TaskService {
      */
     @TotalTime
     @Async
-    @DistributedLock(value = 300, autoRenew = true, renewInterval = 100, keyPrefix = "execTask__refreshKline__lastDay")
+    @DistributedLock(value = 300, autoRenew = true, renewInterval = 50, keyPrefix = "execTask__refreshKline__lastDay")
     @Override
     public void execTask__refreshKline__lastDay(boolean check) {
 
@@ -200,15 +205,20 @@ public class TaskServiceImpl implements TaskService {
 
 
             taskProgressManager.updateProgress(taskId, 90, "个股/板块 - 行情/指标 Cache 刷新");
-            initDataService.refreshDiskCache();
+            // initDataService.refreshDiskCache();
 
 
             taskProgressManager.completeTask(taskId, "任务执行完成");
             log.info("---------------------------- 任务 [refreshAll - 盘中 实时 - 全量更新 入库]   执行 end");
 
 
-            // TODO   更新 回测任务（今日数据）
-            tdxTask.refreshBacktest();
+            // 更新 回测任务（今日数据）
+            // tdxTask.refreshBacktest();
+
+
+            // GC
+            // System.gc();
+            memoryMonitorTask.doMonitorGc(true);
 
 
         } catch (Exception e) {
@@ -219,9 +229,6 @@ public class TaskServiceImpl implements TaskService {
 
         // 返回taskId 供前端查询
         // return taskId;
-
-
-        klineService.fillBlockKlineAll__lastDay();
     }
 
 

@@ -78,7 +78,7 @@ public enum StockMarketEnum {
     // ------------------- 期权
 
 
-    CFFO("中金所期权", 7, "sz", "SA", "SZ", "CFFO", Set.of("MO", "FO", "HO")),
+    CFFO("中金所期权", 7, "sz", "SA", "SZ", "CFFO", Set.of("MO", "IO", "HO")),
 
 
     SHO("上交所期权", 8, "sh", "HA", "SH", "SHO", Set.of("1")),

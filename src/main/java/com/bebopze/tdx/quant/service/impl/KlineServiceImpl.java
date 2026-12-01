@@ -851,8 +851,8 @@ public class KlineServiceImpl implements KlineService {
         Map<String, Long> codeIdMap = baseOptionService.codeIdMap();
 
 
-        // 拉取全部   期权标的 - K线数据（实时行情）
-        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS = TdxTqKlineAPI.pullAllOptionUnderlyingSnapshotKline();
+        // 拉取全部   期权 - K线数据（实时行情）
+        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS = TdxTqKlineAPI.pullAllOptionSnapshotKline();
         Map<String, StockSnapshotKlineDTO> stockCode_snapshotKline__Map = stockSnapshotKlineDTOS.stream()
                                                                                                 .collect(Collectors.toMap(StockSnapshotKlineDTO::getStockCode, e -> e));
 

@@ -1,7 +1,6 @@
 package com.bebopze.tdx.quant.task;
 
 import com.alibaba.fastjson2.JSON;
-import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
@@ -117,7 +116,6 @@ public class TdxTask {
      */
     @Async
     @TotalTime
-    @DistributedLock(value = 300, autoRenew = true, renewInterval = 100, keyPrefix = "execTask__refreshAll")
 
     // 交易时段1：上午（周一 ~ 周五   9:30 ~ 11:35）
     @Scheduled(cron = "0 30,35,40,45,50,55 9 * * 1-5")

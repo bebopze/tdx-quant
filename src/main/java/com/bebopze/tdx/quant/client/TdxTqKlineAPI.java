@@ -34,16 +34,20 @@ public class TdxTqKlineAPI {
         List<StockSnapshotKlineDTO> all_AStock = pullAllStockSnapshotKline();
         List<StockSnapshotKlineDTO> all_etf = pullAllETFSnapshotKline();
         List<StockSnapshotKlineDTO> all_block = pullAllBlockSnapshotKline();
+        List<StockSnapshotKlineDTO> all_option_underlying = pullAllOptionUnderlyingSnapshotKline();
+        List<StockSnapshotKlineDTO> all_option = pullAllOptionSnapshotKline();
 
 
         List<StockSnapshotKlineDTO> allSnapshotKlineDTOS = Lists.newArrayList(all_AStock);
         allSnapshotKlineDTOS.addAll(all_etf);
         allSnapshotKlineDTOS.addAll(all_block);
+        allSnapshotKlineDTOS.addAll(all_option_underlying);
+        allSnapshotKlineDTOS.addAll(all_option);
 
 
         Assert.notEmpty(allSnapshotKlineDTOS,
-                        String.format("pullAllSnapshotKline - err     >>>     通达信TQ -> 批量拉取 全A（ETF）实时行情 异常 , AStock_size : %s , etf_size : %s , block_size : %s , total_size : %s",
-                                      all_AStock.size(), all_etf.size(), all_block.size(), allSnapshotKlineDTOS.size()));
+                        String.format("pullAllSnapshotKline - err     >>>     通达信TQ -> 批量拉取 全A（ETF）实时行情 异常 , AStock_size : %s , etf_size : %s , block_size : %s , option_underlying_size : %s , option_size : %s , total_size : %s",
+                                      all_AStock.size(), all_etf.size(), all_block.size(), all_option_underlying.size(), all_option.size(), allSnapshotKlineDTOS.size()));
 
 
         return allSnapshotKlineDTOS;
@@ -91,11 +95,7 @@ public class TdxTqKlineAPI {
     }
 
     public static List<StockSnapshotKlineDTO> pullAllOptionSnapshotKline() {
-        List<StockSnapshotKlineDTO> snapshotKlineDTOS__etfOption = pullAllSnapshotKline(StockTypeEnum.ETF_OPTION);
-        List<StockSnapshotKlineDTO> snapshotKlineDTOS__sifStock = pullAllSnapshotKline(StockTypeEnum.INDEX_OPTION);
-
-        snapshotKlineDTOS__etfOption.addAll(snapshotKlineDTOS__sifStock);
-        return snapshotKlineDTOS__etfOption;
+        return pullAllSnapshotKline(StockTypeEnum.OPTION);
     }
 
 
@@ -137,9 +137,11 @@ public class TdxTqKlineAPI {
         long start = System.currentTimeMillis();
 
 
-        // List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_stock = pullAllStockSnapshotKline();
-        // List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_ETF = pullAllETFSnapshotKline();
-        // List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_block = pullAllBlockSnapshotKline();
+//        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_stock = pullAllStockSnapshotKline();
+//        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_ETF = pullAllETFSnapshotKline();
+//        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_block = pullAllBlockSnapshotKline();
+//        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_option_underlying = pullAllOptionUnderlyingSnapshotKline();
+//        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS_option = pullAllOptionSnapshotKline();
 
 
         List<StockSnapshotKlineDTO> allSnapshotKlineDTOS = pullAllSnapshotKline();

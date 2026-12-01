@@ -49,10 +49,6 @@ public enum StockTypeEnum {
     // ----------------------------------------------------
 
 
-    // 期权标的（ETF + 股指期货）
-    OPTION_UNDERLYING(21, null, "期权标的", 2, Lists.newArrayList("15", "51", "IM", "IF", "IH")),
-
-
     SIF_STOCK(22, 2, "股指期货（中金所）", 2, Lists.newArrayList("IM", "IF", "IH")),
 
 
@@ -64,6 +60,18 @@ public enum StockTypeEnum {
 
     // 股指期权：MO/IO/HO
     INDEX_OPTION(102, null, "股指期权", 1, Lists.newArrayList("MO", "IO", "HO")),
+
+
+    // ----------------------------------------------------
+
+
+    // 期权标的（ETF + 股指期货）
+    OPTION_UNDERLYING(201, null, "期权标的", 2, Lists.newArrayList(/*"15", "51", "IM", "IF", "IH"*/)),
+
+    // 期权（ETF期权 + 股指期权）
+    OPTION(202, null, "期权", 4, Lists.newArrayList(/*"1", "9", "MO", "IO", "HO"*/)),
+
+
     ;
 
 
@@ -162,8 +170,8 @@ public enum StockTypeEnum {
         }
 
 
-        // 股指期权（MO2709-C-7000 / IO2709-P-3700 / HO2709-P-2500）
-        if (stockCode.length() == 13) {
+        // 股指期权（MO2709-C-7000 / IO2709-P-3700 / HO2709-P-2500 / MO2612-C-10000）
+        if (stockCode.length() == 13 || stockCode.length() == 14 || stockCode.length() == 15) {
             // 前2位
             String codePrefix = stockCode.trim().substring(0, 2);
 
@@ -308,7 +316,8 @@ public enum StockTypeEnum {
      * @return
      */
     public static boolean isOption(StockTypeEnum stockTypeEnum) {
-        return stockTypeEnum != null && (stockTypeEnum.equals(ETF_OPTION) || stockTypeEnum.equals(INDEX_OPTION));
+        // return stockTypeEnum != null && (stockTypeEnum.equals(ETF_OPTION) || stockTypeEnum.equals(INDEX_OPTION));
+        return Objects.equals(stockTypeEnum, OPTION);
     }
 
 
