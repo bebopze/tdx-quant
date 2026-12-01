@@ -166,8 +166,20 @@ public class TdxTqAPI {
         // fill_data      N         bool          是否向后填充空缺数据，多只股票一起取k线时使用
 
 
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // code : 688220.SH
+
+
+        // 通达信 tq API   超级BUG：错误date   +   date重复
+
+
         LocalDate startDate = start_time == null ? KLINE_START_DATE : start_time;
         LocalDate endDate = end_time == null ? LocalDate.now() : end_time;
+
+
+        // -------------------------------------------------------------------------------------------------------------
 
 
         JSONObject result = TdxTqHttpClient.call("get_market_data",
@@ -412,6 +424,9 @@ public class TdxTqAPI {
 
 
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // code : 688220.SH
 
 
         // 通达信 tq API   超级BUG_1：错误date   +   date重复
