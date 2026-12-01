@@ -218,6 +218,9 @@ public class TdxTqAPI {
                   if (CollectionUtils.isNotEmpty(close_arr)) {
 
 
+//                      double prevClose = 0;
+
+
                       for (int i = 0; i < close_arr.size(); i++) {
                           KlineDTO dto = new KlineDTO();
 
@@ -268,6 +271,25 @@ public class TdxTqAPI {
 
                           // 万元 -> 元
                           dto.setAmo(amount_arr.getDouble(i) * 1_0000);
+
+
+                          // ------------------------------------------------ 应该 去重+排序后     ->     再计算 涨跌幅
+
+
+//                          dto.setRangePct(NumUtil.of(dto.getHigh() / dto.getLow() * 100 - 100));
+//                          dto.setTurnoverPct(0);
+//
+//
+//                          if (prevClose != 0) {
+//                              dto.setChangePrice(NumUtil.of(dto.getClose() - prevClose));
+//                              dto.setChangePct(NumUtil.of(dto.getClose() / prevClose * 100 - 100));
+//                          }
+//
+//
+//                          prevClose = dto.getClose();
+
+
+                          // ------------------------------------------------
 
 
                           dtoList.add(dto);
@@ -434,7 +456,7 @@ public class TdxTqAPI {
         // 通达信 tq API   超级BUG_2（get_gb_info_by_date）：日期必须使用全部 -> 然后再 手动筛选 日期（直接传入 日期区间   ->   返回 不完整的 错误数据集）
 
 
-        LocalDate start_date_2 = KLINE_START_DATE;
+        LocalDate start_date_2 = DateTimeUtil.min(start_date, KLINE_START_DATE);
         LocalDate end_date_2 = LocalDate.now();
 
 
@@ -489,6 +511,29 @@ public class TdxTqAPI {
 
         dtoList.clear();
         dtoList.addAll(dateMap.values());
+
+
+        // ------------------------------------------------ 去重+排序后     ->     再计算 涨跌幅
+
+
+        double prevClose = 0;
+
+
+        for (KlineDTO dto : dtoList) {
+
+            dto.setRangePct(NumUtil.of(dto.getHigh() / dto.getLow() * 100 - 100));
+            dto.setTurnoverPct(0);
+
+            if (prevClose != 0) {
+                dto.setChangePrice(NumUtil.of(dto.getClose() - prevClose));
+                dto.setChangePct(NumUtil.of(dto.getClose() / prevClose * 100 - 100));
+            }
+
+
+            prevClose = dto.getClose();
+        }
+
+
     }
 
 
@@ -549,6 +594,7 @@ public class TdxTqAPI {
         System.out.println(get_market_data("688220", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
         System.out.println(get_gb_info_by_date("688220", LocalDate.of(2017, 1, 1), LocalDate.now()));
         System.out.println(get_gb_info_by_date("688220", LocalDate.of(2022, 1, 14), LocalDate.now()));
+
     }
 
 
