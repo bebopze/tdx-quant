@@ -87,7 +87,7 @@ public class TdxTqKlineAPI {
     }
 
     public static List<StockSnapshotKlineDTO> pullAllOptionUnderlyingSnapshotKline() {
-        return pullAllSnapshotKline(StockTypeEnum.ETF_OPTION);
+        return pullAllSnapshotKline(StockTypeEnum.OPTION_UNDERLYING);
     }
 
     public static List<StockSnapshotKlineDTO> pullAllOptionSnapshotKline() {
@@ -107,7 +107,7 @@ public class TdxTqKlineAPI {
      */
     public static List<StockSnapshotKlineDTO> pullAllSnapshotKline(StockTypeEnum stockTypeEnum) {
 
-        TdxTqService tdxTqService = new TdxTqServiceImpl(MybatisPlusUtil.getBaseStockService(), MybatisPlusUtil.getBaseBlockService());
+        TdxTqService tdxTqService = new TdxTqServiceImpl(MybatisPlusUtil.getBaseStockService(), MybatisPlusUtil.getBaseBlockService(), MybatisPlusUtil.getBaseOptionUnderlyingService(), MybatisPlusUtil.getBaseOptionService());
 
         List<StockSnapshotKlineDTO> klineDTOList = tdxTqService.getAll(stockTypeEnum);
 

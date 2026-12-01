@@ -37,6 +37,19 @@ import java.util.stream.Collectors;
 public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOptionDO> implements IBaseOptionService {
 
 
+    /**
+     * 添加手动注入的方法（因为 baseMapper 是 protected）
+     *
+     * @param mapper
+     */
+    public void injectMapper(BaseOptionMapper mapper) {
+        this.baseMapper = mapper;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     @Override
     public List<BaseOptionDO> listOptionInDate(LocalDate date) {
         return listOptionInDate(date, null);

@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.dal.mapper.*;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionService;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionUnderlyingService;
+import com.bebopze.tdx.quant.dal.service.impl.BaseOptionServiceImpl;
+import com.bebopze.tdx.quant.dal.service.impl.BaseOptionUnderlyingServiceImpl;
 import com.bebopze.tdx.quant.optionbs.OptionBsRepository;
 import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
 import com.bebopze.tdx.quant.dal.service.IBaseStockService;
@@ -102,6 +106,39 @@ public class MybatisPlusUtil {
     }
 
 
+    public static IBaseBlockService getBaseBlockService() {
+        BaseBlockMapper mapper = getMapper(BaseBlockMapper.class);
+
+        BaseBlockServiceImpl service = new BaseBlockServiceImpl();
+        service.injectMapper(mapper);
+
+        return service;
+    }
+
+
+    public static IBaseOptionUnderlyingService getBaseOptionUnderlyingService() {
+        BaseOptionUnderlyingMapper mapper = getMapper(BaseOptionUnderlyingMapper.class);
+
+        BaseOptionUnderlyingServiceImpl service = new BaseOptionUnderlyingServiceImpl();
+        service.injectMapper(mapper);
+
+        return service;
+    }
+
+
+    public static IBaseOptionService getBaseOptionService() {
+        BaseOptionMapper mapper = getMapper(BaseOptionMapper.class);
+
+        BaseOptionServiceImpl service = new BaseOptionServiceImpl();
+        service.injectMapper(mapper);
+
+        return service;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     /**
      * 期权 BS 回测 - 非 Spring 环境（CLI）仓储
      */
@@ -116,16 +153,6 @@ public class MybatisPlusUtil {
                 session.getMapper(ObtSignalEventMapper.class),
                 session.getMapper(ObtTaskLogMapper.class),
                 session.getMapper(ObtMetaMapper.class));
-    }
-
-
-    public static IBaseBlockService getBaseBlockService() {
-        BaseBlockMapper mapper = getMapper(BaseBlockMapper.class);
-
-        BaseBlockServiceImpl service = new BaseBlockServiceImpl();
-        service.injectMapper(mapper);
-
-        return service;
     }
 
 

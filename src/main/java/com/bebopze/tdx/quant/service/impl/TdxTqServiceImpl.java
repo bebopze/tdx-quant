@@ -60,15 +60,21 @@ public class TdxTqServiceImpl implements TdxTqService {
     private IBaseBlockService baseBlockService;
 
     @Autowired
-    private IBaseOptionService baseOptionService;
-
-    @Autowired
     private IBaseOptionUnderlyingService baseOptionUnderlyingService;
 
+    @Autowired
+    private IBaseOptionService baseOptionService;
 
-    public TdxTqServiceImpl(IBaseStockService baseStockService, IBaseBlockService baseBlockService) {
+
+    public TdxTqServiceImpl(IBaseStockService baseStockService,
+                            IBaseBlockService baseBlockService,
+                            IBaseOptionUnderlyingService baseOptionUnderlyingService,
+                            IBaseOptionService baseOptionService) {
+
         this.baseStockService = baseStockService;
         this.baseBlockService = baseBlockService;
+        this.baseOptionUnderlyingService = baseOptionUnderlyingService;
+        this.baseOptionService = baseOptionService;
     }
 
 
@@ -143,7 +149,7 @@ public class TdxTqServiceImpl implements TdxTqService {
 
         // 期权标的
         else if (StockTypeEnum.isOptionUnderlying(stockTypeEnum)) {
-            codes = baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList();
+            codes = baseOptionUnderlyingService.listAllSimple().stream().map(BaseOptionUnderlyingDO::getCode).toList();
         }
 
         // 期权

@@ -61,10 +61,10 @@ public class KlineServiceImpl implements KlineService {
     private IBaseBlockService baseBlockService;
 
     @Autowired
-    private IBaseOptionService baseOptionService;
+    private IBaseOptionUnderlyingService baseOptionUnderlyingService;
 
     @Autowired
-    private IBaseOptionUnderlyingService baseOptionUnderlyingService;
+    private IBaseOptionService baseOptionService;
 
 
     @Autowired
