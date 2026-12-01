@@ -6,8 +6,6 @@ import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.sun.management.OperatingSystemMXBean;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.restart.RestartEndpoint;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -18,6 +16,9 @@ import oshi.software.os.OperatingSystem;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 
 
@@ -40,10 +41,6 @@ public class MemoryMonitorTask {
 
     @Resource(name = "taskExecutor")
     private ThreadPoolTaskExecutor taskExecutor;
-
-
-    @Autowired
-    private RestartEndpoint restartEndpoint;
 
 
     /**
@@ -141,36 +138,57 @@ public class MemoryMonitorTask {
         boolean memoryHigh = os__memUsePct > 90.0;
 
         if (forceGc || (noJavaTaskRunning && cpuLow && memoryHigh)) {
-            log.info("[MemoryGuard] 条件满足  ->  执行 System.gc()     >>>     forceGc : {}", forceGc);
+            // log.info("[MemoryGuard] 条件满足  ->  执行 System.gc()     >>>     forceGc : {}", forceGc);
+            log.warn("[MemoryGuard] 条件满足  ->  触发重启脚本 scripts/deploy/restart.sh run     >>>     forceGc : {}", forceGc);
+
 
             // System.gc();
-            restartEndpoint.restart();
+            // restartEndpoint.restart();
+            restartByScript();
         }
     }
 
 
-//    /**
-//     * 判断当前是否有 "Java 任务" 在执行。
-//     * 这里给出两种可选策略，实际项目请根据 "任务" 的定义选择。
-//     */
-//    private boolean isJavaTaskBusy() {
-//        // 策略 A（推荐）：检查业务线程池的活跃线程数
-//        // 如果项目中有专门处理业务的 ThreadPoolExecutor Bean，注入后判断：
-//        //   return threadPoolExecutor.getActiveCount() > 0;
-//        // 来源：getActiveCount() 返回正在执行任务的线程数[reference:5][reference:6]
-//
-//        // 策略 B（兜底）：检查当前 JVM 中非守护、非空闲线程的数量
-//        // 排除 JVM 自身后台线程和本监控线程，粗略判断是否存在业务线程
-//        long busyThreads = Thread.getAllStackTraces().keySet().stream()
-//                                 .filter(t -> t.isAlive() && !t.isDaemon())
-//                                 .filter(t -> !t.getName().startsWith("monitor-sched-")) // 排除本任务线程
-//                                 .filter(t -> !t.getName().startsWith("DestroyJavaVM"))
-//                                 .count();
-//
-//        // 如果只有 main 线程和少量框架线程，视为空闲
-//        // 这个阈值需要根据项目实际线程情况调整
-//        return busyThreads > 5;
-//    }
+    /**
+     * 异步触发项目重启脚本。
+     *
+     * <p>不能在当前 JVM 内同步执行 restart.sh：脚本会先 stop.sh 杀掉当前 Java 进程，
+     * 因此使用 nohup 拉起独立进程，当前 JVM 退出后脚本仍可继续完成 stop -> start。</p>
+     */
+    private void restartByScript() {
+
+        try {
+            Path appHome = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+            Path script = appHome.resolve("scripts/deploy/restart.sh").normalize();
+            if (!Files.isRegularFile(script) || !Files.isReadable(script)) {
+                log.error("[MemoryGuard] 重启脚本不存在或不可读: {}", script);
+                return;
+            }
+
+
+            Path logDir = appHome.resolve("logs");
+            Files.createDirectories(logDir);
+            Path logFile = logDir.resolve("restart-trigger.log");
+
+            String bash = Files.isExecutable(Paths.get("/bin/bash")) ? "/bin/bash" : "bash";
+            String nohup = Files.isExecutable(Paths.get("/usr/bin/nohup")) ? "/usr/bin/nohup" : "nohup";
+
+
+            // nohup 使脚本脱离当前 JVM；不 waitFor，避免 stop.sh 杀掉 JVM 后中断重启链路
+            ProcessBuilder pb = new ProcessBuilder(nohup, bash, script.toString(), "run");
+            pb.directory(appHome.toFile());
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile.toFile()));
+
+
+            Process process = pb.start();
+            log.warn("[MemoryGuard] 已异步触发重启脚本: {} run , pid={} , log={}", script, process.pid(), logFile);
+
+
+        } catch (Exception e) {
+            log.error("[MemoryGuard] 触发重启脚本失败", e);
+        }
+    }
 
 
     private boolean isJavaTaskBusy() {
@@ -212,6 +230,30 @@ public class MemoryMonitorTask {
     private String truncate(String s, int max) {
         return s == null ? "" : s.length() <= max ? s : s.substring(0, max) + "...";
     }
+
+
+    //    /**
+//     * 判断当前是否有 "Java 任务" 在执行。
+//     * 这里给出两种可选策略，实际项目请根据 "任务" 的定义选择。
+//     */
+//    private boolean isJavaTaskBusy() {
+//        // 策略 A（推荐）：检查业务线程池的活跃线程数
+//        // 如果项目中有专门处理业务的 ThreadPoolExecutor Bean，注入后判断：
+//        //   return threadPoolExecutor.getActiveCount() > 0;
+//        // 来源：getActiveCount() 返回正在执行任务的线程数[reference:5][reference:6]
+//
+//        // 策略 B（兜底）：检查当前 JVM 中非守护、非空闲线程的数量
+//        // 排除 JVM 自身后台线程和本监控线程，粗略判断是否存在业务线程
+//        long busyThreads = Thread.getAllStackTraces().keySet().stream()
+//                                 .filter(t -> t.isAlive() && !t.isDaemon())
+//                                 .filter(t -> !t.getName().startsWith("monitor-sched-")) // 排除本任务线程
+//                                 .filter(t -> !t.getName().startsWith("DestroyJavaVM"))
+//                                 .count();
+//
+//        // 如果只有 main 线程和少量框架线程，视为空闲
+//        // 这个阈值需要根据项目实际线程情况调整
+//        return busyThreads > 5;
+//    }
 
 
 }
