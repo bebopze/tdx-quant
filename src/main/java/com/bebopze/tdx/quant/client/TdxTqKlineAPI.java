@@ -86,6 +86,18 @@ public class TdxTqKlineAPI {
         return pullAllSnapshotKline(StockTypeEnum.TDX_BLOCK);
     }
 
+    public static List<StockSnapshotKlineDTO> pullAllOptionUnderlyingSnapshotKline() {
+        return pullAllSnapshotKline(StockTypeEnum.ETF_OPTION);
+    }
+
+    public static List<StockSnapshotKlineDTO> pullAllOptionSnapshotKline() {
+        List<StockSnapshotKlineDTO> snapshotKlineDTOS__etfOption = pullAllSnapshotKline(StockTypeEnum.ETF_OPTION);
+        List<StockSnapshotKlineDTO> snapshotKlineDTOS__sifStock = pullAllSnapshotKline(StockTypeEnum.INDEX_OPTION);
+
+        snapshotKlineDTOS__etfOption.addAll(snapshotKlineDTOS__sifStock);
+        return snapshotKlineDTOS__etfOption;
+    }
+
 
     /**
      * 通达信 TQ   ->   批量拉取   指定类型   盘中实时行情（无限速）

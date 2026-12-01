@@ -48,6 +48,12 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
 
 
     @Override
+    public List<BaseOptionUnderlyingDO> listAllSimple() {
+        return baseMapper.listAllSimple();
+    }
+
+
+    @Override
     public List<BaseOptionUnderlyingDO> listSimpleByKeyword(String keyword) {
         return baseMapper.listSimpleByKeyword(keyword);
     }

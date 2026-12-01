@@ -166,6 +166,9 @@ public class ParserController {
     }
 
 
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     @Operation(summary = "板块 盘后行情（指定） - 解析入库", description = "板块 盘后行情（指定） - 解析入库")
     @GetMapping(value = "/fill/blockKline")
     public Result<Void> fillBlockKline(@Schema(description = "板块代码", example = "880515")
@@ -193,6 +196,9 @@ public class ParserController {
         klineService.fillBlockKlineAll__lastDay();
         return Result.SUC();
     }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
 
 
     @Operation(summary = "个股/ETF 盘后行情（指定） - 拉取解析入库", description = "个股/ETF 盘后行情（指定） - 拉取解析入库")
@@ -246,6 +252,14 @@ public class ParserController {
     }
 
 
+    @Operation(summary = "期权标的 实时行情（全部） - 拉取解析入库", description = "期权标的 实时行情（全部） - 拉取解析入库")
+    @GetMapping(value = "/fill/fillOptionUnderlyingKlineAll__lastDay")
+    public Result<Void> fillOptionUnderlyingKlineAll__lastDay() {
+        klineService.fillOptionUnderlyingKlineAll__lastDay();
+        return Result.SUC();
+    }
+
+
     // -----------------------------------------------------------------------------------------------------------------
 
 
@@ -263,6 +277,14 @@ public class ParserController {
     @GetMapping(value = "/fill/fillOptionKlineAll")
     public Result<Void> fillOptionKlineAll() {
         klineService.fillOptionKlineAll();
+        return Result.SUC();
+    }
+
+
+    @Operation(summary = "期权 实时行情（全部） - 拉取解析入库", description = "期权 实时行情（全部） - 拉取解析入库")
+    @GetMapping(value = "/fill/fillOptionKlineAll__lastDay")
+    public Result<Void> fillOptionKlineAll__lastDay() {
+        klineService.fillOptionKlineAll__lastDay();
         return Result.SUC();
     }
 

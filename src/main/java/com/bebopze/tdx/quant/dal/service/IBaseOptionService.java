@@ -21,6 +21,7 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
 
     List<BaseOptionDO> listOptionInDate(LocalDate date);
 
+
     /**
      * 某日期 存续合约（可按 标的 过滤）
      *
@@ -58,6 +59,8 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
     BaseOptionDO getByCode(String code);
 
 
+    List<BaseOptionDO> listAllSimple();
+
     List<BaseOptionDO> listSimpleByKeyword(String keyword);
 
 
@@ -88,4 +91,6 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
      * @return
      */
     int delAllKlineExtData();
+
+
 }

@@ -7,6 +7,7 @@ import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
+import java.util.Objects;
 
 import static com.bebopze.tdx.quant.common.constant.option.UnderlyingCodeConst.OPTION_UNDERLYING__CODE_NAME__MAP;
 
@@ -48,7 +49,11 @@ public enum StockTypeEnum {
     // ----------------------------------------------------
 
 
-    SIF_STOCK(21, 2, "股指期货（中金所）", 2, Lists.newArrayList("IM", "IF", "IH")),
+    // 期权标的（ETF + 股指期货）
+    OPTION_UNDERLYING(21, null, "期权标的", 2, Lists.newArrayList("15", "51", "IM", "IF", "IH")),
+
+
+    SIF_STOCK(22, 2, "股指期货（中金所）", 2, Lists.newArrayList("IM", "IF", "IH")),
 
 
     // ----------------------------------------------------
@@ -59,8 +64,6 @@ public enum StockTypeEnum {
 
     // 股指期权：MO/IO/HO
     INDEX_OPTION(102, null, "股指期权", 1, Lists.newArrayList("MO", "IO", "HO")),
-
-
     ;
 
 
@@ -273,6 +276,39 @@ public enum StockTypeEnum {
         return HK_STOCK.equals(stockTypeEnum) || US_STOCK.equals(stockTypeEnum)
                 || SIF_STOCK.equals(stockTypeEnum)
                 || ETF_OPTION.equals(stockTypeEnum) || INDEX_OPTION.equals(stockTypeEnum);
+    }
+
+
+    /**
+     * 股票
+     *
+     * @param stockTypeEnum
+     * @return
+     */
+    public static boolean isStock(StockTypeEnum stockTypeEnum) {
+        return stockTypeEnum != null && (stockTypeEnum.equals(A_STOCK) || stockTypeEnum.equals(ETF) || stockTypeEnum.equals(HK_STOCK) || stockTypeEnum.equals(US_STOCK));
+    }
+
+
+    /**
+     * 期权标的
+     *
+     * @param stockTypeEnum
+     * @return
+     */
+    public static boolean isOptionUnderlying(StockTypeEnum stockTypeEnum) {
+        return Objects.equals(stockTypeEnum, OPTION_UNDERLYING);
+    }
+
+
+    /**
+     * 期权
+     *
+     * @param stockTypeEnum
+     * @return
+     */
+    public static boolean isOption(StockTypeEnum stockTypeEnum) {
+        return stockTypeEnum != null && (stockTypeEnum.equals(ETF_OPTION) || stockTypeEnum.equals(INDEX_OPTION));
     }
 
 

@@ -136,8 +136,24 @@ public class KlineServiceImpl implements KlineService {
         });
 
 
+        // 行情-期权标的
+        Future<?> task3 = Executors.newSingleThreadExecutor().submit(() -> {
+            // refresh  ->  optionUnderlying kline
+            fillOptionUnderlyingKlineAll__lastDay();
+        });
+
+
+        // 行情-期权
+        Future<?> task4 = Executors.newSingleThreadExecutor().submit(() -> {
+            // refresh  ->  option kline
+            fillOptionKlineAll__lastDay();
+        });
+
+
         task1.get();
         task2.get();
+        task3.get();
+        task4.get();
     }
 
 
@@ -567,6 +583,78 @@ public class KlineServiceImpl implements KlineService {
     }
 
 
+    @TotalTime
+    @Override
+    public void fillOptionUnderlyingKlineAll__lastDay() {
+        long[] start = {System.currentTimeMillis()};
+
+        AtomicInteger count = new AtomicInteger(0);
+        AtomicInteger suc_count = new AtomicInteger(0);
+        AtomicInteger err_count = new AtomicInteger(0);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 全量 期权标的   ->   codeIdMap
+        Map<String, Long> codeIdMap = baseOptionUnderlyingService.codeIdMap();
+
+
+        // 拉取全部   期权标的 - K线数据（实时行情）
+        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS = TdxTqKlineAPI.pullAllOptionUnderlyingSnapshotKline();
+        Map<String, StockSnapshotKlineDTO> stockCode_snapshotKline__Map = stockSnapshotKlineDTOS.stream()
+                                                                                                .collect(Collectors.toMap(StockSnapshotKlineDTO::getStockCode, e -> e));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        codeIdMap.keySet().parallelStream().forEach(stockCode -> {
+            Long stockId = codeIdMap.get(stockCode);
+            int countVal = count.incrementAndGet();
+
+
+            StockSnapshotKlineDTO snapshot__klineDTO = stockCode_snapshotKline__Map.get(stockCode);
+            if (snapshot__klineDTO == null) {
+                return;
+            }
+
+
+            try {
+                fillOptionUnderlyingKline__lastDay(stockCode, stockId, snapshot__klineDTO.toKlineDTO());
+
+
+                // ------------------------------------------- 计时（频率）   29ms/次   x 5500     ->     总耗时：161s
+
+
+                long time = System.currentTimeMillis() - start[0];
+
+
+                long r1 = time / countVal;
+                long r2 = countVal * 1000 / time;
+                String r3 = String.format("%s次 - %s", countVal, DateTimeUtil.format2Hms(time));
+
+
+                // stockCode : 300154, stockId : 1630 , count : 5424 , r1 : 29ms/次 , r2 : 33次/s , r3 : 5424次 - 161s
+                log.info("fillOptionUnderlyingKlineAll__lastDay - suc     >>>     stockCode : {}, stockId : {} , count : {} , suc : {} , err : {} , r1 : {}ms/次 , r2 : {}次/s , r3 : {}",
+                         stockCode, stockId, countVal, suc_count.incrementAndGet(), err_count.get(), r1, r2, r3);
+
+
+            } catch (Exception ex) {
+
+                // 不要影响 其他正常个股
+                log.error("fillOptionUnderlyingKlineAll__lastDay - err     >>>     stockCode : {}, stockId : {} , count : {} , suc : {} , err : {}",
+                          stockCode, stockId, countVal, suc_count.get(), err_count.incrementAndGet(), ex);
+            }
+        });
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        initDataService.deleteDiskCache();
+    }
+
     /**
      * 期权标的行情 拉取 -> DB
      *
@@ -746,6 +834,79 @@ public class KlineServiceImpl implements KlineService {
     }
 
 
+    @TotalTime
+    @Override
+    public void fillOptionKlineAll__lastDay() {
+        long[] start = {System.currentTimeMillis()};
+
+        AtomicInteger count = new AtomicInteger(0);
+        AtomicInteger suc_count = new AtomicInteger(0);
+        AtomicInteger err_count = new AtomicInteger(0);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 全量 期权   ->   codeIdMap
+        Map<String, Long> codeIdMap = baseOptionService.codeIdMap();
+
+
+        // 拉取全部   期权标的 - K线数据（实时行情）
+        List<StockSnapshotKlineDTO> stockSnapshotKlineDTOS = TdxTqKlineAPI.pullAllOptionUnderlyingSnapshotKline();
+        Map<String, StockSnapshotKlineDTO> stockCode_snapshotKline__Map = stockSnapshotKlineDTOS.stream()
+                                                                                                .collect(Collectors.toMap(StockSnapshotKlineDTO::getStockCode, e -> e));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        codeIdMap.keySet().parallelStream().forEach(stockCode -> {
+            Long stockId = codeIdMap.get(stockCode);
+            int countVal = count.incrementAndGet();
+
+
+            StockSnapshotKlineDTO snapshot__klineDTO = stockCode_snapshotKline__Map.get(stockCode);
+            if (snapshot__klineDTO == null) {
+                return;
+            }
+
+
+            try {
+                fillOptionKline__lastDay(stockCode, stockId, snapshot__klineDTO.toKlineDTO());
+
+
+                // ------------------------------------------- 计时（频率）   29ms/次   x 5500     ->     总耗时：161s
+
+
+                long time = System.currentTimeMillis() - start[0];
+
+
+                long r1 = time / countVal;
+                long r2 = countVal * 1000 / time;
+                String r3 = String.format("%s次 - %s", countVal, DateTimeUtil.format2Hms(time));
+
+
+                // stockCode : 300154, stockId : 1630 , count : 5424 , r1 : 29ms/次 , r2 : 33次/s , r3 : 5424次 - 161s
+                log.info("fillOptionKlineAll__lastDay - suc     >>>     stockCode : {}, stockId : {} , count : {} , suc : {} , err : {} , r1 : {}ms/次 , r2 : {}次/s , r3 : {}",
+                         stockCode, stockId, countVal, suc_count.incrementAndGet(), err_count.get(), r1, r2, r3);
+
+
+            } catch (Exception ex) {
+
+                // 不要影响 其他正常个股
+                log.error("fillOptionKlineAll__lastDay - err     >>>     stockCode : {}, stockId : {} , count : {} , suc : {} , err : {}",
+                          stockCode, stockId, countVal, suc_count.get(), err_count.incrementAndGet(), ex);
+            }
+        });
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        initDataService.deleteDiskCache();
+    }
+
+
     @DistributedLock(value = 60, autoRenew = true, renewInterval = 10, keyPrefix = "importAll_check")
     @Override
     public Map<String, List<String>> importAll_check() {
@@ -764,7 +925,7 @@ public class KlineServiceImpl implements KlineService {
 
 
     /**
-     * 个股行情 拉取 -> DB
+     * 个股 行情拉取 -> DB
      *
      * @param stockCode
      * @param stockId
@@ -837,6 +998,161 @@ public class KlineServiceImpl implements KlineService {
             entity.setId(stockId);
 
             baseStockService.saveOrUpdate(entity);
+        }
+    }
+
+    /**
+     * 期权标的 行情拉取 -> DB
+     *
+     * @param stockCode
+     * @param stockId
+     * @param snapshot__klineDTO
+     */
+    private void fillOptionUnderlyingKline__lastDay(String stockCode, Long stockId, KlineDTO snapshot__klineDTO) {
+
+
+        // 期权标的 - K线数据
+        BaseOptionUnderlyingDO db_entity = baseOptionUnderlyingService.getByCode(stockCode);
+        List<KlineDTO> nd_klineDTOList = db_entity.getKlineDTOList();
+
+
+        Assert.notEmpty(nd_klineDTOList, String.format("[%s] 的 nd_kline 数据为空", stockCode));
+
+
+        // ----------------------------------------------------------
+
+
+        KlineDTO last__nd_klineDTO = nd_klineDTOList.getLast();
+
+
+        // 更新 K线数据
+        if (snapshot__klineDTO.getDate().isAfter(last__nd_klineDTO.getDate())) {
+            // 最新日期 不存在  ->  添加
+            nd_klineDTOList.add(snapshot__klineDTO);
+        } else if (snapshot__klineDTO.getDate().equals(last__nd_klineDTO.getDate())) {
+            // 最新日期 已存在  ->  替换
+            nd_klineDTOList.set(nd_klineDTOList.size() - 1, snapshot__klineDTO);
+        }
+
+
+        // ----------------------------------------------------------
+
+
+        BaseOptionUnderlyingDO entity = new BaseOptionUnderlyingDO();
+        entity.setCode(stockCode);
+
+
+        // kline
+        entity.setKlineHisStr(JSON.toJSONString(ConvertStockKline.dtoList2StrList(nd_klineDTOList)));
+
+
+        // 昨日
+        if (nd_klineDTOList.size() >= 2) {
+            KlineDTO prev = nd_klineDTOList.get(nd_klineDTOList.size() - 2);
+            entity.setPrevClose(NumUtil.double2Decimal(prev.getClose()));
+        }
+
+
+        // 板块 - 实时行情
+        entity.setTradeDate(snapshot__klineDTO.getDate());
+        entity.setOpen(NumUtil.double2Decimal(snapshot__klineDTO.getOpen()));
+        entity.setHigh(NumUtil.double2Decimal(snapshot__klineDTO.getHigh()));
+        entity.setLow(NumUtil.double2Decimal(snapshot__klineDTO.getLow()));
+        entity.setClose(NumUtil.double2Decimal(snapshot__klineDTO.getClose()));
+        entity.setVolume(snapshot__klineDTO.getVol());
+        entity.setAmount(NumUtil.double2Decimal(snapshot__klineDTO.getAmo()));
+        entity.setRangePct(NumUtil.double2Decimal(snapshot__klineDTO.getRangePct()));
+        entity.setChangePct(NumUtil.double2Decimal(snapshot__klineDTO.getChangePct()));
+        entity.setChangePrice(NumUtil.double2Decimal(snapshot__klineDTO.getChangePrice()));
+        entity.setTurnoverPct(NumUtil.double2Decimal(snapshot__klineDTO.getTurnoverPct()));
+
+
+        if (stockId != null) {
+            entity.setId(stockId);
+            baseOptionUnderlyingService.updateById(entity);
+        } else {
+            stockId = baseOptionUnderlyingService.getIdByCode(stockCode);
+            entity.setId(stockId);
+
+            baseOptionUnderlyingService.saveOrUpdate(entity);
+        }
+    }
+
+
+    /**
+     * 期权 行情拉取 -> DB
+     *
+     * @param stockCode
+     * @param stockId
+     * @param snapshot__klineDTO
+     */
+    private void fillOptionKline__lastDay(String stockCode, Long stockId, KlineDTO snapshot__klineDTO) {
+
+
+        // 期权标的 - K线数据
+        BaseOptionDO db_entity = baseOptionService.getByCode(stockCode);
+        List<KlineDTO> nd_klineDTOList = db_entity.getKlineDTOList();
+
+
+        Assert.notEmpty(nd_klineDTOList, String.format("[%s] 的 nd_kline 数据为空", stockCode));
+
+
+        // ----------------------------------------------------------
+
+
+        KlineDTO last__nd_klineDTO = nd_klineDTOList.getLast();
+
+
+        // 更新 K线数据
+        if (snapshot__klineDTO.getDate().isAfter(last__nd_klineDTO.getDate())) {
+            // 最新日期 不存在  ->  添加
+            nd_klineDTOList.add(snapshot__klineDTO);
+        } else if (snapshot__klineDTO.getDate().equals(last__nd_klineDTO.getDate())) {
+            // 最新日期 已存在  ->  替换
+            nd_klineDTOList.set(nd_klineDTOList.size() - 1, snapshot__klineDTO);
+        }
+
+
+        // ----------------------------------------------------------
+
+
+        BaseOptionDO entity = new BaseOptionDO();
+        entity.setCode(stockCode);
+
+
+        // kline
+        entity.setKlineHisStr(JSON.toJSONString(ConvertStockKline.dtoList2StrList(nd_klineDTOList)));
+
+
+        // 昨日
+        if (nd_klineDTOList.size() >= 2) {
+            KlineDTO prev = nd_klineDTOList.get(nd_klineDTOList.size() - 2);
+            entity.setPrevClose(NumUtil.double2Decimal(prev.getClose()));
+        }
+
+
+        // 板块 - 实时行情
+        entity.setTradeDate(snapshot__klineDTO.getDate());
+        entity.setOpen(NumUtil.double2Decimal(snapshot__klineDTO.getOpen()));
+        entity.setHigh(NumUtil.double2Decimal(snapshot__klineDTO.getHigh()));
+        entity.setLow(NumUtil.double2Decimal(snapshot__klineDTO.getLow()));
+        entity.setClose(NumUtil.double2Decimal(snapshot__klineDTO.getClose()));
+        entity.setVolume(snapshot__klineDTO.getVol());
+        entity.setAmount(NumUtil.double2Decimal(snapshot__klineDTO.getAmo()));
+        entity.setRangePct(NumUtil.double2Decimal(snapshot__klineDTO.getRangePct()));
+        entity.setChangePct(NumUtil.double2Decimal(snapshot__klineDTO.getChangePct()));
+        entity.setChangePrice(NumUtil.double2Decimal(snapshot__klineDTO.getChangePrice()));
+        entity.setTurnoverPct(NumUtil.double2Decimal(snapshot__klineDTO.getTurnoverPct()));
+
+
+        if (stockId != null) {
+            entity.setId(stockId);
+            baseOptionService.updateById(entity);
+        } else {
+            stockId = baseOptionService.getIdByCode(stockCode);
+            entity.setId(stockId);
+
+            baseOptionService.saveOrUpdate(entity);
         }
     }
 

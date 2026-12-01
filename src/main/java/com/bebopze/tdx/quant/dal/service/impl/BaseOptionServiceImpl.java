@@ -84,6 +84,12 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
 
 
     @Override
+    public List<BaseOptionDO> listAllSimple() {
+        return baseMapper.listAllSimple();
+    }
+
+
+    @Override
     public List<BaseOptionDO> listSimpleByKeyword(String keyword) {
         return baseMapper.listSimpleByKeyword(keyword);
     }

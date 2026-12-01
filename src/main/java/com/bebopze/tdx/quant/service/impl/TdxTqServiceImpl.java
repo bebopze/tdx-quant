@@ -13,8 +13,12 @@ import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.common.util.TdxFormatCodeUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseBlockDO;
+import com.bebopze.tdx.quant.dal.entity.BaseOptionDO;
+import com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionService;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionUnderlyingService;
 import com.bebopze.tdx.quant.dal.service.IBaseStockService;
 import com.bebopze.tdx.quant.service.TdxTqService;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +58,12 @@ public class TdxTqServiceImpl implements TdxTqService {
 
     @Autowired
     private IBaseBlockService baseBlockService;
+
+    @Autowired
+    private IBaseOptionService baseOptionService;
+
+    @Autowired
+    private IBaseOptionUnderlyingService baseOptionUnderlyingService;
 
 
     public TdxTqServiceImpl(IBaseStockService baseStockService, IBaseBlockService baseBlockService) {
@@ -97,11 +107,20 @@ public class TdxTqServiceImpl implements TdxTqService {
         long start = System.currentTimeMillis();
 
 
-        List<String> codes;
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        List<String> codes = List.of();
         if (stockTypeEnum == null) {
             codes = baseStockService.listAllSimple().stream().map(BaseStockDO::getCode).collect(Collectors.toList());
             codes.addAll(baseBlockService.listAllSimple().stream().map(BaseBlockDO::getCode).toList());
+            codes.addAll(baseOptionUnderlyingService.listAllSimple().stream().map(BaseOptionUnderlyingDO::getCode).toList());
+            codes.addAll(baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList());
         }
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
 
         // 板块/指数
         else if (stockTypeEnum == StockTypeEnum.TDX_BLOCK) {
@@ -109,15 +128,31 @@ public class TdxTqServiceImpl implements TdxTqService {
             codes = baseBlockService.listAllSimple().stream()
                                     // .filter(e -> Objects.equals(stockTypeEnum.getType(), e.getType()))
                                     .map(BaseBlockDO::getCode)
-                                    .collect(Collectors.toList());
-        } else {
+                                    .toList();
 
-            // 个股/ETF/港股/美股
+        }
+
+        // 个股/ETF/港股/美股
+        else if (StockTypeEnum.isStock(stockTypeEnum)) {
+
             codes = baseStockService.listAllSimple().stream()
                                     .filter(e -> Objects.equals(stockTypeEnum.getType(), e.getType()))
                                     .map(BaseStockDO::getCode)
-                                    .collect(Collectors.toList());
+                                    .toList();
         }
+
+        // 期权标的
+        else if (StockTypeEnum.isOptionUnderlying(stockTypeEnum)) {
+            codes = baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList();
+        }
+
+        // 期权
+        else if (StockTypeEnum.isOption(stockTypeEnum)) {
+            codes = baseOptionService.listAllSimple().stream().map(BaseOptionDO::getCode).toList();
+        }
+
+
+        // -------------------------------------------------------------------------------------------------------------
 
 
         // 27s / 1.6s / 3.7s

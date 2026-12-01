@@ -43,10 +43,14 @@ public interface KlineService {
 
     void fillOptionUnderlyingKlineAll();
 
+    void fillOptionUnderlyingKlineAll__lastDay();
+
 
     void fillOptionKline(String optionCode);
 
     void fillOptionKlineAll();
+
+    void fillOptionKlineAll__lastDay();
 
 
     /**
