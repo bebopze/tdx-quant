@@ -1189,6 +1189,26 @@
             font-weight: 400
         }
 
+        /* 委托列表：表头 + 合计行固定，数据行滚动 */
+        #orders-table-wrap {
+            --orders-head-height: 32px
+        }
+
+        #orders-table-wrap table.data tbody tr.total-row {
+            position: sticky;
+            top: var(--orders-head-height);
+            z-index: 3
+        }
+
+        #orders-table-wrap table.data tbody tr.total-row td {
+            background: var(--row-selected-bg)
+        }
+
+        .amount-inferred {
+            text-decoration: underline dotted;
+            text-underline-offset: 2px
+        }
+
         table.data tbody tr.total-row .total-label {
             color: var(--accent);
             font-weight: 700
@@ -3831,8 +3851,12 @@
             price: toNum(pick(raw, 'Wtjg')),
             qty: toNum(pick(raw, 'Wtsl')),
             filledQty: toNum(pick(raw, 'Ycjsl')),
-            filledAmount: toNum(pick(raw, 'Ycjje')),
-            amount: toNum(pick(raw, 'Wtje')),
+            filledAmountRaw: toNum(pick(raw, 'Ycjje')),
+            amountRaw: toNum(pick(raw, 'Wtje')),
+            unit: (() => {
+                const u = toNum(pick(raw, 'hydw'));
+                return u !== null && u > 0 ? u : CONFIG.DEFAULT_OPTION_UNIT;
+            })(),
             status: String(pick(raw, 'Wtzt', '')),
             date: String(pick(raw, 'Wtrq', '')),
             time: String(pick(raw, 'Wtsj', '')),
@@ -3843,6 +3867,24 @@
         m.key = orderKey(m);
         m.revokeKey = revokeKey(m);
         m.remaining = m.qty !== null && m.filledQty !== null ? Math.max(0, m.qty - m.filledQty) : null;
+
+        // 券商对「卖出平仓」的 Wtje 返回 0，但买入开仓会返回 Wtje。
+        // 统一用 价格 × 数量 × 合约单位 作为缺失金额的兜底，优先采用后端 Wtje。
+        const computedAmount = m.price !== null && m.qty !== null
+            ? m.price * m.qty * m.unit
+            : null;
+        m.amountInferred = (m.amountRaw === null || m.amountRaw <= 0) && computedAmount !== null;
+        m.amount = m.amountRaw !== null && m.amountRaw > 0 ? m.amountRaw : computedAmount;
+
+        const computedFilledAmount = m.price !== null && m.filledQty !== null && m.filledQty > 0
+            ? m.price * m.filledQty * m.unit
+            : null;
+        m.filledAmountInferred = (m.filledAmountRaw === null || m.filledAmountRaw <= 0)
+            && computedFilledAmount !== null;
+        m.filledAmount = m.filledAmountRaw !== null && m.filledAmountRaw > 0
+            ? m.filledAmountRaw
+            : (m.filledQty !== null && m.filledQty > 0 ? computedFilledAmount : 0);
+
         m.unfilled = statusIsUnfilled(m.status);
         m.typeLabel = tradeTypeByCode(m.zqyw) ? tradeTypeByCode(m.zqyw).label : (m.mm || '—');
         return m;
@@ -4940,6 +4982,9 @@
         const amount = sumBy(list, 'amount');
         const filledAmount = sumBy(list, 'filledAmount');
         const posPct = sumBy(list, 'posPct');
+        const amountHint = list.some((o) => o.amountInferred)
+            ? '含券商未返回 Wtje 的订单，按 价格 × 数量 × 合约单位 估算'
+            : '';
         const cells = [];
         if (showCheckbox) {
             cells.push(el('td', {class: 'checkbox-cell'}, el('span', {class: 'total-label', text: '合计'})));
@@ -4952,7 +4997,7 @@
         cells.push(el('td', {class: 'num', text: fmt.qty(qty)}));
         cells.push(el('td', {class: 'num', text: fmt.qty(filledQty)}));
         cells.push(el('td', {class: 'num', text: fmt.qty(remaining)}));
-        cells.push(el('td', {class: 'num', text: fmt.num(amount, 2)}));
+        cells.push(el('td', {class: 'num', title: amountHint, text: fmt.num(amount, 2)}));
         cells.push(el('td', {class: 'num', text: fmt.num(filledAmount, 2)}));
         cells.push(el('td', {class: 'center'}, el('span', {class: 'total-count', text: `${list.length} 笔`})));
         cells.push(el('td', {class: 'num', text: posPct === null ? '—' : fmt.pct(posPct, 2)}));
@@ -5473,8 +5518,20 @@
                 el('td', {class: 'num', text: fmt.qty(o.qty)}),
                 el('td', {class: 'num', text: fmt.qty(o.filledQty)}),
                 el('td', {class: 'num', text: fmt.qty(o.remaining)}),
-                el('td', {class: 'num', text: fmt.num(o.amount, 2)}),
-                el('td', {class: 'num', text: fmt.num(o.filledAmount, 2)}),
+                el('td', {
+                    class: 'num' + (o.amountInferred ? ' amount-inferred' : ''),
+                    title: o.amountInferred
+                        ? `后端 Wtje=${o.amountRaw === null ? '—' : fmt.num(o.amountRaw, 2)}；前端按 ${fmt.price(o.price)} × ${fmt.qty(o.qty)} × ${fmt.qty(o.unit)} 估算`
+                        : '',
+                    text: fmt.num(o.amount, 2),
+                }),
+                el('td', {
+                    class: 'num' + (o.filledAmountInferred ? ' amount-inferred' : ''),
+                    title: o.filledAmountInferred
+                        ? `后端 Ycjje=${o.filledAmountRaw === null ? '—' : fmt.num(o.filledAmountRaw, 2)}；前端按 ${fmt.price(o.price)} × ${fmt.qty(o.filledQty)} × ${fmt.qty(o.unit)} 估算`
+                        : '',
+                    text: fmt.num(o.filledAmount, 2),
+                }),
                 el('td', {class: 'center'}, el('span', {class: 'badge ' + statusClass, text: o.status || '—'})),
                 el('td', {class: 'num', text: o.posPct === null ? '—' : fmt.pct(o.posPct, 2)}),
                 el('td', {class: 'center'},
@@ -5491,7 +5548,14 @@
         });
 
         const totalRow = buildOrdersTotalRow(list, showCheckbox);
-        replaceNode(wrap, el('table', {class: 'data'}, head, el('tbody', {}, totalRow, rows)));
+        const table = el('table', {class: 'data'}, head, el('tbody', {}, totalRow, rows));
+        replaceNode(wrap, table);
+
+        // 合计行贴在表头下方；表头高度按实际渲染高度计算，兼容主题/字号变化
+        const headHeight = head.getBoundingClientRect().height;
+        if (headHeight > 0) {
+            wrap.style.setProperty('--orders-head-height', `${Math.ceil(headHeight)}px`);
+        }
     }
 
     function updateRevokeSelectionUI() {
