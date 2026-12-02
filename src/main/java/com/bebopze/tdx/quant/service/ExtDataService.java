@@ -37,4 +37,16 @@ public interface ExtDataService {
      */
     void calcBlockExtData(UpdateTypeEnum updateTypeEnum);
 
+
+    /**
+     * 扩展数据（自定义 指标） - 期权标的
+     */
+    void calcOptionUnderlyingExtData();
+
+
+    /**
+     * 扩展数据（自定义 指标） - 期权
+     */
+    void calcOptionExtData();
+
 }

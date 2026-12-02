@@ -23,6 +23,8 @@ public interface BaseOptionUnderlyingMapper extends BaseMapper<BaseOptionUnderly
     BaseOptionUnderlyingDO getByCode(@Param("code") String code);
 
 
+    List<BaseOptionUnderlyingDO> listAll();
+
     List<BaseOptionUnderlyingDO> listAllSimple();
 
     List<BaseOptionUnderlyingDO> listSimpleByKeyword(@Param("keyword") String keyword);

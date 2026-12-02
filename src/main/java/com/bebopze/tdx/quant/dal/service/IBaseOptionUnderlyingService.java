@@ -26,13 +26,14 @@ public interface IBaseOptionUnderlyingService extends IService<BaseOptionUnderly
     BaseOptionUnderlyingDO getByCode(String code);
 
 
+    List<BaseOptionUnderlyingDO> listAll();
+
     List<BaseOptionUnderlyingDO> listAllSimple();
 
     List<BaseOptionUnderlyingDO> listSimpleByKeyword(String keyword);
 
 
     Map<String, Long> codeIdMap();
-
 
     Map<String, Long> codeIdMapNotExpired();
 
@@ -58,4 +59,5 @@ public interface IBaseOptionUnderlyingService extends IService<BaseOptionUnderly
      * @return
      */
     int delAllKlineExtData();
+
 }

@@ -84,11 +84,11 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
         return StringUtils.hasText(underlyingCode) ? baseMapper.getUnderlyingName(underlyingCode.trim()) : null;
     }
 
+
     @Override
     public Long getIdByCode(String code) {
         return baseMapper.getIdByCode(code);
     }
-
 
     @Override
     public BaseOptionDO getByCode(String code) {
@@ -97,10 +97,14 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
 
 
     @Override
+    public List<BaseOptionDO> listAll() {
+        return baseMapper.listAll();
+    }
+
+    @Override
     public List<BaseOptionDO> listAllSimple() {
         return baseMapper.listAllSimple();
     }
-
 
     @Override
     public List<BaseOptionDO> listSimpleByKeyword(String keyword) {

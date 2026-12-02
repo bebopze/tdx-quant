@@ -59,13 +59,14 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
     BaseOptionDO getByCode(String code);
 
 
+    List<BaseOptionDO> listAll();
+
     List<BaseOptionDO> listAllSimple();
 
     List<BaseOptionDO> listSimpleByKeyword(String keyword);
 
 
     Map<String, Long> codeIdMap();
-
 
     Map<String, Long> codeIdMapNotExpired();
 
@@ -91,6 +92,4 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
      * @return
      */
     int delAllKlineExtData();
-
-
 }

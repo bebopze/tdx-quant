@@ -61,10 +61,14 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
 
 
     @Override
+    public List<BaseOptionUnderlyingDO> listAll() {
+        return baseMapper.listAll();
+    }
+
+    @Override
     public List<BaseOptionUnderlyingDO> listAllSimple() {
         return baseMapper.listAllSimple();
     }
-
 
     @Override
     public List<BaseOptionUnderlyingDO> listSimpleByKeyword(String keyword) {
@@ -108,7 +112,6 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
 
         return code_id_map;
     }
-
 
     // -----------------------------------------------------------------------------------------------------------------
 

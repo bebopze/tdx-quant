@@ -21,6 +21,12 @@
     </select>
 
 
+    <select id="listAll" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO">
+        SELECT *
+        FROM base_option_underlying
+    </select>
+
+
     <select id="listAllSimple" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO">
         SELECT id,
                code,

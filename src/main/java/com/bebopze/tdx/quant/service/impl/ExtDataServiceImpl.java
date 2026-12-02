@@ -14,10 +14,16 @@ import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
 import com.bebopze.tdx.quant.common.tdxfun.TdxExtDataFun;
 import com.bebopze.tdx.quant.common.util.*;
 import com.bebopze.tdx.quant.dal.entity.BaseBlockDO;
+import com.bebopze.tdx.quant.dal.entity.BaseOptionDO;
+import com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionService;
+import com.bebopze.tdx.quant.dal.service.IBaseOptionUnderlyingService;
 import com.bebopze.tdx.quant.dal.service.IBaseStockService;
 import com.bebopze.tdx.quant.indicator.BlockFun;
+import com.bebopze.tdx.quant.indicator.OptionFun;
+import com.bebopze.tdx.quant.indicator.OptionUnderlyingFun;
 import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.service.ExtDataService;
 import com.bebopze.tdx.quant.service.InitDataService;
@@ -58,6 +64,12 @@ public class ExtDataServiceImpl implements ExtDataService {
     private IBaseBlockService baseBlockService;
 
     @Autowired
+    private IBaseOptionUnderlyingService baseOptionUnderlyingService;
+
+    @Autowired
+    private IBaseOptionService baseOptionService;
+
+    @Autowired
     private InitDataService initDataService;
 
 
@@ -76,6 +88,12 @@ public class ExtDataServiceImpl implements ExtDataService {
         calcStockExtData(updateTypeEnum, StockTypeEnum.HK_STOCK.type);
         // 美股
         calcStockExtData(updateTypeEnum, StockTypeEnum.US_STOCK.type);
+
+
+        // 期权标的
+        calcOptionUnderlyingExtData();
+        // 期权
+        calcOptionExtData();
     }
 
 
@@ -132,6 +150,70 @@ public class ExtDataServiceImpl implements ExtDataService {
 
         // 扩展数据
         blockTask__extData(data, updateTypeEnum);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // del Cache
+        initDataService.deleteDiskCache();
+    }
+
+
+    @TotalTime
+    @Override
+    public void calcOptionUnderlyingExtData() {
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+        // 从本地DB   加载全部（12支） 期权标的   收盘价序列/日期序列/ code-id
+
+
+        // 预加载 -> 解析数据
+        DataDTO data = loadAllOptionUnderlyingKline();
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // RPS
+        optionUnderlyingTask__RPS(data);
+
+        // 扩展数据
+        optionUnderlyingTask__extData(data);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // del Cache
+        initDataService.deleteDiskCache();
+    }
+
+
+    @TotalTime
+    @Override
+    public void calcOptionExtData() {
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+        // 从本地DB   加载全部   期权   收盘价序列/日期序列/ code-id
+
+
+        // 预加载 -> 解析数据
+        DataDTO data = loadAllOptionKline();
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // RPS
+        optionTask__RPS(data);
+
+        // 扩展数据
+        optionTask__extData(data);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -602,6 +684,427 @@ public class ExtDataServiceImpl implements ExtDataService {
 
         // 更新 -> DB
         baseBlockService.updateById(entity);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // OOM -> 缓存清理
+        clearCodeCache(data, code);
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // -------------------------------------------------- 期权标的 ------------------------------------------------------
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    /**
+     * 从本地DB   加载全部   期权标的   收盘价序列
+     *
+     * @return stock - close_arr
+     */
+    private DataDTO loadAllOptionUnderlyingKline() {
+        DataDTO data = new DataDTO();
+
+
+        data.optionUnderlyingDOList = baseOptionUnderlyingService.listAll();
+        data.optionUnderlyingDOList = data.optionUnderlyingDOList.stream().filter(BaseOptionUnderlyingDO::hasKlineData).collect(Collectors.toList());
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        data.optionUnderlyingDOList.parallelStream().forEach(e -> {
+
+            Long id = e.getId();
+            String code = e.getCode();
+
+
+            List<KlineDTO> klineDTOList = e.getKlineDTOList();
+            KlineArrDTO klineArrDTO = ConvertStock.kline__dtoList2Arr(klineDTOList);
+
+
+            LocalDate[] date_arr = klineArrDTO.date;
+            double[] close_arr = klineArrDTO.close;
+
+
+            TreeMap<LocalDate, Double> dateCloseMap = klineArrDTO.getDateCloseMap();
+
+
+            data.codeCloseMap.put(code, close_arr);
+            data.codeDateMap.put(code, date_arr);
+
+            data.codeIdMap.put(code, id);
+
+
+            data.codePriceMap.put(code, dateCloseMap);
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 期权标的  ->  不会停牌
+            int len = date_arr.length;
+
+            data.startDate = data.startDate == null ? date_arr[0] : DateTimeUtil.min(data.startDate, date_arr[0]);
+            data.endDate = data.endDate == null ? date_arr[len - 1] : DateTimeUtil.max(data.endDate, date_arr[len - 1]);
+        });
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        for (int i = 0; i < data.optionUnderlyingDOList.size(); i++) {
+            BaseOptionUnderlyingDO optionDO = data.optionUnderlyingDOList.get(i);
+            data.codeIdxMap.put(optionDO.getCode(), i);
+        }
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        return data;
+    }
+
+
+    /**
+     * 期权标的 - RPS计算
+     *
+     * @param data
+     */
+    private void optionUnderlyingTask__RPS(DataDTO data) {
+        long start = System.currentTimeMillis();
+
+
+        // 计算 -> RPS
+        Map<String, double[]> RPS5 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 5, null);
+        Map<String, double[]> RPS10 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 10, null);
+        Map<String, double[]> RPS15 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 15, null);
+        Map<String, double[]> RPS20 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 20, null);
+        Map<String, double[]> RPS50 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 50, null);
+
+
+        log.info("computeRPS - 期权标的     >>>     totalTime : {}", DateTimeUtil.formatNow2Hms(start));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        fill_rpsArr(RPS5, data.codeCloseMap);
+        fill_rpsArr(RPS10, data.codeCloseMap);
+        fill_rpsArr(RPS15, data.codeCloseMap);
+        fill_rpsArr(RPS20, data.codeCloseMap);
+        fill_rpsArr(RPS50, data.codeCloseMap);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        data.codeDateMap.keySet().parallelStream().forEach(code -> {
+            LocalDate[] date_arr = data.codeDateMap.get(code);
+
+            int length = date_arr.length;
+
+
+            double[] rps10 = RPS5.get(code);
+            double[] rps20 = RPS10.get(code);
+            double[] rps50 = RPS15.get(code);
+            double[] rps120 = RPS20.get(code);
+            double[] rps250 = RPS50.get(code);
+
+
+            List<ExtDataDTO> new_extDataDTOList = new ArrayList<>(length);
+            for (int i = 0; i < length; i++) {
+
+                // 大盘/板块  ->  不会停牌
+                ExtDataDTO dto = new ExtDataDTO();
+                dto.setDate(date_arr[i]);
+                dto.setRps10(of(rps10[i]));
+                dto.setRps20(of(rps20[i]));
+                dto.setRps50(of(rps50[i]));
+                dto.setRps120(of(rps120[i]));
+                dto.setRps250(of(rps250[i]));
+
+                new_extDataDTOList.add(dto);
+            }
+
+
+            data.extDataMap.put(code, new_extDataDTOList);
+        });
+    }
+
+
+    /**
+     * 期权标的 - 扩展数据 计算
+     *
+     * @param data
+     */
+    private void optionUnderlyingTask__extData(DataDTO data) {
+        AtomicInteger count = new AtomicInteger(0);
+        long start = System.currentTimeMillis();
+
+
+        // -------------------------------------------------------
+
+
+        ParallelCalcUtil.forEach(data.optionUnderlyingDOList,
+                                 optionUnderlyingDO -> execCalcOptionUnderlyingExtData(data, optionUnderlyingDO, count, start),
+                                 ThreadPoolType.CPU_INTENSIVE_2
+        );
+    }
+
+
+    private void execCalcOptionUnderlyingExtData(DataDTO data,
+                                                 BaseOptionUnderlyingDO optionUnderlyingDO,
+                                                 AtomicInteger count,
+                                                 long start) {
+
+
+        String code = optionUnderlyingDO.getCode();
+        List<ExtDataDTO> new_extDataDTOList = data.extDataMap.get(code);     // 暂时 只计算了 RPS
+
+
+        // --------------------------------------------------------
+
+
+        // fill -> new_RPS（后续计算 RPS相关指标）
+        optionUnderlyingDO.setExtDataDTOList(new_extDataDTOList);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        long stock_start = System.currentTimeMillis();
+
+
+        // 1、计算ExtData（序列值）    ->     2、convert（序列   ->   列表）
+        calcExtData(new OptionUnderlyingFun(optionUnderlyingDO), new_extDataDTOList, 87);
+
+
+        log.info("optionUnderlyingFun 指标计算 - 期权标的 suc     >>>     [{}-{}] , count : {} , stockTime : {} , totalTime : {}",
+                 code, optionUnderlyingDO.getName(), count.incrementAndGet(), DateTimeUtil.formatNow2Hms(stock_start), DateTimeUtil.formatNow2Hms(start));
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // ------------------------------------------------------------------------ 更新 -> DB
+
+
+        BaseOptionUnderlyingDO entity = new BaseOptionUnderlyingDO();
+        entity.setId(data.codeIdMap.get(code));
+        // ext_data
+        entity.setExtDataHisStr(JSON.toJSONString(ConvertStockExtData.dtoList2StrList(new_extDataDTOList)));
+
+
+        // 更新 -> DB
+        baseOptionUnderlyingService.updateById(entity);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // OOM -> 缓存清理
+        clearCodeCache(data, code);
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // ---------------------------------------------------- 期权 --------------------------------------------------------
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    /**
+     * 从本地DB   加载全部   期权   收盘价序列
+     *
+     * @return stock - close_arr
+     */
+    private DataDTO loadAllOptionKline() {
+        DataDTO data = new DataDTO();
+
+
+        data.optionDOList = baseOptionService.listAll();
+        data.optionDOList = data.optionDOList.stream().filter(BaseOptionDO::hasKlineData).collect(Collectors.toList());
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        data.optionDOList.parallelStream().forEach(e -> {
+
+            Long id = e.getId();
+            String code = e.getCode();
+
+
+            List<KlineDTO> klineDTOList = e.getKlineDTOList();
+            KlineArrDTO klineArrDTO = ConvertStock.kline__dtoList2Arr(klineDTOList);
+
+
+            LocalDate[] date_arr = klineArrDTO.date;
+            double[] close_arr = klineArrDTO.close;
+
+
+            TreeMap<LocalDate, Double> dateCloseMap = klineArrDTO.getDateCloseMap();
+
+
+            data.codeCloseMap.put(code, close_arr);
+            data.codeDateMap.put(code, date_arr);
+
+            data.codeIdMap.put(code, id);
+
+
+            data.codePriceMap.put(code, dateCloseMap);
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 期权  ->  不会停牌
+            int len = date_arr.length;
+
+            data.startDate = data.startDate == null ? date_arr[0] : DateTimeUtil.min(data.startDate, date_arr[0]);
+            data.endDate = data.endDate == null ? date_arr[len - 1] : DateTimeUtil.max(data.endDate, date_arr[len - 1]);
+        });
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        for (int i = 0; i < data.optionDOList.size(); i++) {
+            BaseOptionDO optionDO = data.optionDOList.get(i);
+            data.codeIdxMap.put(optionDO.getCode(), i);
+        }
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        return data;
+    }
+
+
+    /**
+     * 期权 - RPS计算
+     *
+     * @param data
+     */
+    private void optionTask__RPS(DataDTO data) {
+        long start = System.currentTimeMillis();
+
+
+        // 计算 -> RPS
+        Map<String, double[]> RPS5 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 5, null);
+        Map<String, double[]> RPS10 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 10, null);
+        Map<String, double[]> RPS15 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 15, null);
+        Map<String, double[]> RPS20 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 20, null);
+        Map<String, double[]> RPS50 = TdxExtDataFun.computeRPS(data.codeDateMap, data.codeCloseMap, 50, null);
+
+
+        log.info("computeRPS - 期权     >>>     totalTime : {}", DateTimeUtil.formatNow2Hms(start));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        fill_rpsArr(RPS5, data.codeCloseMap);
+        fill_rpsArr(RPS10, data.codeCloseMap);
+        fill_rpsArr(RPS15, data.codeCloseMap);
+        fill_rpsArr(RPS20, data.codeCloseMap);
+        fill_rpsArr(RPS50, data.codeCloseMap);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        data.codeDateMap.keySet().parallelStream().forEach(code -> {
+            LocalDate[] date_arr = data.codeDateMap.get(code);
+
+            int length = date_arr.length;
+
+
+            double[] rps10 = RPS5.get(code);
+            double[] rps20 = RPS10.get(code);
+            double[] rps50 = RPS15.get(code);
+            double[] rps120 = RPS20.get(code);
+            double[] rps250 = RPS50.get(code);
+
+
+            List<ExtDataDTO> new_extDataDTOList = new ArrayList<>(length);
+            for (int i = 0; i < length; i++) {
+
+                // 大盘/板块  ->  不会停牌
+                ExtDataDTO dto = new ExtDataDTO();
+                dto.setDate(date_arr[i]);
+                dto.setRps10(of(rps10[i]));
+                dto.setRps20(of(rps20[i]));
+                dto.setRps50(of(rps50[i]));
+                dto.setRps120(of(rps120[i]));
+                dto.setRps250(of(rps250[i]));
+
+                new_extDataDTOList.add(dto);
+            }
+
+
+            data.extDataMap.put(code, new_extDataDTOList);
+        });
+    }
+
+
+    /**
+     * 期权 - 扩展数据 计算
+     *
+     * @param data
+     */
+    private void optionTask__extData(DataDTO data) {
+        AtomicInteger count = new AtomicInteger(0);
+        long start = System.currentTimeMillis();
+
+
+        // -------------------------------------------------------
+
+
+        ParallelCalcUtil.forEach(data.optionDOList,
+                                 optionDO -> execCalcOptionExtData(data, optionDO, count, start),
+                                 ThreadPoolType.CPU_INTENSIVE_2
+        );
+    }
+
+
+    private void execCalcOptionExtData(DataDTO data, BaseOptionDO optionDO, AtomicInteger count, long start) {
+
+
+        String code = optionDO.getCode();
+        List<ExtDataDTO> new_extDataDTOList = data.extDataMap.get(code);     // 暂时 只计算了 RPS
+
+
+        // --------------------------------------------------------
+
+
+        // fill -> new_RPS（后续计算 RPS相关指标）
+        optionDO.setExtDataDTOList(new_extDataDTOList);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        long stock_start = System.currentTimeMillis();
+
+
+        // 1、计算ExtData（序列值）    ->     2、convert（序列   ->   列表）
+        calcExtData(new OptionFun(optionDO), new_extDataDTOList, 87);
+
+
+        log.info("optionFun 指标计算 - 期权 suc     >>>     [{}-{}] , count : {} , stockTime : {} , totalTime : {}",
+                 code, optionDO.getName(), count.incrementAndGet(), DateTimeUtil.formatNow2Hms(stock_start), DateTimeUtil.formatNow2Hms(start));
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // ------------------------------------------------------------------------ 更新 -> DB
+
+
+        BaseOptionDO entity = new BaseOptionDO();
+        entity.setId(data.codeIdMap.get(code));
+        // ext_data
+        entity.setExtDataHisStr(JSON.toJSONString(ConvertStockExtData.dtoList2StrList(new_extDataDTOList)));
+
+
+        // 更新 -> DB
+        baseOptionService.updateById(entity);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -1216,6 +1719,8 @@ public class ExtDataServiceImpl implements ExtDataService {
 
         List<BaseStockDO> stockDOList = Lists.newArrayList();
         List<BaseBlockDO> blockDOList = Lists.newArrayList();
+        List<BaseOptionDO> optionDOList = Lists.newArrayList();
+        List<BaseOptionUnderlyingDO> optionUnderlyingDOList = Lists.newArrayList();
 
 
         Map<String, TreeMap<LocalDate, Double>> codePriceMap = Maps.newConcurrentMap();
