@@ -9,6 +9,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 
 
 /**
@@ -31,6 +32,28 @@ public class AsyncConfig {
         executor.setThreadNamePrefix("task-");
         // 设置 TaskDecorator 以复制上下文
         executor.setTaskDecorator(new ContextCopyingTaskDecorator());
+        executor.initialize();
+        return executor;
+    }
+
+
+    /**
+     * 行情刷新专用线程池：
+     * - 固定 4 个并发任务（板块、个股/ETF、期权标的、期权）
+     * - 有界队列，拒绝时由调用线程执行，避免任务静默丢失
+     * - Spring 统一管理生命周期、优雅关闭、监控与上下文传递
+     */
+    @Bean(name = "klineExecutor")
+    public ThreadPoolTaskExecutor klineExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(16);
+        executor.setThreadNamePrefix("kline-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setTaskDecorator(new ContextCopyingTaskDecorator());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(60);
         executor.initialize();
         return executor;
     }

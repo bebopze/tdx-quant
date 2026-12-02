@@ -29,6 +29,8 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
@@ -36,7 +38,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -51,6 +52,11 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class KlineServiceImpl implements KlineService {
+
+
+    @Autowired
+    @Qualifier("klineExecutor")
+    private ThreadPoolTaskExecutor klineExecutor;
 
 
     @Autowired
@@ -83,31 +89,16 @@ public class KlineServiceImpl implements KlineService {
     public void refreshKlineAll(UpdateTypeEnum updateTypeEnum) {
 
         // 行情-板块
-        Future<?> task1 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  block kline
-            fillBlockKlineAll(updateTypeEnum);
-        });
-
+        Future<?> task1 = klineExecutor.submit(() -> fillBlockKlineAll(updateTypeEnum));
 
         // 行情-个股/ETF
-        Future<?> task2 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  stock/ETF kline
-            fillStockKlineAll(updateTypeEnum);
-        });
-
+        Future<?> task2 = klineExecutor.submit(() -> fillStockKlineAll(updateTypeEnum));
 
         // 行情-期权标的
-        Future<?> task3 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  optionUnderlying kline
-            fillOptionUnderlyingKlineAll();
-        });
-
+        Future<?> task3 = klineExecutor.submit(this::fillOptionUnderlyingKlineAll);
 
         // 行情-期权
-        Future<?> task4 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  option kline
-            fillOptionKlineAll();
-        });
+        Future<?> task4 = klineExecutor.submit(this::fillOptionKlineAll);
 
 
         task1.get();
@@ -116,37 +107,23 @@ public class KlineServiceImpl implements KlineService {
         task4.get();
     }
 
+
     @TotalTime
     @SneakyThrows
     @Override
     public void refreshKlineAll__lastDay() {
 
         // 行情-板块
-        Future<?> task1 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  block kline
-            fillBlockKlineAll__lastDay();
-        });
-
+        Future<?> task1 = klineExecutor.submit(this::fillBlockKlineAll__lastDay);
 
         // 行情-个股/ETF
-        Future<?> task2 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  stock/ETF kline
-            fillStockKlineAll__lastDay();
-        });
-
+        Future<?> task2 = klineExecutor.submit(this::fillStockKlineAll__lastDay);
 
         // 行情-期权标的
-        Future<?> task3 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  optionUnderlying kline
-            fillOptionUnderlyingKlineAll__lastDay();
-        });
-
+        Future<?> task3 = klineExecutor.submit(this::fillOptionUnderlyingKlineAll__lastDay);
 
         // 行情-期权
-        Future<?> task4 = Executors.newSingleThreadExecutor().submit(() -> {
-            // refresh  ->  option kline
-            fillOptionKlineAll__lastDay();
-        });
+        Future<?> task4 = klineExecutor.submit(this::fillOptionKlineAll__lastDay);
 
 
         task1.get();
