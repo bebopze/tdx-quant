@@ -74,13 +74,6 @@ public class BaseStockDO implements Serializable {
     private Integer type;
 
     /**
-     * 是否期权标的：0-否；1-是；
-     */
-    @TableField("option_underlying_flag")
-    @Schema(description = "是否期权标的：0-否；1-是；")
-    private Integer optionUnderlyingFlag;
-
-    /**
      * 通达信-市场类型：0-深交所；1-上交所；2-北交所；12-美股指数；27-香港指数；31-香港主板；47-中金所期货；48-香港创业板；74-美股；
      */
     @TableField("tdx_market_type")
