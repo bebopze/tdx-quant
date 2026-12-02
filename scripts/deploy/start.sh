@@ -28,7 +28,7 @@ if [ -f "$SCRIPT_DIR/$JAR_NAME" ]; then
     MODE_HINT="deployed-remote"
     APP_HOME="$SCRIPT_DIR"
     JAR_FILE="$SCRIPT_DIR/$JAR_NAME"
-    echo "   -> 找到：使用脚本同目录的 JAR（模式: $MODE_HINT）"
+    echo "   -> 找到：使用脚本同目录的 JAR（模式: ${MODE_HINT}）"
 else
     echo "   -> 未找到同目录 JAR"
     # 2) 其次：IDEA target
@@ -38,7 +38,7 @@ else
             MODE_HINT="local-IDEA"
             APP_HOME="$POSSIBLE_APP_HOME"
             JAR_FILE="$APP_HOME/target/$JAR_NAME"
-            echo "   -> 找到：使用 IDEA target 下的 JAR（模式: $MODE_HINT）"
+            echo "   -> 找到：使用 IDEA target 下的 JAR（模式: ${MODE_HINT}）"
         else
             echo "   -> 未在 target 中找到 JAR"
             MODE_HINT="local-IDEA-default"
@@ -173,8 +173,11 @@ echo "🔗 访问地址: http://localhost:$SERVER_PORT"
 
 
 
-# 检查是否已在运行（根据 jar 名称）
+# 检查是否已在运行：JAR 进程名 + 端口占用双保险
 EXISTING_PID=$(pgrep -f "$JAR_NAME" 2>/dev/null | head -1 || true)
+if [ -z "$EXISTING_PID" ] && command -v lsof >/dev/null 2>&1; then
+    EXISTING_PID=$(lsof -tiTCP:"$SERVER_PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true)
+fi
 if [ -n "$EXISTING_PID" ]; then
     echo "⚠️  应用已在运行中 (PID: $EXISTING_PID)"
     echo "💡 如需重启，请先执行: ./stop.sh"
@@ -266,10 +269,34 @@ disown $JAVA_PID 2>/dev/null || true
 
 echo "⏳ 启动中 (PID: $JAVA_PID)，等待服务就绪..."
 
+port_owner_pids() {
+    if command -v lsof >/dev/null 2>&1; then
+        lsof -tiTCP:"$SERVER_PORT" -sTCP:LISTEN 2>/dev/null || true
+    elif command -v ss >/dev/null 2>&1; then
+        ss -ltnp "sport = :$SERVER_PORT" 2>/dev/null | sed -n 's/.*pid=\([0-9]*\).*/\1/p' || true
+    fi
+}
+
 for i in $(seq 1 $STARTUP_TIMEOUT); do
     if nc -z localhost $SERVER_PORT 2>/dev/null; then
+        PORT_PIDS=$(port_owner_pids | tr '\n' ' ')
+        if [ -n "$PORT_PIDS" ] && ! echo " $PORT_PIDS " | grep -qw "$JAVA_PID"; then
+            echo ""
+            echo "❌ 端口 $SERVER_PORT 被其他进程占用: $PORT_PIDS"
+            echo "❌ 新进程 $JAVA_PID 启动失败（未占用该端口），终止新进程"
+            kill -9 "$JAVA_PID" 2>/dev/null || true
+            echo "📄 启动日志: $STARTUP_LOG"
+            exit 1
+        fi
+        if ! kill -0 "$JAVA_PID" 2>/dev/null; then
+            echo ""
+            echo "❌ 端口已开放，但新进程 $JAVA_PID 已退出，疑似启动失败"
+            echo "📄 启动日志: $STARTUP_LOG"
+            tail -50 "$STARTUP_LOG"
+            exit 1
+        fi
         echo ""
-        echo "✅ 应用启动成功 (PID: $JAVA_PID)"
+        echo "✅ 应用启动成功 (PID: ${JAVA_PID}，端口 $SERVER_PORT 已由该进程监听)"
         echo "📄 启动日志: $STARTUP_LOG"
         echo "$JAVA_PID" > "$PID_FILE"
         exit 0
