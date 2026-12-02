@@ -72,10 +72,11 @@ public class ExtDataController {
 
     @Operation(summary = "期权 - 扩展数据 计算", description = "（RPS/中期涨幅/高位爆量上影大阴/月多/RPS三线红/N日新高/均线预萌出/均线萌出/大均线多头/MA20多/MA20空/SSF多/SSF空）")
     @GetMapping(value = "/option/calc")
-    public Result<Void> calcOptionExtData() {
-        extDataService.calcOptionExtData();
+    public Result<Void> calcOptionExtData(@Schema(description = "更新类型：1-短期更新（当日 -> 未过期合约）；2-历史更新（全量更新 his -> 全量合约）；", example = "2")
+                                          @RequestParam(required = false, defaultValue = "2") int updateType) {
+
+        extDataService.calcOptionExtData(UpdateTypeEnum.getByType(updateType));
         return Result.SUC();
     }
-
 
 }

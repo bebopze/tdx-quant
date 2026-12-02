@@ -60,6 +60,7 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
     }
 
 
+    @TotalTime
     @Override
     public List<BaseOptionUnderlyingDO> listAll() {
         return baseMapper.listAll();

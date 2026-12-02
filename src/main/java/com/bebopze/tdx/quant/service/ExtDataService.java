@@ -46,7 +46,10 @@ public interface ExtDataService {
 
     /**
      * 扩展数据（自定义 指标） - 期权
+     *
+     * @param updateTypeEnum 更新类型：1-短期更新（当日 -> 未过期合约）；2-历史更新（全量更新 his -> 全量合约）；
      */
-    void calcOptionExtData();
+    void calcOptionExtData(UpdateTypeEnum updateTypeEnum);
+
 
 }

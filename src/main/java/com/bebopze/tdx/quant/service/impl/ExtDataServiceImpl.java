@@ -93,7 +93,7 @@ public class ExtDataServiceImpl implements ExtDataService {
         // 期权标的
         calcOptionUnderlyingExtData();
         // 期权
-        calcOptionExtData();
+        calcOptionExtData(updateTypeEnum);
     }
 
 
@@ -194,7 +194,7 @@ public class ExtDataServiceImpl implements ExtDataService {
 
     @TotalTime
     @Override
-    public void calcOptionExtData() {
+    public void calcOptionExtData(UpdateTypeEnum updateTypeEnum) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ public class ExtDataServiceImpl implements ExtDataService {
 
 
         // 预加载 -> 解析数据
-        DataDTO data = loadAllOptionKline();
+        DataDTO data = loadAllOptionKline(updateTypeEnum);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -914,13 +914,14 @@ public class ExtDataServiceImpl implements ExtDataService {
     /**
      * 从本地DB   加载全部   期权   收盘价序列
      *
+     * @param updateTypeEnum
      * @return stock - close_arr
      */
-    private DataDTO loadAllOptionKline() {
+    private DataDTO loadAllOptionKline(UpdateTypeEnum updateTypeEnum) {
         DataDTO data = new DataDTO();
 
 
-        data.optionDOList = baseOptionService.listAll();
+        data.optionDOList = baseOptionService.listAll(updateTypeEnum);
         data.optionDOList = data.optionDOList.stream().filter(BaseOptionDO::hasKlineData).collect(Collectors.toList());
 
 

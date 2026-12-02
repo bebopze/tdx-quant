@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.dal.service;
 
+import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
 import com.bebopze.tdx.quant.dal.entity.BaseOptionDO;
 import com.baomidou.mybatisplus.spring.service.IService;
 
@@ -59,7 +60,7 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
     BaseOptionDO getByCode(String code);
 
 
-    List<BaseOptionDO> listAll();
+    List<BaseOptionDO> listAll(UpdateTypeEnum updateTypeEnum);
 
     List<BaseOptionDO> listAllSimple();
 

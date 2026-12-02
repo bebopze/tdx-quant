@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.dal.service.impl;
 
 import com.bebopze.tdx.quant.common.config.anno.DBLimiter;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.ListUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseOptionDO;
@@ -96,10 +97,34 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
     }
 
 
+    @TotalTime
     @Override
-    public List<BaseOptionDO> listAll() {
-        return baseMapper.listAll();
+    public List<BaseOptionDO> listAll(UpdateTypeEnum updateTypeEnum) {
+
+        // 先查全量（默认 HIS -> 全量更新）
+        List<BaseOptionDO> entityList = baseMapper.listAll();
+
+
+        // N日内（短期更新 -> 未过期合约）
+        if (updateTypeEnum == UpdateTypeEnum.N_DAY) {
+
+            // 当日   ->   未过期合约
+            LocalDate date = LocalDate.now();
+
+            return entityList.stream()
+                             .filter(e -> {
+                                 // 未过期：start_date  <=  date  <=  end_date
+                                 return e.getStartDate() != null && e.getEndDate() != null
+                                         && DateTimeUtil.between(date, e.getStartDate(), e.getEndDate());
+                             })
+                             .toList();
+        }
+
+
+        // HIS -> 全量更新
+        return entityList;
     }
+
 
     @Override
     public List<BaseOptionDO> listAllSimple() {
