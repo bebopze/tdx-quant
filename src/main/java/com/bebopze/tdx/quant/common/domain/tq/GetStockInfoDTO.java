@@ -120,7 +120,7 @@ public class GetStockInfoDTO {
     private String J_jly;   // "0.00",
 
     // 期权合约 到期天数
-    private Integer J_jyl;   // "31.00",
+    private double J_jyl;   // "31.00",
 
     private String J_jyxjl;   // "0.00",
     private String J_jzc;   // "0.00",

@@ -265,7 +265,7 @@ public class ParserController {
 
     @Operation(summary = "期权 盘后行情（指定） - 拉取解析入库", description = "期权 盘后行情（指定） - 拉取解析入库")
     @GetMapping(value = "/fill/fillOptionKline")
-    public Result<Void> fillOptionKline(@Schema(description = "期权代码（不能带后缀 .SHO / .SZO）", example = "10011565")
+    public Result<Void> fillOptionKline(@Schema(description = "期权代码（不能带后缀 .SHO / .SZO / .CFFO）", example = "10011565")
                                         @RequestParam(defaultValue = "10011565") String optionCode) {
 
         klineService.fillOptionKline(optionCode);

@@ -77,9 +77,6 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
     @Autowired
     private ExtDataService extDataService;
 
-    @Autowired
-    private InitDataService initDataService;
-
 
     @Autowired
     private TdxTask tdxTask;
@@ -1342,9 +1339,9 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
 
 
             // 期权合约 到期天数
-            Integer jJyl = stockInfo.getJ_jyl();
+            int jJyl = (int) stockInfo.getJ_jyl();
             // 期权合约 到期日
-            LocalDate endDate = jJyl == null ? null : LocalDate.now().minusDays(jJyl);
+            LocalDate endDate = /*jJyl == null ? null : */LocalDate.now().plusDays(jJyl);
 
 
             // 期权 开始交易日
