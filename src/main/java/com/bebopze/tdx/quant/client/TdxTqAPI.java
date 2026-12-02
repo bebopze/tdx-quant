@@ -118,7 +118,7 @@ public class TdxTqAPI {
 
         JSONObject result = TdxTqHttpClient.call("get_stock_list_in_sector",
 
-                                                 Map.of("block_code", TdxFormatCodeUtil.formatCode(block_code),
+                                                 Map.of("block_code", block_code,
                                                         "block_type", block_type,
                                                         "list_type", 1));
 
@@ -573,7 +573,8 @@ public class TdxTqAPI {
 
         // GetStockInfoDTO stockInfo = get_stock_info("000001.SZ");
         // GetStockInfoDTO stockInfo = get_stock_info("10011565.SHO");
-        GetStockInfoDTO stockInfo = get_stock_info("MO2709-C-7000.CFFO");
+        // GetStockInfoDTO stockInfo = get_stock_info("MO2709-C-7000.CFFO");
+        GetStockInfoDTO stockInfo = get_stock_info("MO2701-C-7500");
         System.out.println(stockInfo);
 
 
@@ -591,10 +592,9 @@ public class TdxTqAPI {
 //        System.out.println(get_gb_info_by_date("300783.SZ", LocalDate.of(2019, 7, 12), LocalDate.of(2026, 9, 30)));
 
 
-        System.out.println(get_market_data("688220", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
-        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2017, 1, 1), LocalDate.now()));
-        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2022, 1, 14), LocalDate.now()));
-
+//        System.out.println(get_market_data("688220", PeriodEnum.DAY, LocalDate.of(2017, 1, 1), null, DividendTypeEnum.NONE));
+//        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2017, 1, 1), LocalDate.now()));
+//        System.out.println(get_gb_info_by_date("688220", LocalDate.of(2022, 1, 14), LocalDate.now()));
     }
 
 

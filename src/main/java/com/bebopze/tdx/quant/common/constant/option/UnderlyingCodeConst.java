@@ -82,4 +82,41 @@ public class UnderlyingCodeConst {
     }
 
 
+    /**
+     * 根据 期权code   ->   获取 期权标的code
+     *
+     * @param optionCode 期权code（MO2701-C-7200.CFFO）
+     * @return
+     */
+    public static String getUnderlyingCodeByOptionCode(String optionCode) {
+        return optionCode.startsWith("MO") ? "IM1000" :
+                optionCode.startsWith("FO") ? "IF300" :
+                        optionCode.startsWith("HO") ? "IH50" : "-";
+    }
+
+
+    /**
+     * 根据 期权code   ->   获取 期权合约月份
+     *
+     * @param optionCode 期权code（MO2701-C-7200.CFFO）
+     * @return
+     */
+    public static int getContractMonthByOptionCode(String optionCode) {
+        // MO2701-C-7200.CFFO
+        return 200000 + Integer.parseInt(optionCode.substring(2, 6));
+    }
+
+
+    /**
+     * 是否 指数期权
+     *
+     * @param optionCode 期权code
+     * @return
+     */
+    public static boolean isIndexOption(String optionCode) {
+        String underlyingCode = getUnderlyingCodeByOptionCode(optionCode);
+        return INDEX_OPTION_UNDERLYING__CODE_NAME__MAP.containsKey(underlyingCode);
+    }
+
+
 }

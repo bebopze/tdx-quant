@@ -52,6 +52,12 @@ public class BlockNewParser {
     private static final String US_STOCK_filePath = baseFilePath + "MG.blk";
 
 
+    /**
+     * 自定义板块 - 指数期权
+     */
+    private static final String ZSQQ_filePath = baseFilePath + "ZSQQ.blk";
+
+
     // -----------------------------------------------------------------------------------------------------------------
 
 

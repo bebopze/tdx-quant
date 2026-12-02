@@ -2,9 +2,15 @@ package com.bebopze.tdx.quant.service.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.client.EastMoneyTradeAPI;
+import com.bebopze.tdx.quant.client.TdxTqAPI;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.*;
 import com.bebopze.tdx.quant.common.constant.option.UnderlyingCodeConst;
+import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
+import com.bebopze.tdx.quant.common.constant.tq.PeriodEnum;
+import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
+import com.bebopze.tdx.quant.common.domain.tq.GetStockInfoDTO;
+import com.bebopze.tdx.quant.common.domain.tq.SimpleStockDTO;
 import com.bebopze.tdx.quant.common.tdxfun.BlockKlineFun;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.dal.entity.*;
@@ -164,13 +170,6 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
 
 
         // marketService.importMarketMidCycle();
-    }
-
-
-    private void fillMoreInfo() {
-
-
-        // List<GetGbInfoDTO> gbDTOList = TdxTqAPI.get_gb_info_by_date("000001", LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31));
     }
 
 
@@ -1202,6 +1201,21 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
     public void importOption() {
 
 
+        // 导入   ->   ETF期权
+        importOption__ETF();
+
+
+        // 导入   ->   指数期权
+        importOption__Index();
+    }
+
+
+    /**
+     * 导入   ->   ETF期权
+     */
+    private void importOption__ETF() {
+
+
         // ----------------------------------------- 期权列表   解析（.txt）
         List<QqcodeParser.QqcodeDTO> dtoList = QqcodeParser.parse();
 
@@ -1242,6 +1256,111 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
 
         // save
         baseOptionService.batchInsertOrUpdate(entityList);
+    }
+
+
+    /**
+     * 导入   ->   指数期权
+     */
+    private void importOption__Index() {
+
+
+        // ----------------------------------------- 期权列表   解析（QQ.blk）
+
+
+        // 自定义板块（ZSQQ -> 指数期权）
+        List<SimpleStockDTO> index__optionList = TdxTqAPI.get_stock_list_in_sector("ZSQQ", 1);
+
+
+        // ----------------------------------------- 期权列表   save2DB
+
+
+        Map<String, Long> db__codeIdMap = baseOptionService.codeIdMap();
+
+
+        List<BaseOptionDO> entityList = Lists.newArrayList();
+        index__optionList.forEach(e -> {
+
+
+            // 期权code（MO2701-C-7200.CFFO）
+            String code = e.getCode().replace(".CFFO", "");
+            // 期权name（中千2701-购-7200）
+            String name = e.getName();
+
+
+            // ----------------------------------------------------------
+
+
+            // 期权 Info
+            BaseOptionDO entity = fillIndexOptionInfo(code, name);
+
+
+            // ----------------------------------------------------------
+
+
+            entity.setId(db__codeIdMap.get(code));
+            entityList.add(entity);
+        });
+
+
+        // save
+        baseOptionService.batchInsertOrUpdate(entityList);
+    }
+
+
+    private static BaseOptionDO fillIndexOptionInfo(String optionCode, String optionName) {
+
+        BaseOptionDO entity = new BaseOptionDO();
+
+
+        // 期权 合约信息
+        GetStockInfoDTO stockInfo = TdxTqAPI.get_stock_info(optionCode);
+        // 期权 历史K线数据
+        List<KlineDTO> klineDTOList = TdxTqAPI.get_market_data(optionCode, PeriodEnum.DAY, null, null, DividendTypeEnum.NONE);
+
+
+        if (stockInfo != null) {
+
+
+            // MO2701-C-7200 / 中千2701-购-7200
+
+
+            // 标的code（IM1000）
+            String underlyingCode = UnderlyingCodeConst.getUnderlyingCodeByOptionCode(optionCode);
+            // 标的name（中证1000）
+            String underlyingName = UnderlyingCodeConst.nameOf(underlyingCode);
+            // 合约月份（202701）
+            int contractMonth = UnderlyingCodeConst.getContractMonthByOptionCode(optionCode);
+
+
+            // 期权类型（C/P）
+            String callPutType = optionName.contains("购") ? "C" : "P";
+
+
+            entity.setCode(optionCode);
+            entity.setSymbol(optionCode);
+            entity.setName(optionName);
+            entity.setCallPutType(callPutType);
+            entity.setStrikePrice(stockInfo.getJ_mgjzc2());
+            entity.setMultiplier(stockInfo.getQHVolBaseRate());
+            entity.setUnderlyingType(2);
+            entity.setUnderlyingCode(underlyingCode);
+            entity.setUnderlyingName(underlyingName);
+            entity.setContractMonth(contractMonth);
+
+
+            // 后续由 klines   ->   实时维护
+            if (CollectionUtils.isNotEmpty(klineDTOList)) {
+                entity.setStartDate(klineDTOList.getFirst().getDate());
+                entity.setEndDate(klineDTOList.getLast().getDate());
+            }
+
+
+            entity.setTdxMarketType(StockMarketEnum.getTdxMarketType(optionCode));
+        }
+
+
+        return entity;
     }
 
 
@@ -1412,6 +1531,20 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
     @Override
     public void calcAndFillBlockKlineAll() {
         blockKlineFun.calcAndFillBlockKlineAll();
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    public static void main(String[] args) {
+
+        List<SimpleStockDTO> index__optionList = TdxTqAPI.get_stock_list_in_sector("ZSQQ", 1);
+        System.out.println("optionList   size : " + index__optionList.size());
+
+
+        BaseOptionDO baseOptionDO = fillIndexOptionInfo("MO2701-C-7200", "中千2701-购-7200");
+        System.out.println(baseOptionDO);
     }
 
 

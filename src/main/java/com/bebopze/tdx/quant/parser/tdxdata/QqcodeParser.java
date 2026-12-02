@@ -19,11 +19,11 @@ import static com.bebopze.tdx.quant.common.constant.TdxConst.TDX_PATH;
 
 
 /**
- * 通达信   ggqqcode.txt / szqqcode.txt       -       期权解析
+ * 通达信   ggqqcode.txt / szqqcode.txt       -       ETF期权 解析
  * -
  * -
- * -   /T0002/hq_cache/ggqqcode.txt               上海期权
- * -   /T0002/hq_cache/szqqcode.txt               深圳期权
+ * -   /T0002/hq_cache/ggqqcode.txt               上海期权（1xxxxxxx）
+ * -   /T0002/hq_cache/szqqcode.txt               深圳期权（9xxxxxxx）
  * -
  *
  * @author: bebopze

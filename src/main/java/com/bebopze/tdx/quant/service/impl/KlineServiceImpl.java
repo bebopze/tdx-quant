@@ -7,6 +7,7 @@ import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.*;
 import com.bebopze.tdx.quant.common.config.OptionDailyUpdateProperties;
+import com.bebopze.tdx.quant.common.constant.option.UnderlyingCodeConst;
 import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
 import com.bebopze.tdx.quant.common.convert.ConvertStockKline;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataDTO;
@@ -762,7 +763,17 @@ public class KlineServiceImpl implements KlineService {
 
 
         // --------------------- DB
-        baseOptionService.saveOrUpdate(entity);
+
+
+        if (optionId != null) {
+            entity.setId(optionId);
+            baseOptionService.updateById(entity);
+        } else {
+            baseOptionService.saveOrUpdate(entity);
+        }
+
+
+        log.info("fillOptionKline suc     >>>     optionCode : {}", optionCode);
     }
 
 
@@ -1388,42 +1399,16 @@ public class KlineServiceImpl implements KlineService {
         // --------------------------------------------------------------------------------
 
 
-        // 期权 合约信息
-        GetStockInfoDTO stockInfo = TdxTqAPI.get_stock_info(optionCode);
+        // -------------------------------------------------------------------------------------------------------------
+        // ETF期权 合约信息     ->     均由 importOption（历史合约导入 init 配置文件） 一次性维护（不再变化）
+        // -------------------------------------------------------------------------------------------------------------
 
 
-        if (stockInfo != null) {
-
-
-            // 科创50购12月1900
-            String name = stockInfo.getName();
-
-
-            String[] name_arr = name.split("购");
-            String callPutType = "C";
-            String underlyingName = name_arr[0];
-
-            if (name_arr.length != 2) {
-
-                name_arr = name.split("沽");
-                callPutType = "P";
-                underlyingName = name_arr[0];
-            }
-
-
-            entity.setSymbol(null);
-            entity.setName(name);
-            entity.setCallPutType(callPutType);
-            entity.setStrikePrice(stockInfo.getJ_mgjzc2());
-            entity.setMultiplier(stockInfo.getQHVolBaseRate());
-            entity.setUnderlyingType(1);
-            entity.setUnderlyingCode(stockInfo.getUnderly_code());
-            entity.setUnderlyingName(underlyingName);
-            entity.setStartDate(DateTimeUtil.parseDate_yyyyMMdd(stockInfo.getJ_start()));
-            // ⚠️ 不要用「最后一根K线日期」覆写 end_date（合约到期日）：
-            // 否则 存续合约 的 end_date 会变成「数据更新日」，导致 `date <= end_date` 的存续判定失效
-            // （base_option.end_date 语义 = 合约到期日，由 importOption / 历史合约导入 维护）
-            // entity.setEndDate(lastKlineDTO.getDate());
+        // ETF 期权   ->   init 配置文件 一次性维护（不再变化）
+        // 指数期权   ->   klines 实时维护（无 init 配置文件   ->   只能 手动维护 [合约 到期日期]）
+        if (UnderlyingCodeConst.isIndexOption(optionCode)) {
+            // entity.setStartDate(ConvertStockKline.kline2DTO(ListUtil.first(klines)).getDate();
+            entity.setEndDate(lastKlineDTO.getDate());
         }
 
 
