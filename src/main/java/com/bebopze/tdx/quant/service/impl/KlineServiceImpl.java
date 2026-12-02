@@ -1,7 +1,6 @@
 package com.bebopze.tdx.quant.service.impl;
 
 import com.alibaba.fastjson2.JSON;
-import com.bebopze.tdx.quant.client.TdxTqAPI;
 import com.bebopze.tdx.quant.client.TdxTqKlineAPI;
 import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
@@ -13,7 +12,6 @@ import com.bebopze.tdx.quant.common.convert.ConvertStockKline;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
 import com.bebopze.tdx.quant.common.domain.dto.trade.StockSnapshotKlineDTO;
-import com.bebopze.tdx.quant.common.domain.tq.GetStockInfoDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.ListUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
@@ -1404,12 +1402,12 @@ public class KlineServiceImpl implements KlineService {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // ETF 期权   ->   init 配置文件 一次性维护（不再变化）
-        // 指数期权   ->   klines 实时维护（无 init 配置文件   ->   只能 手动维护 [合约 到期日期]）
-        if (UnderlyingCodeConst.isIndexOption(optionCode)) {
-            // entity.setStartDate(ConvertStockKline.kline2DTO(ListUtil.first(klines)).getDate();
-            entity.setEndDate(lastKlineDTO.getDate());
-        }
+//        // ETF 期权   ->   init 配置文件 一次性维护（不再变化）
+//        // 指数期权   ->   klines 实时维护（无 init 配置文件   ->   只能 手动维护 [合约 到期日期]）   =>   新发现：get_stock_info 接口有返回 合约到期天数（J_jyl）
+//        if (UnderlyingCodeConst.isIndexOption(optionCode)) {
+//            entity.setStartDate(ConvertStockKline.kline2DTO(ListUtil.first(klines)).getDate());
+//            entity.setEndDate(lastKlineDTO.getDate());
+//        }
 
 
         // --------------------------------------------------------------------------------

@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -1265,7 +1266,7 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
     private void importOption__Index() {
 
 
-        // ----------------------------------------- 期权列表   解析（QQ.blk）
+        // ----------------------------------------- 期权列表   解析（ZSQQ.blk）
 
 
         // 自定义板块（ZSQQ -> 指数期权）
@@ -1337,6 +1338,26 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
             String callPutType = optionName.contains("购") ? "C" : "P";
 
 
+            // --------------------------------------------------------------------------------------
+
+
+            // 期权合约 到期天数
+            Integer jJyl = stockInfo.getJ_jyl();
+            // 期权合约 到期日
+            LocalDate endDate = jJyl == null ? null : LocalDate.now().minusDays(jJyl);
+
+
+            // 期权 开始交易日
+            LocalDate startDate = null;
+            if (CollectionUtils.isNotEmpty(klineDTOList)) {
+                startDate = klineDTOList.getFirst().getDate();
+                endDate = endDate == null ? klineDTOList.getLast().getDate() : endDate;
+            }
+
+
+            // --------------------------------------------------------------------------------------
+
+
             entity.setCode(optionCode);
             entity.setSymbol(optionCode);
             entity.setName(optionName);
@@ -1349,11 +1370,9 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
             entity.setContractMonth(contractMonth);
 
 
-            // 后续由 klines   ->   实时维护
-            if (CollectionUtils.isNotEmpty(klineDTOList)) {
-                entity.setStartDate(klineDTOList.getFirst().getDate());
-                entity.setEndDate(klineDTOList.getLast().getDate());
-            }
+            // 一次性维护（不再变化）
+            entity.setStartDate(startDate);
+            entity.setEndDate(endDate);
 
 
             entity.setTdxMarketType(StockMarketEnum.getTdxMarketType(optionCode));
