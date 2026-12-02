@@ -55,23 +55,23 @@ public class StockController {
     /**
      * 股票行情（kline + ext_data）
      *
-     * @param stockCode
+     * @param code
      * @param updateType
      * @return
      */
-    @Operation(summary = "股票行情（kline + ext_data） ->  支持 股票/板块/期权", description = "股票行情（kline + ext_data） ->  支持 股票/板块/期权")
+    @Operation(summary = "股票行情（kline + ext_data） ->  支持 股票/板块/期权标的/期权", description = "股票行情（kline + ext_data） ->  支持 股票/板块/期权标的/期权")
     @GetMapping(value = "/info")
-    public Result<BaseStockDTO> info(@Schema(description = "证券代码", example = "300059")
-                                     @RequestParam String stockCode,
+    public Result<BaseStockDTO> info(@Schema(description = "证券代码（支持 股票/板块/期权标的/期权）", example = "300059")
+                                     @RequestParam String code,
 
                                      @Schema(description = "行情字段 读取类型：1-近N日更新（nd）；2-历史更新（his）；3-全部更新（nd+his）", example = "3")
                                      @RequestParam(required = false, defaultValue = "3") int updateType,
 
-                                     @Schema(description = "是否期权标的", example = "false")
+                                     @Schema(description = "是否[期权标的]", example = "false")
                                      @RequestParam(required = false, defaultValue = "false") boolean isOptionUnderlying) {
 
 
-        return Result.SUC(stockService.info(stockCode, updateType, isOptionUnderlying));
+        return Result.SUC(stockService.info(code, updateType, isOptionUnderlying));
     }
 
 

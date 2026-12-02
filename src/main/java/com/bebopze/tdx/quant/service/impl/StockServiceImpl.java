@@ -92,7 +92,7 @@ public class StockServiceImpl implements StockService {
 
 
     @Override
-    public BaseStockDTO info(String stockCode, Integer updateType, boolean isOptionUnderlying) {
+    public BaseStockDTO info(String code, Integer updateType, boolean isOptionUnderlying) {
 
 
         // 默认使用 ALL_RANGE（读取全部 nd + his）
@@ -105,33 +105,33 @@ public class StockServiceImpl implements StockService {
         BaseStockDO entity = new BaseStockDO();
 
 
-        if (!isOptionUnderlying && StockTypeEnum.isStock(stockCode)) {
+        if (!isOptionUnderlying && StockTypeEnum.isStock(code)) {
 
-            entity = baseStockService.getByCodeAndUpdateType(stockCode, updateType);
-
-
-        } else if (StockTypeEnum.isBlock(stockCode)) {
+            entity = baseStockService.getByCodeAndUpdateType(code, updateType);
 
 
-            BaseBlockDO blockDO = baseBlockService.getByCodeAndUpdateType(stockCode, updateType);
+        } else if (StockTypeEnum.isBlock(code)) {
+
+
+            BaseBlockDO blockDO = baseBlockService.getByCodeAndUpdateType(code, updateType);
             if (blockDO != null) {
                 BeanUtils.copyProperties(blockDO, entity);
             }
 
 
-        } else if (StockTypeEnum.isOption(stockCode)) {
+        } else if (StockTypeEnum.isOption(code)) {
 
 
-            BaseOptionDO optionDO = baseOptionService.getByCode(stockCode);
+            BaseOptionDO optionDO = baseOptionService.getByCode(code);
             if (optionDO != null) {
                 BeanUtils.copyProperties(optionDO, entity);
             }
 
 
-        } else if (StockTypeEnum.isOptionUnderlying(stockCode)) {
+        } else if (StockTypeEnum.isOptionUnderlying(code)) {
 
 
-            BaseOptionUnderlyingDO optionUnderlyingDO = baseOptionUnderlyingService.getByCode(stockCode);
+            BaseOptionUnderlyingDO optionUnderlyingDO = baseOptionUnderlyingService.getByCode(code);
             if (optionUnderlyingDO != null) {
                 BeanUtils.copyProperties(optionUnderlyingDO, entity);
             }
@@ -145,7 +145,7 @@ public class StockServiceImpl implements StockService {
             BeanUtils.copyProperties(entity, dto);
 
             // 股票类型
-            dto.setStockType(StockTypeEnum.getTypeByStockCode(stockCode));
+            dto.setStockType(StockTypeEnum.getTypeByStockCode(code));
         }
 
 

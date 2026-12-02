@@ -2176,7 +2176,7 @@
 <script>
     /* =========================================================================
    TDX Quant · K线行情 v2
-   - 数据：GET /api/stock/info?stockCode=&updateType=3
+   - 数据：GET /api/stock/info?code=&updateType=3
    - 周期：日 / 周 / 月 / 季 / 年（日线聚合）
    - 副图：成交量 / MACD / RPS / AMO / 中期涨幅 / MA偏离率
    - 主题：明亮（默认）/ 深色 / 午夜蓝 / 护眼
@@ -2613,7 +2613,7 @@
             setLoading(true);
             hideChartEmpty();
             try {
-                const json = await fetchJson(`/api/stock/info?stockCode=${encodeURIComponent(code)}&updateType=3`);
+                const json = await fetchJson(`/api/stock/info?code=${encodeURIComponent(code)}&updateType=3`);
                 if (seq !== state.requestSeq) return;
                 if (!json || json.success === false) {
                     throw new Error((json && json.msg) || '接口返回失败');

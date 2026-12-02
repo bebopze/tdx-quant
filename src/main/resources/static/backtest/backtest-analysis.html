@@ -1493,7 +1493,7 @@
     // 加载个股信息并展示K线图和B/S详情
     async function loadStockInfo(stockCode) {
         try {
-            const response = await ApiUtils.fetch(`/api/stock/info?stockCode=${stockCode}`);
+            const response = await ApiUtils.fetch(`/api/stock/info?code=${stockCode}`);
             const data = await response.json();
             if (!data.success) {
                 alert('加载个股信息失败: ' + data.msg);
