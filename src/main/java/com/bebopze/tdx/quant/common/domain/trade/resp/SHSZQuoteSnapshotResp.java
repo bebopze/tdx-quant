@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -224,6 +223,23 @@ public class SHSZQuoteSnapshotResp implements Serializable {
         private Integer buy3_count;
         private Integer buy4_count;
         private Integer buy5_count;
+
+
+        // ----------------------------------- 盘前 买5/卖5 = 0（用 yesClosePrice 代替）
+
+
+        public double getSale1() {
+            return defaultVal(sale1);
+        }
+
+        public double getBuy1() {
+            return defaultVal(buy1);
+        }
+
+
+        public double defaultVal(double sourceVal) {
+            return sourceVal == 0 ? yesClosePrice : sourceVal;
+        }
     }
 
 

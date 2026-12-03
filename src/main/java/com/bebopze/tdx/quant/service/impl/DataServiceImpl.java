@@ -60,9 +60,14 @@ public class DataServiceImpl implements DataService {
         // stock
         stockDataInfo(info);
 
-
         // block
         blockDataInfo(info);
+
+        // optionUnderlying
+        optionUnderlyingDataInfo(info);
+
+        // option
+        optionDataInfo(info);
 
 
         // topBlock
@@ -71,14 +76,6 @@ public class DataServiceImpl implements DataService {
 
         // market
         marketDataInfo(info);
-
-
-        // optionUnderlying
-        optionUnderlyingDataInfo(info);
-
-
-        // option
-        optionDataInfo(info);
 
 
         return info;
@@ -114,6 +111,7 @@ public class DataServiceImpl implements DataService {
 
     private void stockDataInfo(DataInfoDTO info) {
 
+        // 东方财富
         BaseStockDO stockDO = stockService.getByCode("300059");
 
         KlineDTO klineDTO = ListUtil.last(stockDO.getKlineDTOList());
@@ -128,6 +126,7 @@ public class DataServiceImpl implements DataService {
 
     private void blockDataInfo(DataInfoDTO info) {
 
+        // 通达信88
         BaseBlockDO blockDO = blockService.getByCode(INDEX_BLOCK);
 
         KlineDTO klineDTO = ListUtil.last(blockDO.getKlineDTOList());
@@ -140,30 +139,7 @@ public class DataServiceImpl implements DataService {
         info.setBlock_extDataDTO(extDataDTO);
     }
 
-    private void topBlockDataInfo(DataInfoDTO info) {
-
-        QaBlockNewRelaStockHisDO lastEntity = qaBlockNewRelaStockHisService.last();
-
-
-        if (lastEntity != null) {
-            info.setTopBlock_tradeDate(lastEntity.getDate());
-            info.setTopBlock_updateTime(lastEntity.getGmtModify());
-        }
-    }
-
-
-    private void marketDataInfo(DataInfoDTO info) {
-
-        QaMarketMidCycleDO lastEntity = qaMarketMidCycleService.last();
-
-
-        info.setMarket_tradeDate(lastEntity.getDate());
-        info.setMarket_updateTime(lastEntity.getGmtModify());
-    }
-
-
     private void optionUnderlyingDataInfo(DataInfoDTO info) {
-
 
         // 科创50ETF华夏
         BaseOptionUnderlyingDO optionUnderlyingDO = baseOptionUnderlyingService.getByCode("588000");
@@ -193,6 +169,27 @@ public class DataServiceImpl implements DataService {
         info.setOption_updateTime(optionDO.getGmtModify());
         info.setOption_klineDTO(klineDTO);
         info.setOption_extDataDTO(extDataDTO);
+    }
+
+    private void topBlockDataInfo(DataInfoDTO info) {
+
+        QaBlockNewRelaStockHisDO lastEntity = qaBlockNewRelaStockHisService.last();
+
+
+        if (lastEntity != null) {
+            info.setTopBlock_tradeDate(lastEntity.getDate());
+            info.setTopBlock_updateTime(lastEntity.getGmtModify());
+        }
+    }
+
+
+    private void marketDataInfo(DataInfoDTO info) {
+
+        QaMarketMidCycleDO lastEntity = qaMarketMidCycleService.last();
+
+
+        info.setMarket_tradeDate(lastEntity.getDate());
+        info.setMarket_updateTime(lastEntity.getGmtModify());
     }
 
 
