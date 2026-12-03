@@ -2730,11 +2730,13 @@
                 </select>
             </label>
             <label class="field-inline">轮询
-                <select id="sel-poll" title="仅在页面可见且已选中合约时轮询行情快照">
+                <select id="sel-poll" title="盘中 09:00-15:30 默认 3 秒；盘后默认 1 分钟；手动选择后按手动值执行">
+                    <option value="auto" selected>自动（盘中3秒/盘后1分钟）</option>
                     <option value="0">关闭</option>
                     <option value="2000">2 秒</option>
-                    <option value="3000" selected>3 秒</option>
+                    <option value="3000">3 秒</option>
                     <option value="5000">5 秒</option>
+                    <option value="60000">1 分钟</option>
                 </select>
             </label>
             <button class="btn btn-ghost" id="btn-refresh-all" type="button">刷新全部（只读）</button>
@@ -3335,6 +3337,8 @@
         QUOTE_TIMEOUT_MS: 12000,
         TRADE_TIMEOUT_MS: 45000,
         QUOTE_POLL_MS: 3000,
+        QUOTE_POLL_INTRADAY_MS: 3000,
+        QUOTE_POLL_AFTER_HOURS_MS: 60000,
         QUOTE_CACHE_MS: 4000,
         QUOTE_STALE_MS: 60000,
         HISTORY_DEFAULT_DAYS: 7,
@@ -3884,6 +3888,7 @@
 
         pollMs: CONFIG.QUOTE_POLL_MS,
         pollOn: true,
+        pollMode: 'auto',             // auto / manual / off
         pollTimer: null,
         ageTimer: null,
 
@@ -4184,7 +4189,9 @@
 
     function isQuoteStale() {
         const age = quoteAgeMs();
-        return age === null || age > CONFIG.QUOTE_STALE_MS;
+        // 盘后轮询 1 分钟时，阈值放宽到 2 个轮询周期，避免每 60 秒刷新瞬间闪断。
+        const staleLimit = Math.max(CONFIG.QUOTE_STALE_MS, effectivePollMs() * 2);
+        return age === null || age > staleLimit;
     }
 
     function quoteUsable() {
@@ -4426,7 +4433,13 @@
         const last = $('#last-refresh');
         if (last) last.textContent = state.lastRefreshAt ? fmt.clock(state.lastRefreshAt) : '—';
         const pollLabel = $('#quote-poll-label');
-        if (pollLabel) pollLabel.textContent = state.pollOn ? `${Math.round(state.pollMs / 1000)} 秒` : '关闭';
+        if (pollLabel) {
+            const interval = effectivePollMs();
+            const suffix = state.pollMode === 'auto' ? '（自动）' : '';
+            pollLabel.textContent = state.pollOn && interval > 0
+                ? `${interval >= 60000 ? Math.round(interval / 60000) + ' 分钟' : Math.round(interval / 1000) + ' 秒'}${suffix}`
+                : '关闭';
+        }
 
         const envName = $('#env-name');
         if (envName) envName.textContent = CONFIG.ENV || 'same-origin';
@@ -8063,6 +8076,54 @@
         else toast('success', '已刷新账户、持仓、当日委托、可撤列表与标的证券字典', 3500);
     }
 
+    function shanghaiMarketClock(date) {
+        try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Asia/Shanghai',
+                weekday: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(date || new Date());
+            const get = (type) => (parts.find((p) => p.type === type) || {}).value;
+            const hour = Number(get('hour'));
+            const minute = Number(get('minute'));
+            if (!Number.isFinite(hour) || !Number.isFinite(minute)) throw new Error('bad clock');
+            return {weekday: get('weekday'), minutes: hour * 60 + minute};
+        } catch (err) {
+            const d = date || new Date();
+            return {
+                weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()],
+                minutes: d.getHours() * 60 + d.getMinutes()
+            };
+        }
+    }
+
+    function isOptionTradingSession(date) {
+        const clock = shanghaiMarketClock(date);
+        if (clock.weekday === 'Sat' || clock.weekday === 'Sun') return false;
+        // 期权盘中：09:00 ~ 15:30（含边界）
+        return clock.minutes >= 9 * 60 && clock.minutes <= 15 * 60 + 30;
+    }
+
+    function defaultPollMs() {
+        return isOptionTradingSession() ? CONFIG.QUOTE_POLL_INTRADAY_MS : CONFIG.QUOTE_POLL_AFTER_HOURS_MS;
+    }
+
+    function effectivePollMs() {
+        if (!state.pollOn) return 0;
+        return state.pollMode === 'auto' ? defaultPollMs() : state.pollMs;
+    }
+
+    function syncAutoPollInterval() {
+        if (!state.pollOn || state.pollMode !== 'auto') return;
+        const next = defaultPollMs();
+        if (next === state.pollMs) return;
+        state.pollMs = next;
+        renderTopbar();
+        scheduleQuotePoll();
+    }
+
     function stopQuotePoll() {
         if (state.pollTimer) {
             clearTimeout(state.pollTimer);
@@ -8072,7 +8133,8 @@
 
     function scheduleQuotePoll() {
         stopQuotePoll();
-        if (!state.pollOn || state.pollMs <= 0) return;
+        const interval = effectivePollMs();
+        if (!state.pollOn || interval <= 0) return;
         if (!state.selectedContract) return;
         if (document.visibilityState !== 'visible') return;
         state.pollTimer = setTimeout(async () => {
@@ -8087,7 +8149,7 @@
                 }
             }
             scheduleQuotePoll();
-        }, state.pollMs);
+        }, interval);
     }
 
     function onVisibilityChange() {
@@ -8103,6 +8165,7 @@
     }
 
     function tickQuoteAge() {
+        syncAutoPollInterval();
         updateFreshnessBadge();
         const nowStale = !!(state.quote && isQuoteStale());
         if (staleRendered !== nowStale) {
@@ -8192,12 +8255,23 @@
         });
 
         on('sel-poll', 'change', (e) => {
-            const ms = Number(e.target.value) || 0;
-            state.pollMs = ms;
-            state.pollOn = ms > 0;
+            const value = e.target.value;
+            if (value === 'auto') {
+                state.pollMode = 'auto';
+                state.pollOn = true;
+                state.pollMs = defaultPollMs();
+            } else {
+                const ms = Number(value) || 0;
+                state.pollMode = ms > 0 ? 'manual' : 'off';
+                state.pollMs = ms;
+                state.pollOn = ms > 0;
+            }
             renderTopbar();
             scheduleQuotePoll();
-            toast('info', state.pollOn ? `行情轮询已开启（${ms / 1000} 秒）` : '行情轮询已关闭', 2500);
+            const interval = effectivePollMs();
+            toast('info', state.pollOn
+                ? `行情轮询已开启（${state.pollMode === 'auto' ? '自动，当前 ' : ''}${interval >= 60000 ? interval / 60000 + ' 分钟' : interval / 1000 + ' 秒'}）`
+                : '行情轮询已关闭', 2500);
         });
 
         on('btn-search', 'click', searchContracts);
@@ -8581,6 +8655,11 @@
                 }));
             monthSel.value = String(currentContractMonth());
         }
+
+        state.pollMode = 'auto';
+        state.pollOn = true;
+        state.pollMs = defaultPollMs();
+        if ($('#sel-poll')) $('#sel-poll').value = 'auto';
 
         renderDocs();
         bindEvents();
