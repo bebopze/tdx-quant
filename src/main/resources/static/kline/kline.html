@@ -1695,6 +1695,36 @@
             overflow-y: auto;
         }
 
+        .library-section {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 1px 0;
+            color: var(--muted);
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            border-top: 1px solid var(--border);
+        }
+
+        .library-section:first-child {
+            padding-top: 0;
+            border-top: 0;
+        }
+
+        .library-section span {
+            color: var(--faint);
+            font-weight: 400;
+        }
+
+        .library-empty {
+            grid-column: 1 / -1;
+            color: var(--faint);
+            font-size: 8px;
+            padding: 4px 1px;
+        }
+
         .library-card {
             min-height: 70px;
             display: grid;
@@ -2166,7 +2196,9 @@
             <button type="button" class="modal-close" id="libraryClose" aria-label="关闭">×</button>
         </div>
         <div class="library-grid" id="libraryGrid"></div>
-        <div class="modal-foot">已添加的指标会定位到对应副图；最多 6 个副图。指标共享主图日期轴与缩放区间。</div>
+        <div class="modal-foot">已添加的指标会定位到对应副图；最多 12 个副图；指标库同时列出 API
+            返回的扩展指标。指标共享主图日期轴与缩放区间。
+        </div>
     </div>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -2185,7 +2217,7 @@
         'use strict';
 
         const $ = (id) => document.getElementById(id);
-        const MAX_PANES = 6;
+        const MAX_PANES = 12;
         const STORAGE = {
             theme: 'stockKline.theme.v2',
             panes: 'stockKline.panes.v2',
@@ -2208,6 +2240,69 @@
             deviation: {name: 'MA 偏离率', short: 'DEV', desc: '价格相对 MA5 / 10 / 20 / 60 / 120 / 250 偏离'}
         };
         const IND_ORDER = ['vol', 'macd', 'rps', 'amo', 'gain', 'deviation'];
+        const RAW_PREFIX = 'ext:';
+
+        function rawIndicatorKey(type) {
+            return String(type || '').startsWith(RAW_PREFIX) ? String(type).slice(RAW_PREFIX.length) : '';
+        }
+
+        function ensureRawIndicator(type) {
+            if (!String(type || '').startsWith(RAW_PREFIX)) return null;
+            if (!INDICATORS[type]) {
+                const key = rawIndicatorKey(type);
+                INDICATORS[type] = {
+                    name: key,
+                    short: key,
+                    desc: 'API 扩展指标 · ' + key,
+                    rawKey: key,
+                    raw: true
+                };
+            }
+            return INDICATORS[type];
+        }
+
+        function buildRawIndicatorCatalog() {
+            const stats = new Map();
+            (state.klines || []).forEach(bar => {
+                Object.entries(bar.ext || {}).forEach(([key, value]) => {
+                    if (typeof value !== 'number' || !Number.isFinite(value)) return;
+                    if (/^(date|klineType)$/i.test(key)) return;
+                    const item = stats.get(key) || {count: 0, nonZero: 0};
+                    item.count += 1;
+                    if (value !== 0) item.nonZero += 1;
+                    stats.set(key, item);
+                });
+            });
+            const total = (state.klines || []).length;
+            const minCount = Math.max(2, Math.floor(total * 0.1));
+            const keys = Array.from(stats.entries())
+                .filter(([, item]) => item.count >= minCount)
+                .map(([key]) => key)
+                .sort((a, b) => a.localeCompare(b, 'zh-CN', {numeric: true}));
+            keys.forEach(key => ensureRawIndicator(RAW_PREFIX + key));
+            state.rawIndicatorTypes = keys.map(key => RAW_PREFIX + key);
+        }
+
+        function rawValueFormat(value, key) {
+            if (value === null || value === undefined || value === '') return '—';
+            const n = num(value);
+            if (n === null) return '—';
+            if (/ltsz|zsz|市值/i.test(key)) return fmtCompact(n);
+            if (/涨幅|偏离率|换手|率$/i.test(key)) return n.toFixed(2) + '%';
+            if (/MA|SAR|SSF|价格/i.test(key)) return fmt(n, state.priceScale || 2);
+            return fmt(n, 2);
+        }
+
+        function rawAxisFormat(value, key) {
+            if (/ltsz|zsz|市值/i.test(key)) {
+                if (Math.abs(value) >= 1e8) return (value / 1e8).toFixed(1) + '亿';
+                if (Math.abs(value) >= 1e4) return (value / 1e4).toFixed(0) + '万';
+            }
+            if (/涨幅|偏离率|换手|率$/i.test(key)) return Number(value).toFixed(1) + '%';
+            if (Math.abs(value) >= 1e6) return (value / 1e6).toFixed(1) + 'M';
+            return String(Math.round(value * 100) / 100);
+        }
+
         const PERIOD_LABEL = {day: '日线', week: '周线', month: '月线', quarter: '季线', year: '年线'};
         const PERIOD_SHORT = {day: '日K', week: '周K', month: '月K', quarter: '季K', year: '年K'};
         const RANGE_LABEL = {'1y': '近1年', '3y': '近3年', '5y': '近5年', 'all': '全部'};
@@ -2241,6 +2336,7 @@
             zoom: {start: 0, end: 100},
             mainChart: null,
             panes: [],
+            rawIndicatorTypes: [],
             activePaneId: null,
             charts: new Map(),
             chartGroup: null,
@@ -2626,6 +2722,7 @@
                 state.stock = data;
                 state.klines = klines;
                 state.priceScale = inferPriceScale(klines);
+                buildRawIndicatorCatalog();
                 state.blockInfo = null;
 
                 $('stockInput').value = state.code;
@@ -3172,7 +3269,11 @@
             } catch (e) {
                 types = [];
             }
-            types = types.filter((t, i) => INDICATORS[t] && types.indexOf(t) === i).slice(0, MAX_PANES);
+            types = types.filter((t, i) => {
+                if (!INDICATORS[t] && !String(t).startsWith(RAW_PREFIX)) return false;
+                return types.indexOf(t) === i;
+            }).slice(0, MAX_PANES);
+            types.forEach(t => ensureRawIndicator(t));
             if (!types.length) types = ['vol', 'macd'];
             state.panes = types.map((type, i) => ({id: 'p' + (++state.paneSeq), type}));
             state.activePaneId = state.panes.length ? state.panes[0].id : null;
@@ -3197,6 +3298,7 @@
         }
 
         function addPane(type) {
+            ensureRawIndicator(type);
             if (!INDICATORS[type]) return;
             const used = state.panes.find(p => p.type === type);
             if (used) {
@@ -3217,6 +3319,7 @@
         }
 
         function changePaneType(pane, type) {
+            ensureRawIndicator(type);
             if (!pane || !INDICATORS[type] || pane.type === type) return;
             const other = state.panes.find(p => p.id !== pane.id && p.type === type);
             if (other) {
@@ -3348,6 +3451,10 @@
             if (!bars.length) return '—';
             const b = bars[bars.length - 1];
             const ext = b.ext || {};
+            if (pane.type.startsWith(RAW_PREFIX)) {
+                const key = rawIndicatorKey(pane.type);
+                return `${esc(INDICATORS[pane.type] ? INDICATORS[pane.type].short : key)} ${rawValueFormat(ext[key], key)}`;
+            }
             switch (pane.type) {
                 case 'vol':
                     return '量 ' + fmtVol(b.vol);
@@ -3560,6 +3667,39 @@
                             lineStyle: {width: 1, color: p.axis, type: 'dashed', opacity: .35},
                             emphasis: {disabled: true}
                         }])
+                });
+            }
+
+            if (pane.type.startsWith(RAW_PREFIX)) {
+                const key = rawIndicatorKey(pane.type);
+                const values = bars.map(b => b.ext ? num(b.ext[key]) : null);
+                const hasNegative = values.some(v => v !== null && v < 0);
+                const series = [lineSeries(INDICATORS[pane.type] ? INDICATORS[pane.type].short : key, values, p.accent, 1.1)];
+                if (hasNegative) {
+                    series.push({
+                        name: '零轴',
+                        type: 'line',
+                        data: bars.map(() => 0),
+                        symbol: 'none',
+                        silent: true,
+                        lineStyle: {width: 1, color: p.axis, type: 'dashed', opacity: .35},
+                        emphasis: {disabled: true}
+                    });
+                }
+                return Object.assign({}, base, {
+                    tooltip: tooltip(params => {
+                        const i = params && params[0] ? params[0].dataIndex : bars.length - 1;
+                        return `<b>${dates[i]}</b><br>${esc(key)} ${rawValueFormat(values[i], key)}`;
+                    }),
+                    yAxis: Object.assign({}, axis, {
+                        axisLabel: {
+                            color: p.faint,
+                            fontSize: 8,
+                            margin: 5,
+                            formatter: value => rawAxisFormat(value, key)
+                        }
+                    }),
+                    series
                 });
             }
 
@@ -3778,15 +3918,22 @@
         function renderLibrary() {
             const used = new Set(state.panes.map(p => p.type));
             const full = state.panes.length >= MAX_PANES;
-            $('libraryGrid').innerHTML = IND_ORDER.map(type => {
+            const card = type => {
                 const ind = INDICATORS[type];
+                if (!ind) return '';
                 const isUsed = used.has(type);
                 return `<div class="library-card">
-                <span class="library-icon">${esc(ind.short.slice(0, 3))}</span>
+                <span class="library-icon">${esc(String(ind.short).slice(0, 4))}</span>
                 <div><b>${esc(ind.name)}</b><small>${esc(ind.desc)}</small></div>
                 <button type="button" data-lib-type="${type}" ${!isUsed && full ? 'disabled' : ''}>${isUsed ? '定位' : '添加'}</button>
             </div>`;
-            }).join('');
+            };
+            const builtIn = IND_ORDER.map(card).join('');
+            const rawTypes = state.rawIndicatorTypes || [];
+            const raw = rawTypes.map(card).join('');
+            $('libraryGrid').innerHTML = `<div class="library-section">内置指标</div>${builtIn}`
+                + `<div class="library-section">API 扩展指标 <span>${rawTypes.length}</span></div>`
+                + (raw || '<div class="library-empty">当前接口未返回可绘制的数值型扩展指标</div>');
         }
 
         function libraryAction(type) {
