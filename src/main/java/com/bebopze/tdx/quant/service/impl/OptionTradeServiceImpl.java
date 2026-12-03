@@ -113,7 +113,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
         return optionList.parallelStream()
                          // 过滤（合约月份）
-                         .filter(e -> contractMonth != null && e.getContractMonth() == contractMonth)
+                         .filter(e -> contractMonth == null || e.getContractMonth() == contractMonth)
                          // 实时行情
                          .peek(e -> {
 

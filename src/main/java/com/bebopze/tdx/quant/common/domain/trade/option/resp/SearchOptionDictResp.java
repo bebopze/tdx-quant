@@ -73,7 +73,7 @@ public class SearchOptionDictResp {
         // 588000C2612M01900   ->   2612
         String yyMM = c.split("C|P")[1].split("M")[0];
         // 202612
-        return Integer.parseInt("20" + yyMM);
+        return contractMonth = Integer.parseInt("20" + yyMM);
     }
 
 
