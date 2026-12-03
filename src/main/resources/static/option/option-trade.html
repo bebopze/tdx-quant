@@ -1416,6 +1416,68 @@
             margin-top: 2px
         }
 
+        /* 选中合约：标的 / 购沽 / 月份 / 行权价 分段高亮 */
+        .contract-parts {
+            display: inline-flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-width: 0
+        }
+
+        .ct-underlying {
+            color: var(--strong-text);
+            font-size: 15px;
+            font-weight: 750;
+            letter-spacing: -.01em
+        }
+
+        .ct-side {
+            display: inline-flex;
+            align-items: center;
+            height: 17px;
+            padding: 0 5px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 800;
+            line-height: 1
+        }
+
+        .ct-side.call {
+            color: var(--up);
+            background: var(--danger-soft-bg);
+            border-color: var(--danger-soft-border)
+        }
+
+        .ct-side.put {
+            color: var(--down);
+            background: var(--ok-soft-bg);
+            border-color: var(--ok-soft-border)
+        }
+
+        .ct-month {
+            display: inline-flex;
+            align-items: center;
+            height: 17px;
+            padding: 0 5px;
+            border: 1px solid var(--info-soft-border);
+            border-radius: 4px;
+            background: var(--info-soft-bg);
+            color: var(--info-soft-text);
+            font: 700 10.5px/1 var(--mono)
+        }
+
+        .ct-strike {
+            color: var(--orange-soft-text);
+            background: var(--orange-soft-bg);
+            border: 1px solid var(--orange-soft-border);
+            border-radius: 4px;
+            padding: 1px 5px;
+            font: 800 14px/1 var(--mono);
+            font-variant-numeric: tabular-nums
+        }
+
         .quote-price {
             text-align: right;
             min-width: 150px;
@@ -4611,6 +4673,19 @@
         renderContracts();
     }
 
+    function scrollContractTableToAtm(wrap) {
+        const atmRow = wrap.querySelector('tbody tr.is-atm-row');
+        if (!atmRow) return false;
+        const top = atmRow.offsetTop - wrap.clientHeight / 2 + atmRow.offsetHeight / 2;
+        wrap.scrollTop = Math.max(0, top);
+        const strikeCell = atmRow.querySelector('.strike-cell');
+        if (strikeCell && wrap.scrollWidth > wrap.clientWidth) {
+            const left = strikeCell.offsetLeft - (wrap.clientWidth - strikeCell.offsetWidth) / 2;
+            wrap.scrollLeft = Math.max(0, left);
+        }
+        return true;
+    }
+
     function renderContracts() {
         const wrap = $('#contract-result-wrap');
         const meta = $('#contracts-meta');
@@ -4738,17 +4813,20 @@
             if (c.etfCode && c.etfName) state.etfNames.set(c.etfCode, c.etfName);
         });
 
-        // 默认检索完成后定位到平值行；ETF 现价异步返回后再定位一次。
+        // 默认检索完成后：定位、选中并加载平值合约。
+        // ETF 现价异步返回后再次 render，此时才能计算平值。
         if (state.contractScrollToAtm) {
             const atmRow = wrap.querySelector('tbody tr.is-atm-row');
             if (atmRow) {
                 state.contractScrollToAtm = false;
-                const top = atmRow.offsetTop - wrap.clientHeight / 2 + atmRow.offsetHeight / 2;
-                wrap.scrollTop = Math.max(0, top);
-                const strikeCell = atmRow.querySelector('.strike-cell');
-                if (strikeCell && wrap.scrollWidth > wrap.clientWidth) {
-                    const left = strikeCell.offsetLeft - (wrap.clientWidth - strikeCell.offsetWidth) / 2;
-                    wrap.scrollLeft = Math.max(0, left);
+                scrollContractTableToAtm(wrap);
+
+                const atmContract = sortedContracts.find((c) => String(c.id) === String(atmRow.dataset.contractId));
+                if (atmContract) {
+                    // selectContract 内部会 render 一次，选中/行情面板由它统一更新。
+                    selectContract(atmContract, {focusOrder: false});
+                    // render 之后恢复平值滚动位置，避免回跳到表格顶部。
+                    requestAnimationFrame(() => scrollContractTableToAtm(wrap));
                 }
             }
         }
@@ -4777,6 +4855,40 @@
         if (price === null || price <= 0) return;
         setOrderPrice(price);
         toast('info', `已把 ${fmt.price(price)} 填入委托价格`, 2200);
+    }
+
+    function contractNameParts(c) {
+        const name = String((c && c.name) || '').trim();
+        const match = name.match(/^(.+?)(购|沽)(\d{1,2}月)(.+)$/);
+        if (match) {
+            return {
+                underlying: match[1].trim(),
+                side: match[2],
+                month: match[3],
+                strike: match[4].trim(),
+            };
+        }
+        const month = c && c.contractMonth ? Number(String(c.contractMonth).slice(4, 6)) : null;
+        return {
+            underlying: (c && (c.etfName || state.etfNames.get(c.etfCode))) || '—',
+            side: c && c.cp === 'C' ? '购' : (c && c.cp === 'P' ? '沽' : ''),
+            month: month ? `${month}月` : '',
+            strike: c && c.strike !== null ? fmt.price(c.strike) : '—',
+        };
+    }
+
+    function contractTitleNode(c) {
+        const p = contractNameParts(c);
+        const sideText = p.side === '购' ? '认购' : (p.side === '沽' ? '认沽' : '');
+        return el('span', {
+                class: 'contract-parts',
+                title: `${c.name || ''}${sideText ? ' · ' + sideText : ''}`,
+                'aria-label': c.name || '',
+            },
+            el('span', {class: 'ct-underlying', text: p.underlying || '—'}),
+            p.side ? el('span', {class: 'ct-side ' + (p.side === '购' ? 'call' : 'put'), text: p.side}) : null,
+            p.month ? el('span', {class: 'ct-month', text: p.month}) : null,
+            p.strike ? el('span', {class: 'ct-strike', text: p.strike}) : null);
     }
 
     function renderQuote() {
@@ -4815,7 +4927,7 @@
 
         const head = el('div', {class: 'quote-head'},
             el('div', {class: 'quote-title'},
-                el('div', {class: 'q-name', text: q.name || c.name || '—'}),
+                el('div', {class: 'q-name'}, contractTitleNode({...c, name: q.name || c.name})),
                 el('div', {class: 'q-code', text: `${q.code || c.id || '—'} · ${c.code || '—'}`}),
                 el('div', {class: 'cs-tags', style: 'margin-top:6px'},
                     el('span', {class: 'tag', text: c.etfName || state.etfNames.get(c.etfCode) || '标的 ETF'}),
@@ -4901,7 +5013,9 @@
             return;
         }
         replaceNode(host,
-            el('div', {class: 'cs-title', text: `${c.name || '—'}（${c.id || '—'}）`}),
+            el('div', {class: 'cs-title'},
+                contractTitleNode(c),
+                el('span', {class: 'mono muted', text: `（${c.id || '—'}）`})),
             el('div', {
                 class: 'cs-meta',
                 text: `${c.code || '—'} · 标的 ${c.etfCode || '—'} ${c.etfName || state.etfNames.get(c.etfCode) || ''}`
