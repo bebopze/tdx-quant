@@ -58,9 +58,15 @@ public class OptionTradeController {
                                                                @RequestParam(required = false) String callOrPut,
 
                                                                @Schema(description = "合约编码（支持 [合约编码/合约名称] 关键词 模糊搜索：10011565/科创50购12月1900）", example = "1900")
-                                                               @RequestParam(required = false) String id) {
+                                                               @RequestParam(required = false) String id,
 
-        return Result.SUC(optionTradeService.searchOptionDict(targetCode, callOrPut, id));
+                                                               @Schema(description = "合约月份", example = "202701")
+                                                               @RequestParam(required = false) Integer contractMonth,
+
+                                                               @Schema(description = "是否返回 实时行情quote", example = "true")
+                                                               @RequestParam(required = false, defaultValue = "true") boolean quoteFlag) {
+
+        return Result.SUC(optionTradeService.searchOptionDict(targetCode, callOrPut, id, contractMonth, quoteFlag));
     }
 
 

@@ -19,7 +19,6 @@ import com.bebopze.tdx.quant.common.domain.trade.resp.SHSZQuoteSnapshotResp;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.common.util.SleepUtils;
-import com.bebopze.tdx.quant.common.util.StockUtil;
 import com.bebopze.tdx.quant.service.OptionTradeService;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
@@ -33,6 +32,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -94,11 +94,53 @@ public class OptionTradeServiceImpl implements OptionTradeService {
         return etfList;
     }
 
+
     @Override
-    public List<SearchOptionDictResp> searchOptionDict(String targetCode, String callOrPut, String id) {
+    public List<SearchOptionDictResp> searchOptionDict(String targetCode,
+                                                       String callOrPut,
+                                                       String id,
+                                                       Integer contractMonth,
+                                                       boolean quoteFlag) {
+
+        // 期权列表
         List<SearchOptionDictResp> optionList = EastMoneyOptionTradeAPI.searchOptionDict(new SearchOptionDictReq(targetCode, callOrPut, id));
-        return optionList;
+
+
+        // 实时行情
+        int max = 500;
+        AtomicInteger count = new AtomicInteger(0);
+
+
+        return optionList.parallelStream()
+                         // 过滤（合约月份）
+                         .filter(e -> contractMonth != null && e.getContractMonth() == contractMonth)
+                         // 实时行情
+                         .peek(e -> {
+
+
+                             // 拉取行情
+                             if (quoteFlag) {
+
+
+                                 // 控制数量（防封IP）
+                                 if (count.incrementAndGet() > max) {
+                                     // 每100次请求 睡1秒
+                                     if (count.get() / 100 == 0) {
+                                         SleepUtils.randomSleep(500, 1000);
+                                     }
+                                     return;
+                                 }
+
+
+                                 SHSZQuoteSnapshotResp quote = SHSZQuoteSnapshot(e.getS());
+                                 e.setQuote(quote);
+                             }
+                         })
+                         // 行权价 正序
+                         .sorted(Comparator.comparing(SearchOptionDictResp::getEp))
+                         .toList();
     }
+
 
     @Override
     public SHSZQuoteSnapshotResp SHSZQuoteSnapshot(String stockCode) {

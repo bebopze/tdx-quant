@@ -48,12 +48,18 @@ public interface OptionTradeService {
     /**
      * ETF期权 - 可用合约列表 检索（id字段 -> 支持 [合约编码/合约名称] 模糊搜索）
      *
-     * @param targetCode 标的证券code（588000-科创50ETF；159915-创业板ETF；510500-中证500ETF；...）
-     * @param callOrPut  合约类型：C-认购；P-认沽；
-     * @param id         合约编码（支持 [合约编码/合约名称] 关键词 模糊搜索：10011565/科创50购12月1900）
+     * @param targetCode    标的证券code（588000-科创50ETF；159915-创业板ETF；510500-中证500ETF；...）
+     * @param callOrPut     合约类型：C-认购；P-认沽；
+     * @param id            合约编码（支持 [合约编码/合约名称] 关键词 模糊搜索：10011565/科创50购12月1900）
+     * @param contractMonth 合约月份（yyyyMM）
+     * @param quoteFlag
      * @return
      */
-    List<SearchOptionDictResp> searchOptionDict(String targetCode, String callOrPut, String id);
+    List<SearchOptionDictResp> searchOptionDict(String targetCode,
+                                                String callOrPut,
+                                                String id,
+                                                Integer contractMonth,
+                                                boolean quoteFlag);
 
 
     /**

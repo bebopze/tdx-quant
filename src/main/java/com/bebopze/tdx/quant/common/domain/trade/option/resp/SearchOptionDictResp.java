@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.common.domain.trade.option.resp;
 
+import com.bebopze.tdx.quant.common.domain.trade.resp.SHSZQuoteSnapshotResp;
 import lombok.Data;
 
 
@@ -58,5 +59,28 @@ public class SearchOptionDictResp {
 
     // EBS
     private String ut;
+
+
+    // --------------------------------------------------- 自定义 字段 ---------------------------------------------------
+
+
+    /**
+     * 合约月份（202701）
+     */
+    private int contractMonth;
+
+    public int getContractMonth() {
+        // 588000C2612M01900   ->   2612
+        String yyMM = c.split("C|P")[1].split("M")[0];
+        // 202612
+        return Integer.parseInt("20" + yyMM);
+    }
+
+
+    /**
+     * 实时行情（买5/卖5）
+     */
+    private SHSZQuoteSnapshotResp quote;
+
 
 }
