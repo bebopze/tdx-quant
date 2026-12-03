@@ -203,12 +203,12 @@ public class EastMoneyOptionTradeAPI {
      * -
      * - https://emhsmarketwgmix.eastmoneysec.com/api/SHSZQuoteSnapshot?id=10012265&DC_APP_KEY=dcquotes-service-tweb&DC_TIMESTAMP=1793990910101&DC_SIGN=2883AA88F6D1
      *
-     * @param stockOptionCode ETF期权 合约编码（如：10012265）
+     * @param optionCode ETF期权 合约编码（如：10012265）
      * @return
      */
-    public static SHSZQuoteSnapshotResp SHSZQuoteSnapshot(String stockOptionCode) {
+    public static SHSZQuoteSnapshotResp SHSZQuoteSnapshot(String optionCode) {
         // 通用
-        return EastMoneyTradeAPI.SHSZQuoteSnapshot(stockOptionCode);
+        return EastMoneyTradeAPI.SHSZQuoteSnapshot(optionCode);
     }
 
 

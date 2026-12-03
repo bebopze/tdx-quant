@@ -959,7 +959,7 @@
 
         .search-grid {
             display: grid;
-            grid-template-columns:minmax(0, 1fr) 112px auto;
+            grid-template-columns:minmax(0, 1fr) 112px 118px auto;
             gap: 9px 10px;
             align-items: end
         }
@@ -1207,6 +1207,44 @@
         .amount-inferred {
             text-decoration: underline dotted;
             text-underline-offset: 2px
+        }
+
+        .moneyness {
+            display: inline-flex;
+            align-items: center;
+            height: 16px;
+            padding: 0 5px;
+            margin-left: 6px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            font: 700 10px/1 var(--mono);
+            vertical-align: 1px
+        }
+
+        .moneyness-itm {
+            color: #b45309;
+            background: rgba(217, 119, 6, .10);
+            border-color: rgba(217, 119, 6, .32)
+        }
+
+        .moneyness-atm {
+            color: var(--info-soft-text);
+            background: var(--info-soft-bg);
+            border-color: var(--info-soft-border)
+        }
+
+        .moneyness-otm {
+            color: var(--muted);
+            background: var(--badge-bg);
+            border-color: var(--badge-border)
+        }
+
+        #contract-result-wrap table.data tbody tr.is-atm-row td {
+            background: var(--info-soft-bg)
+        }
+
+        #contract-result-wrap table.data tbody tr.is-atm-row td:first-child {
+            box-shadow: inset 3px 0 0 var(--accent)
         }
 
         table.data tbody tr.total-row .total-label {
@@ -2683,8 +2721,14 @@
                         <span>合约类型</span>
                         <select id="search-cp">
                             <option value="">全部</option>
-                            <option value="C">认购</option>
+                            <option value="C" selected>认购</option>
                             <option value="P">认沽</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>合约月份</span>
+                        <select id="search-month">
+                            <option value="">全部</option>
                         </select>
                     </label>
                     <div class="field field-actions">
@@ -2703,6 +2747,7 @@
                     标的 ETF 下拉框按深/沪分组；持仓标的同时读取持仓列表的
                     <code class="mono">bdzqdm</code> + <code class="mono">bdzqmc</code> 回显。
                     合约检索结果完全来自后端，接口返回空列表时显示空状态，不使用本地静态合约列表代替。
+                    合约月份由后端返回的合约代码解析，月份下拉仅过滤本次检索结果，不改变后端查询条件。
                     点击任意合约行将载入行情与下单面板。</p>
                 <div class="table-wrap table-scroll mid" id="contract-result-wrap" style="margin-top:9px"></div>
             </section>
@@ -3233,6 +3278,7 @@
         HISTORY_DEFAULT_DAYS: 7,
         MAX_QUICK_LEVELS: 50,
         DEFAULT_OPTION_UNIT: 10000,
+        ETF_QUOTE_CACHE_MS: 15000,
         MAX_LOG_ENTRIES: 120,
         PRICE_SCALE: 4,
     });
@@ -3724,7 +3770,12 @@
         contractsError: null,
         contractsAt: null,
         contractsLoading: false,
+        contractFilter: {month: ''},
+        contractSort: {key: 'strike', dir: 'asc'},
+        contractScrollToAtm: false,
         contractQuery: null,
+        etfQuoteMap: new Map(),        // ETF code -> { current, at }
+        etfQuoteLoading: new Set(),
         etfNames: new Map(),           // ETF 代码 -> 名称（来自字典/持仓/委托/检索结果）
         targetDict: null,              // ETF 标的证券字典（GET /searchTargetDict）
         targetDictError: null,
@@ -3903,15 +3954,55 @@
         };
     }
 
+    function contractMonthFromCode(code) {
+        const match = String(code || '').match(/[CP](\d{2})(\d{2})M/i);
+        if (!match) return null;
+        const month = Number(match[2]);
+        if (!(month >= 1 && month <= 12)) return null;
+        return Number(`20${match[1]}${match[2]}`);
+    }
+
+    function contractQuoteModel(rawQuote) {
+        if (!rawQuote) return null;
+        const rq = pick(rawQuote, 'realtimequote', {}) || {};
+        const fq = pick(rawQuote, 'fivequote', {}) || {};
+        const lastPrice = toNum(pick(rq, 'currentPrice'));
+        const volume = toNum(pick(rq, 'volume'));
+        return {
+            lastPrice: lastPrice !== null && lastPrice > 0 ? lastPrice : null,
+            change: toNum(pick(rq, 'zd')),
+            changePct: toNum(pick(rq, 'zdf')),
+            // SHSZQuoteSnapshotResp.getVolume() 将期权原始张数 ×100；
+            // 合约检索展示口径与交易软件一致，使用「张」而不是「份」。
+            volume: volume !== null ? volume / 100 : null,
+            amount: toNum(pick(rq, 'amount')),
+            buy1: toNum(pick(fq, 'buy1')),
+            sale1: toNum(pick(fq, 'sale1')),
+            time: String(pick(rq, 'time', '')),
+            dateTime: String(pick(rq, 'dateTime', '')),
+            prevClose: toNum(pick(fq, 'yesClosePrice')),
+        };
+    }
+
     function contractFromSearch(item) {
+        const code = String(pick(item, 'c', ''));
+        const backendMonth = toNum(pick(item, 'contractMonth'));
+        const quote = contractQuoteModel(pick(item, 'quote', null));
         return {
             id: String(pick(item, 's', '')),
-            code: String(pick(item, 'c', '')),
+            code,
             name: String(pick(item, 'n', '')),
             cp: String(pick(item, 'cp', '')),
             strike: toNum(pick(item, 'ep')),
             etfCode: String(pick(item, 'us', '')),
             etfName: String(pick(item, 'un', '')),
+            contractMonth: backendMonth && backendMonth > 0 ? backendMonth : contractMonthFromCode(code),
+            quote,
+            lastPrice: quote ? quote.lastPrice : null,
+            change: quote ? quote.change : null,
+            changePct: quote ? quote.changePct : null,
+            volume: quote ? quote.volume : null,
+            amount: quote ? quote.amount : null,
             source: 'search',
         };
     }
@@ -3925,6 +4016,7 @@
             strike: pos.strike,
             etfCode: pos.etfCode,
             etfName: pos.etfName || state.etfNames.get(pos.etfCode) || '',
+            contractMonth: pos.contractMonth,
             source: 'position',
         };
     }
@@ -4441,16 +4533,108 @@
     }
 
     /* ------------------------------------------------------------------ 10. 渲染：合约检索结果 */
+    function moneynessMapForContracts(contracts) {
+        const result = new Map();
+        const groups = new Map();
+
+        contracts.forEach((c) => {
+            const quote = state.etfQuoteMap.get(c.etfCode);
+            const underlying = quote && quote.current !== null && quote.current > 0 ? quote.current : null;
+            if (underlying === null || c.strike === null || c.strike === undefined || !c.cp) return;
+
+            const key = `${c.etfCode}|${c.contractMonth || ''}|${c.cp}`;
+            if (!groups.has(key)) groups.set(key, {underlying, rows: []});
+            groups.get(key).rows.push(c);
+        });
+
+        groups.forEach(({underlying, rows}) => {
+            let atm = null;
+            let bestDistance = Infinity;
+            rows.forEach((c) => {
+                const distance = Math.abs(c.strike - underlying);
+                if (distance < bestDistance
+                    || (distance === bestDistance && atm !== null && c.strike < atm.strike)) {
+                    bestDistance = distance;
+                    atm = c;
+                }
+            });
+            rows.forEach((c) => {
+                let label;
+                let cls;
+                if (atm && Math.abs(c.strike - atm.strike) < 1e-9) {
+                    label = '平';
+                    cls = 'moneyness-atm';
+                } else if (c.cp === 'C') {
+                    label = c.strike < underlying ? '实' : '虚';
+                    cls = c.strike < underlying ? 'moneyness-itm' : 'moneyness-otm';
+                } else if (c.cp === 'P') {
+                    label = c.strike > underlying ? '实' : '虚';
+                    cls = c.strike > underlying ? 'moneyness-itm' : 'moneyness-otm';
+                } else {
+                    return;
+                }
+                result.set(c.id, {label, cls, underlying});
+            });
+        });
+        return result;
+    }
+
+    async function loadEtfQuotesForContracts() {
+        const codes = Array.from(new Set((state.contracts || [])
+            .map((c) => c.etfCode)
+            .filter((code) => /^\d{6}$/.test(String(code || '')))));
+        if (!codes.length) return;
+
+        const now = Date.now();
+        const pending = codes.filter((code) => {
+            if (state.etfQuoteLoading.has(code)) return false;
+            const cached = state.etfQuoteMap.get(code);
+            return !cached || now - cached.at > CONFIG.ETF_QUOTE_CACHE_MS;
+        });
+        if (!pending.length) return;
+
+        pending.forEach((code) => state.etfQuoteLoading.add(code));
+        await Promise.allSettled(pending.map(async (code) => {
+            try {
+                const data = await api.get(ENDPOINTS.quote.path, {optionCode: code}, {timeout: CONFIG.QUOTE_TIMEOUT_MS});
+                const quote = quoteModel(data);
+                if (quote && quote.current !== null && quote.current > 0) {
+                    state.etfQuoteMap.set(code, {current: quote.current, at: Date.now()});
+                }
+            } catch (err) {
+                // ETF 行情失败不影响合约检索；不显示虚实标识，避免伪造数据。
+                logAction('ETF 行情', 'warn', `${code}: ${describeError(err)}`);
+            } finally {
+                state.etfQuoteLoading.delete(code);
+            }
+        }));
+        renderContracts();
+    }
+
     function renderContracts() {
         const wrap = $('#contract-result-wrap');
         const meta = $('#contracts-meta');
         if (!wrap) return;
 
+        const allContracts = state.contracts || [];
+        const monthFilter = state.contractFilter.month;
+        const visibleContracts = monthFilter
+            ? allContracts.filter((c) => String(c.contractMonth) === String(monthFilter))
+            : allContracts;
+        const sortedContracts = sortByState(visibleContracts, state.contractSort);
+        const moneyness = moneynessMapForContracts(sortedContracts);
+
         if (meta) {
+            const quoteTimes = visibleContracts
+                .map((c) => c.quote && c.quote.time)
+                .filter(Boolean)
+                .sort();
+            const quoteSuffix = quoteTimes.length ? ` · 行情 ${quoteTimes[quoteTimes.length - 1]}` : '';
             if (state.contractsLoading) meta.textContent = '检索中…';
             else if (state.contractsError) meta.textContent = '检索失败';
             else if (state.contracts === null) meta.textContent = '尚未检索';
-            else meta.textContent = `本次返回 ${state.contracts.length} 个合约`;
+            else if (monthFilter) meta.textContent = `本次返回 ${allContracts.length} 个合约 · ${fmtContractMonth(monthFilter)} 筛选后 ${visibleContracts.length} 个${quoteSuffix}`;
+            else meta.textContent = `本次返回 ${allContracts.length} 个合约${quoteSuffix}`;
         }
 
         if (state.contractsLoading) {
@@ -4469,42 +4653,105 @@
                 el('div', {text: '可按标的 ETF、认购/认沽、合约编码或名称关键词检索。'})));
             return;
         }
-        if (!state.contracts.length) {
+        if (!visibleContracts.length) {
             replaceNode(wrap, el('div', {class: 'empty'},
-                el('div', {class: 'empty-title', text: '没有匹配的可用合约'}),
-                el('div', {text: '请调整标的 ETF / 认购认沽 / 关键词后重新检索；页面不会用本地静态列表代替。'})));
+                el('div', {class: 'empty-title', text: monthFilter ? '当前月份没有匹配合约' : '没有匹配的可用合约'}),
+                el('div', {
+                    text: monthFilter
+                        ? `本次检索结果中没有 ${fmtContractMonth(monthFilter)} 合约，请切换月份或重新检索。`
+                        : '请调整标的 ETF / 认购认沽 / 关键词后重新检索；页面不会用本地静态列表代替。'
+                })));
             return;
         }
 
         const head = el('thead', {}, el('tr', {},
-            el('th', {text: '标的 ETF'}),
-            el('th', {text: 'ETF 代码'}),
-            el('th', {text: '合约名称'}),
-            el('th', {text: '合约编码'}),
-            el('th', {text: '合约代码'}),
-            el('th', {class: 'center', text: '类型'}),
-            el('th', {class: 'num', text: '行权价'}),
+            sortHeader('标的 ETF', 'etfName', false, '', 'contracts'),
+            sortHeader('ETF 代码', 'etfCode', false, '', 'contracts'),
+            sortHeader('合约名称', 'name', false, '', 'contracts'),
+            sortHeader('合约编码', 'id', false, '', 'contracts'),
+            sortHeader('合约代码', 'code', false, '', 'contracts'),
+            sortHeader('类型', 'cp', false, 'center', 'contracts'),
+            sortHeader('合约月份', 'contractMonth', true, 'center', 'contracts'),
+            sortHeader('行权价', 'strike', true, '', 'contracts'),
+            sortHeader('最新价', 'lastPrice', true, '', 'contracts'),
+            sortHeader('涨跌', 'change', true, '', 'contracts'),
+            sortHeader('涨跌幅', 'changePct', true, '', 'contracts'),
+            sortHeader('成交量', 'volume', true, '', 'contracts'),
+            sortHeader('成交额', 'amount', true, '', 'contracts'),
             el('th', {class: 'center', text: '操作'})));
 
-        const rows = state.contracts.map((c) => el('tr', {
-                class: state.selectedContract && state.selectedContract.id === c.id ? 'is-selected' : '',
-                onclick: () => selectContract(c, {focusOrder: false}),
-            },
-            el('td', {class: 'cell-strong'},
-                etfAnchor(c.etfCode, '', c.etfName || state.etfNames.get(c.etfCode) || c.etfCode || '—')),
-            el('td', {class: 'mono', text: c.etfCode || '—'}),
-            el('td', {text: c.name || '—'}),
-            el('td', {class: 'mono cell-strong'}, klineCode(c.id, c.id || '—')),
-            el('td', {class: 'mono', text: c.code || '—'}),
-            el('td', {class: 'center', text: c.cp === 'C' ? '认购' : (c.cp === 'P' ? '认沽' : '—')}),
-            el('td', {class: 'num', text: fmt.price(c.strike)}),
-            el('td', {class: 'center'},
-                el('span', {class: 'link-cell', text: '载入行情'}))));
+        const rows = sortedContracts.map((c) => {
+            const mn = moneyness.get(c.id);
+            const selected = state.selectedContract && state.selectedContract.id === c.id;
+            return el('tr', {
+                    class: (selected ? 'is-selected' : '') + (mn && mn.label === '平' ? ' is-atm-row' : ''),
+                    'data-moneyness': mn ? mn.label : '',
+                    'data-contract-id': c.id,
+                    onclick: () => selectContract(c, {focusOrder: false}),
+                },
+                el('td', {class: 'cell-strong'},
+                    etfAnchor(c.etfCode, '', c.etfName || state.etfNames.get(c.etfCode) || c.etfCode || '—')),
+                el('td', {class: 'mono', text: c.etfCode || '—'}),
+                el('td', {text: c.name || '—'}),
+                el('td', {class: 'mono cell-strong'}, klineCode(c.id, c.id || '—')),
+                el('td', {class: 'mono', text: c.code || '—'}),
+                el('td', {class: 'center', text: c.cp === 'C' ? '认购' : (c.cp === 'P' ? '认沽' : '—')}),
+                el('td', {class: 'mono center', text: fmtContractMonth(c.contractMonth)}),
+                el('td', {class: 'num strike-cell'},
+                    fmt.price(c.strike),
+                    mn ? el('span', {
+                        class: 'moneyness ' + mn.cls,
+                        title: `标的现价 ${fmt.price(mn.underlying)} · 行权价 ${fmt.price(c.strike)}`,
+                        text: mn.label,
+                    }) : null),
+                el('td', {
+                    class: 'num ' + pnlClass(c.changePct),
+                    title: c.quote && c.quote.time ? `行情时间 ${c.quote.time}` : '',
+                    text: fmt.price(c.lastPrice),
+                }),
+                el('td', {
+                    class: 'num ' + pnlClass(c.change),
+                    title: '实时涨跌额',
+                    text: fmt.signed(c.change, CONFIG.PRICE_SCALE),
+                }),
+                el('td', {
+                    class: 'num ' + pnlClass(c.changePct),
+                    title: '实时涨跌幅（红涨绿跌）',
+                    text: c.changePct === null ? '—' : fmtSignedPct(c.changePct, 2),
+                }),
+                el('td', {
+                    class: 'num',
+                    title: c.volume === null ? '' : `${fmt.qty(c.volume)} 张`,
+                    text: fmt.int(c.volume),
+                }),
+                el('td', {
+                    class: 'num',
+                    title: c.amount === null ? '' : `${fmt.num(c.amount, 2)} 元`,
+                    text: fmt.big(c.amount, 2),
+                }),
+                el('td', {class: 'center'},
+                    el('span', {class: 'link-cell', text: '载入行情'})));
+        });
 
         replaceNode(wrap, el('table', {class: 'data'}, head, el('tbody', {}, rows)));
         state.contracts.forEach((c) => {
             if (c.etfCode && c.etfName) state.etfNames.set(c.etfCode, c.etfName);
         });
+
+        // 默认检索完成后定位到平值行；ETF 现价异步返回后再定位一次。
+        if (state.contractScrollToAtm) {
+            const atmRow = wrap.querySelector('tbody tr.is-atm-row');
+            if (atmRow) {
+                state.contractScrollToAtm = false;
+                const top = atmRow.offsetTop - wrap.clientHeight / 2 + atmRow.offsetHeight / 2;
+                wrap.scrollTop = Math.max(0, top);
+                const strikeCell = atmRow.querySelector('.strike-cell');
+                if (strikeCell && wrap.scrollWidth > wrap.clientWidth) {
+                    const left = strikeCell.offsetLeft - (wrap.clientWidth - strikeCell.offsetWidth) / 2;
+                    wrap.scrollLeft = Math.max(0, left);
+                }
+            }
+        }
     }
 
     /* ------------------------------------------------------------------ 11. 渲染：行情 */
@@ -4887,7 +5134,9 @@
 
     function sortHeader(label, key, numeric, align, kind) {
         const target = kind === 'orders' ? state.orderSort
-            : (kind === 'sell' ? state.sellSort : state.posSort);
+            : kind === 'sell' ? state.sellSort
+                : kind === 'contracts' ? state.contractSort
+                    : state.posSort;
         const active = target.key === key;
         const ind = active ? (target.dir === 'asc' ? '▲' : '▼') : '↕';
         const cls = [numeric ? 'num' : '', align === 'center' ? 'center' : '', 'sortable']
@@ -4903,6 +5152,7 @@
                 }
                 if (kind === 'orders') renderOrders();
                 else if (kind === 'sell') renderSellPreview();
+                else if (kind === 'contracts') renderContracts();
                 else renderPositions();
             },
         }, label, el('span', {class: 'sort-ind' + (active ? ' active' : ''), text: ind}));
@@ -6242,17 +6492,22 @@
             state.contracts = list.map(contractFromSearch);
             state.contractsError = null;
             state.contractsAt = new Date();
+            state.contractScrollToAtm = true;
+            updateContractMonthOptions();
+            loadEtfQuotesForContracts();
             if (targetCode && /^\d{6}$/.test(targetCode) && state.contracts.length && state.contracts[0].etfName) {
                 state.etfNames.set(targetCode, state.contracts[0].etfName);
             }
         } catch (err) {
             state.contracts = null;
+            state.contractScrollToAtm = false;
             state.contractsError = describeError(err);
             if (isAuthError(err)) markSessionLost(err);
             else logAction('合约检索', 'error', state.contractsError);
             toast('error', `合约检索失败：${describeError(err)}`, 7000);
         } finally {
             state.contractsLoading = false;
+            updateContractMonthOptions();
             renderContracts();
             updateEtfOptions();
         }
@@ -6319,6 +6574,25 @@
             list.map(([code, name]) => el('option', {value: code, text: `${code}${name ? ' ' + name : ''}`})));
         if (entries.has(prev)) sel.value = prev;
         else if (prev) sel.value = '';
+    }
+
+    function updateContractMonthOptions() {
+        const sel = $('#search-month');
+        if (!sel) return;
+        const prev = state.contractFilter.month || sel.value;
+        const months = Array.from(new Set((state.contracts || [])
+            .map((c) => c.contractMonth)
+            .filter((m) => m !== null && m !== undefined && m > 0)))
+            .sort((a, b) => a - b);
+        replaceNode(sel, el('option', {value: '', text: '全部'}),
+            months.map((m) => el('option', {value: String(m), text: fmtContractMonth(m)})));
+        if (months.some((m) => String(m) === String(prev))) {
+            sel.value = String(prev);
+            state.contractFilter.month = String(prev);
+        } else {
+            sel.value = '';
+            state.contractFilter.month = '';
+        }
     }
 
     function updatePositionMonthOptions() {
@@ -7817,6 +8091,10 @@
             if ($('#search-etf').value) searchContracts();
         });
         on('btn-refresh-target-dict', 'click', () => loadTargetDict());
+        on('search-month', 'change', (e) => {
+            state.contractFilter.month = e.target.value;
+            renderContracts();
+        });
         ['search-etf', 'search-cp', 'search-id'].forEach((id) => {
             on(id, 'keydown', (e) => {
                 if (e.key === 'Enter') {
@@ -8121,6 +8399,22 @@
     }
 
 
+    const DEFAULT_SEARCH_ETF = '588000';
+
+    function currentContractMonth() {
+        return Number(todayStr().replace(/-/g, '').slice(0, 6));
+    }
+
+    function applyDefaultContractSearch() {
+        const etfSel = $('#search-etf');
+        if (etfSel && !etfSel.value) {
+            const hasDefault = Array.from(etfSel.options).some((o) => o.value === DEFAULT_SEARCH_ETF);
+            if (hasDefault) etfSel.value = DEFAULT_SEARCH_ETF;
+        }
+        if ($('#search-cp') && !$('#search-cp').value) $('#search-cp').value = 'C';
+        if (etfSel && etfSel.value) searchContracts();
+    }
+
     function loadInitial() {
         state.apiStatus = 'loading';
         state.contracts = null;
@@ -8135,6 +8429,7 @@
             state.lastRefreshAt = new Date();
             renderTopbar();
             refreshTradeButtons();
+            applyDefaultContractSearch();
         });
     }
 
@@ -8160,6 +8455,18 @@
         const today = todayStr();
         if ($('#his-end')) $('#his-end').value = today;
         if ($('#his-start')) $('#his-start').value = addDaysStr(today, -CONFIG.HISTORY_DEFAULT_DAYS);
+
+        // 默认检索：588000 + 认购 + 当月（月份先占位，检索结果返回后再按实际月份校正）
+        state.contractFilter.month = String(currentContractMonth());
+        const monthSel = $('#search-month');
+        if (monthSel) {
+            replaceNode(monthSel, el('option', {value: '', text: '全部'}),
+                el('option', {
+                    value: String(currentContractMonth()),
+                    text: fmtContractMonth(currentContractMonth()),
+                }));
+            monthSel.value = String(currentContractMonth());
+        }
 
         renderDocs();
         bindEvents();
