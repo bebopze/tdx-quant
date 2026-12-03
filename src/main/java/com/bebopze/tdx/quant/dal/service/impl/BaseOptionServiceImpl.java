@@ -101,28 +101,22 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
     @Override
     public List<BaseOptionDO> listAll(UpdateTypeEnum updateTypeEnum) {
 
-        // 先查全量（默认 HIS -> 全量更新）
-        List<BaseOptionDO> entityList = baseMapper.listAll();
+
+        // 合约月份（默认 HIS -> 全量[ >=0 ]）
+        int contractMonth = 0;
 
 
-        // N日内（短期更新 -> 未过期合约）
+        // 近N日更新（默认 近500日）
         if (updateTypeEnum == UpdateTypeEnum.N_DAY) {
 
-            // 当日   ->   未过期合约
-            LocalDate date = LocalDate.now();
-
-            return entityList.stream()
-                             .filter(e -> {
-                                 // 未过期：start_date  <=  date  <=  end_date
-                                 return e.getStartDate() != null && e.getEndDate() != null
-                                         && DateTimeUtil.between(date, e.getStartDate(), e.getEndDate());
-                             })
-                             .toList();
+            // 500交易日前 + 往前1个月（确保覆盖）
+            LocalDate nd = LocalDate.now().minusDays((long) updateTypeEnum.days / 250 * 390).minusMonths(1);
+            // 合约月份（202501） =  202500 + 01
+            contractMonth = nd.getYear() * 100 + nd.getMonthValue();
         }
 
 
-        // HIS -> 全量更新
-        return entityList;
+        return baseMapper.listByContractMonthFrom(contractMonth);
     }
 
 

@@ -127,6 +127,17 @@
     </select>
 
 
+    <select id="listByContractMonthFrom" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
+        SELECT *
+        FROM base_option
+
+        WHERE
+
+        <![CDATA[ contract_month >= #{contractMonth}
+        ]]>
+    </select>
+
+
     <select id="listAllSimple" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
         SELECT id,
                code,

@@ -67,6 +67,14 @@ public interface BaseOptionMapper extends BaseMapper<BaseOptionDO> {
 
     List<BaseOptionDO> listAllSimple();
 
+    /**
+     * >= contractMonth
+     *
+     * @param contractMonth
+     * @return
+     */
+    List<BaseOptionDO> listByContractMonthFrom(@Param("contractMonth") int contractMonth);
+
     List<BaseOptionDO> listSimpleByKeyword(@Param("keyword") String keyword);
 
 

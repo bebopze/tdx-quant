@@ -1752,6 +1752,8 @@ public class ExtDataServiceImpl implements ExtDataService {
                     ", endDate=" + endDate +
                     ", stockDOList=" + stockDOList.size() +
                     ", blockDOList=" + blockDOList.size() +
+                    ", optionUnderlyingDOList=" + optionUnderlyingDOList.size() +
+                    ", optionDOList=" + optionDOList.size() +
                     ", codePriceMap=" + codePriceMap.size() +
                     ", codeDateMap=" + codeDateMap.size() +
                     ", codeCloseMap=" + codeCloseMap.size() +
@@ -1789,6 +1791,7 @@ public class ExtDataServiceImpl implements ExtDataService {
             }
 
 
+            // 板块
             BaseBlockDO blockDO = StockTypeEnum.isBlock(code) ? data.blockDOList.get(idx) : null;
             if (null != blockDO && Objects.equals(blockDO.getCode(), code)) {
 
@@ -1802,16 +1805,56 @@ public class ExtDataServiceImpl implements ExtDataService {
 
                 data.blockDOList.set(idx, null);
                 log.info("clearCodeCache  ->  [blockDO] - suc     >>>     code : {} , blockDO : {}", code, JSON.toJSONString(data.blockDOList.get(idx)));
+                return;
             }
 
 
+            // 期权标的
+            BaseOptionUnderlyingDO optionUnderlyingDO = StockTypeEnum.isOptionUnderlying(code) ? data.optionUnderlyingDOList.get(idx) : null;
+            if (null != optionUnderlyingDO && Objects.equals(optionUnderlyingDO.getCode(), code)) {
+
+                optionUnderlyingDO.setKlineHis(null);
+                optionUnderlyingDO.setKlineHisStr(null);
+                optionUnderlyingDO.setKlineDTOList(null);
+
+                optionUnderlyingDO.setExtDataHis(null);
+                optionUnderlyingDO.setExtDataHisStr(null);
+                optionUnderlyingDO.setExtDataDTOList(null);
+
+                data.optionUnderlyingDOList.set(idx, null);
+                log.info("clearCodeCache  ->  [optionUnderlyingDO] - suc     >>>     code : {} , optionUnderlyingDO : {}", code, JSON.toJSONString(data.optionUnderlyingDOList.get(idx)));
+                return;
+            }
+
+
+            // 期权
+            BaseOptionDO optionDO = StockTypeEnum.isOption(code) ? data.optionDOList.get(idx) : null;
+            if (null != optionDO && Objects.equals(optionDO.getCode(), code)) {
+
+                optionDO.setKlineHis(null);
+                optionDO.setKlineHisStr(null);
+                optionDO.setKlineDTOList(null);
+
+                optionDO.setExtDataHis(null);
+                optionDO.setExtDataHisStr(null);
+                optionDO.setExtDataDTOList(null);
+
+                data.optionDOList.set(idx, null);
+                log.info("clearCodeCache  ->  [optionDO] - suc     >>>     code : {} , optionDO : {}", code, JSON.toJSONString(data.optionDOList.get(idx)));
+                return;
+            }
+
+
+            // 个股
             BaseStockDO stockDO = StockTypeEnum.isStock(code) ? data.stockDOList.get(idx) : null;
             if (null != stockDO && Objects.equals(stockDO.getCode(), code)) {
                 earlyClearStockCache__OOM(stockDO);
 
                 data.stockDOList.set(idx, null);
                 log.info("clearCodeCache  ->  [stockDO] - suc     >>>     code : {} , stockDO : {}", code, JSON.toJSONString(data.stockDOList.get(idx)));
+                return;
             }
+
 
         } catch (Exception e) {
             log.error("clearCodeCache - error", e);
