@@ -631,6 +631,24 @@
             `;
         }
 
+        // 期权标的数据
+        if (data.optionUnderlying_tradeDate) {
+            html += `
+                <div class="data-info-item"><strong>期权标的数据:</strong></div>
+                <div class="data-info-item">交易日期: ${data.optionUnderlying_tradeDate}</div>
+                <div class="data-info-item">更新时间: ${data.optionUnderlying_updateTime || 'N/A'}</div>
+            `;
+        }
+
+        // 期权数据
+        if (data.option_tradeDate) {
+            html += `
+                <div class="data-info-item"><strong>期权数据:</strong></div>
+                <div class="data-info-item">交易日期: ${data.option_tradeDate}</div>
+                <div class="data-info-item">更新时间: ${data.option_updateTime || 'N/A'}</div>
+            `;
+        }
+
         // 主线板块数据
         if (data.topBlock_tradeDate) {
             html += `
