@@ -43,6 +43,32 @@ public class DataInfoDTO {
     private ExtDataDTO block_extDataDTO;
 
 
+    // ------------------------------------ optionUnderlying
+
+
+    private LocalDate optionUnderlying_tradeDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime optionUnderlying_updateTime;
+
+    private KlineDTO optionUnderlying_klineDTO;
+
+    private ExtDataDTO optionUnderlying_extDataDTO;
+
+
+    // ------------------------------------ option
+
+
+    private LocalDate option_tradeDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime option_updateTime;
+
+    private KlineDTO option_klineDTO;
+
+    private ExtDataDTO option_extDataDTO;
+
+
     // ------------------------------------ topBlock
 
 

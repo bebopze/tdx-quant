@@ -59,6 +59,8 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
 
     BaseOptionDO getByCode(String code);
 
+    BaseOptionDO last();
+
 
     List<BaseOptionDO> listAll(UpdateTypeEnum updateTypeEnum);
 

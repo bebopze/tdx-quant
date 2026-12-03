@@ -35,6 +35,13 @@ public class DataServiceImpl implements DataService {
     private IBaseBlockService blockService;
 
     @Autowired
+    private IBaseOptionUnderlyingService baseOptionUnderlyingService;
+
+    @Autowired
+    private IBaseOptionService baseOptionService;
+
+
+    @Autowired
     private IQaBlockNewRelaStockHisService qaBlockNewRelaStockHisService;
 
     @Autowired
@@ -64,6 +71,14 @@ public class DataServiceImpl implements DataService {
 
         // market
         marketDataInfo(info);
+
+
+        // optionUnderlying
+        optionUnderlyingDataInfo(info);
+
+
+        // option
+        optionDataInfo(info);
 
 
         return info;
@@ -144,6 +159,40 @@ public class DataServiceImpl implements DataService {
 
         info.setMarket_tradeDate(lastEntity.getDate());
         info.setMarket_updateTime(lastEntity.getGmtModify());
+    }
+
+
+    private void optionUnderlyingDataInfo(DataInfoDTO info) {
+
+
+        // 科创50ETF华夏
+        BaseOptionUnderlyingDO optionUnderlyingDO = baseOptionUnderlyingService.getByCode("588000");
+
+
+        KlineDTO klineDTO = ListUtil.last(optionUnderlyingDO.getKlineDTOList());
+        ExtDataDTO extDataDTO = ListUtil.last(optionUnderlyingDO.getExtDataDTOList());
+
+
+        info.setOptionUnderlying_tradeDate(optionUnderlyingDO.getTradeDate());
+        info.setOptionUnderlying_updateTime(optionUnderlyingDO.getGmtModify());
+        info.setOptionUnderlying_klineDTO(klineDTO);
+        info.setOptionUnderlying_extDataDTO(extDataDTO);
+    }
+
+    private void optionDataInfo(DataInfoDTO info) {
+
+        // last
+        BaseOptionDO optionDO = baseOptionService.last();
+
+
+        KlineDTO klineDTO = ListUtil.last(optionDO.getKlineDTOList());
+        ExtDataDTO extDataDTO = ListUtil.last(optionDO.getExtDataDTOList());
+
+
+        info.setOption_tradeDate(optionDO.getTradeDate());
+        info.setOption_updateTime(optionDO.getGmtModify());
+        info.setOption_klineDTO(klineDTO);
+        info.setOption_extDataDTO(extDataDTO);
     }
 
 

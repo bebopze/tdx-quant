@@ -121,6 +121,17 @@
     </select>
 
 
+    <select id="last" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
+        SELECT *
+
+        FROM base_option
+
+
+        ORDER BY underlying_code, contract_month, strike_price, call_put_type
+        LIMIT 1
+    </select>
+
+
     <select id="listAll" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
         SELECT *
         FROM base_option

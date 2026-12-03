@@ -62,6 +62,8 @@ public interface BaseOptionMapper extends BaseMapper<BaseOptionDO> {
 
     BaseOptionDO getByCode(@Param("code") String code);
 
+    BaseOptionDO last();
+
 
     List<BaseOptionDO> listAll();
 

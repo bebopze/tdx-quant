@@ -96,11 +96,15 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
         return baseMapper.getByCode(code);
     }
 
+    @Override
+    public BaseOptionDO last() {
+        return baseMapper.last();
+    }
+
 
     @TotalTime
     @Override
     public List<BaseOptionDO> listAll(UpdateTypeEnum updateTypeEnum) {
-
 
         // 合约月份（默认 HIS -> 全量[ >=0 ]）
         int contractMonth = 0;
