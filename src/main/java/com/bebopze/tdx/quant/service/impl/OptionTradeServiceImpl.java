@@ -24,6 +24,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
@@ -101,6 +102,14 @@ public class OptionTradeServiceImpl implements OptionTradeService {
                                                        String id,
                                                        Integer contractMonth,
                                                        boolean quoteFlag) {
+
+
+        // keyword  ->  月份
+        if (StringUtils.isBlank(id) && contractMonth != null && contractMonth.toString().length() == 6) {
+            // 202701   ->   1月
+            id = Integer.valueOf(contractMonth.toString().substring(4, 6)) + "月";
+        }
+
 
         // 期权列表
         List<SearchOptionDictResp> optionList = EastMoneyOptionTradeAPI.searchOptionDict(new SearchOptionDictReq(targetCode, callOrPut, id));
