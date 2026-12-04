@@ -233,12 +233,19 @@ public class BacktestServiceImpl implements BacktestService {
 
         // 任务批次号 - last
         BtTaskDO lastBatchNoEntity = btTaskService.getLastBatchNoEntity();
+        if (resume && lastBatchNoEntity == null) {
+            throw new IllegalStateException("暂无可恢复的期权/股票回测任务批次，请先以 resume=[false] 新建批次");
+        }
 
-        Integer lastBatchNo = lastBatchNoEntity.getBatchNo();
-        batchNo = batchNo == null ? lastBatchNo : batchNo;
+
+        // 首次执行时 bt_task 为空，lastBatchNoEntity 为 null
+        int lastBatchNo = lastBatchNoEntity == null ? 0 : lastBatchNoEntity.getBatchNo();
 
 
-        Assert.isTrue(batchNo <= lastBatchNo, String.format(" [任务批次号=%s]非法，当前[最大任务批次号=%s]", batchNo, lastBatchNo));
+        if (lastBatchNoEntity != null) {
+            batchNo = batchNo == null ? lastBatchNo : batchNo;
+            Assert.isTrue(batchNo <= lastBatchNo, String.format(" [任务批次号=%s]非法，当前[最大任务批次号=%s]", batchNo, lastBatchNo));
+        }
 
 
         // -------------------------------------------------------------------------------------------------------------
