@@ -667,7 +667,7 @@ public class EastMoneyOptionTradeAPI {
 
 
         // result_Data_arr   ->   平铺
-        List<OptionRevokeOrderResultDTO> dtoList = OptionRevokeOrderResultDTO.convert(jsonResult.getJSONArray("Data"));
+        List<OptionRevokeOrderResultDTO> dtoList = OptionRevokeOrderResultDTO.convert(jsonResult.getJSONArray("Data"), formData);
         return dtoList;
     }
 

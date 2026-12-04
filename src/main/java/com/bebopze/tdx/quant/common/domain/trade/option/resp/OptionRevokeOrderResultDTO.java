@@ -82,8 +82,15 @@ public class OptionRevokeOrderResultDTO {
     // ]
 
 
-    // {
-    //  "Data": [
+    //  [
+    //    {
+    //      "Data": [],
+    //      "Errcode": -1,
+    //      "Errmsg": "CODE:309129,MSG:交易所暂不支持",
+    //      "Id": -1,
+    //      "Recsum": 0,
+    //      "Type": 30012
+    //    },
     //    {
     //      "Data": [],
     //      "Errcode": -1,
@@ -93,24 +100,27 @@ public class OptionRevokeOrderResultDTO {
     //      "Type": 30012
     //    }
     //  ]
-    // }
 
 
     /**
      * result_Data_arr   ->   平铺
      *
      * @param data
+     * @param formData
      * @return
      */
-    public static List<OptionRevokeOrderResultDTO> convert(JSONArray data) {
+    public static List<OptionRevokeOrderResultDTO> convert(JSONArray data, JSONObject formData) {
 
 
         List<OptionRevokeOrderResultDTO> dtoList = Lists.newArrayList();
 
 
-        data.forEach(e -> {
+        // formData : {"wtbhs":"15-9000018751,15-9000018752"}
+        String[] wtbh_arr = formData.getString("wtbhs").split(",");
 
-            JSONObject json = (JSONObject) e;
+
+        for (int i = 0; i < data.size(); i++) {
+            JSONObject json = data.getJSONObject(i);
 
 
             // 券商可能返回 Data=[]（例如：交易所暂不支持/重复撤单/无有效委托）
@@ -139,6 +149,14 @@ public class OptionRevokeOrderResultDTO {
                 dto.setWtsl(e_data.getInteger("Wtsl"));
                 dto.setZqyw(e_data.getString("Zqyw"));
                 dto.setZqywxw(e_data.getString("Zqywxw"));
+
+            } else {
+
+                // 15-9000018752
+                String[] arr = wtbh_arr[i].split("-");
+
+                dto.setJybk(arr[0]);
+                dto.setHtxh(arr[1]);
             }
 
 
@@ -147,7 +165,7 @@ public class OptionRevokeOrderResultDTO {
 
 
             dtoList.add(dto);
-        });
+        }
 
 
         return dtoList;
