@@ -1877,6 +1877,8 @@ public class OptionTradeServiceImpl implements OptionTradeService {
      * @return
      */
     private OptionSubmitTradeReq convert2Req(OptionTradeBSParam param) {
+        // 合约编码为空时直接拒绝
+        Assert.hasText(param.getHybh(), "期权合约编码 hybh 不能为空");
 
 
         OptionSubmitTradeReq req = new OptionSubmitTradeReq();
