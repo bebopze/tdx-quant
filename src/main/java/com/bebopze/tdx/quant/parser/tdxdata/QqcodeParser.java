@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.parser.tdxdata;
 
 import com.alibaba.fastjson2.JSON;
+import com.bebopze.tdx.quant.common.constant.option.UnderlyingCodeConst;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.FileUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
@@ -88,6 +89,7 @@ public class QqcodeParser {
 
 
                     // 10011565,588000CCM01900,科创50购12月1900,588000,科创50ETF华夏,2612,1.3440,10000,1.9000,20260507,20261223,20261223,20261223,EC0N0000E0  ,959.80,12.00,7.00,1,1,50,1,10
+                    // 90007416,159915CCM003900,创业板ETF购12月3900,159915,,2612,,10000,3.9000,20260423,20261223,20261223,20261223,EC0000000000S0000,1741.3000,,,0,0,0,0,0
 
 
                     String[] strArr = line.trim().split(",");
@@ -115,6 +117,7 @@ public class QqcodeParser {
                     String underlyingCode = strArr[3];
                     // 期权标的name（科创50ETF华夏）
                     String underlyingName = strArr[4];
+                    underlyingName = StringUtils.hasText(underlyingName) ? underlyingName : UnderlyingCodeConst.nameOf(underlyingCode);
 
 
                     // 合约年月（2612  ->  202612）
