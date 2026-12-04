@@ -356,12 +356,14 @@ public class OptionTradeServiceImpl implements OptionTradeService {
      * @param sellPosPct   指定卖出 持仓比例
      * @param currPricePct （当前价格）涨跌幅比例%
      * @param prevPricePct （昨日收盘价）涨跌幅比例%
+     * @param minSellNum   最小卖出数量
      */
     @Override
     public void quickSellPosition(Set<String> sellHybmSet,
                                   double sellPosPct,
                                   double currPricePct,
-                                  double prevPricePct) {
+                                  double prevPricePct,
+                                  int minSellNum) {
 
 
         // 以 currPricePct 为准
@@ -380,7 +382,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
         // 3、一键减仓
-        quick__sellPosition(sell__stockInfoList, sellPosPct, currPricePct, prevPricePct);
+        quick__sellPosition(sell__stockInfoList, sellPosPct, currPricePct, prevPricePct, minSellNum);
     }
 
 
@@ -607,7 +609,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
     @Override
-    public void totalAccount__eqRatioSellPosition(double newPositionRate) {
+    public void totalAccount__eqRatioSellPosition(double newPositionRate, int minSellNum) {
         Assert.isTrue(newPositionRate < 1, String.format("newPositionRate=[%s]必须<1", newPositionRate));
 
 
@@ -624,12 +626,12 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
         // 4、持仓列表  ->  等比减仓
-        equalRatio_sellPosition(posResp.getOptionPositionList(), sellRate);
+        equalRatio_sellPosition(posResp.getOptionPositionList(), sellRate, minSellNum);
     }
 
 
     @Override
-    public void currPos__eqRatioSellPosition(double newPositionRate) {
+    public void currPos__eqRatioSellPosition(double newPositionRate, int minSellNum) {
         Assert.isTrue(newPositionRate < 1, String.format("positionRate=[%s]必须<1", newPositionRate));
 
 
@@ -646,7 +648,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
         // 4、持仓列表  ->  等比减仓
-        equalRatio_sellPosition(posResp.getOptionPositionList(), sellRate);
+        equalRatio_sellPosition(posResp.getOptionPositionList(), sellRate, minSellNum);
     }
 
 
@@ -655,8 +657,12 @@ public class OptionTradeServiceImpl implements OptionTradeService {
      *
      * @param positionList 持仓列表
      * @param sellRate     卖出比例
+     * @param minSellNum   最小卖出数量
      */
-    private void equalRatio_sellPosition(List<OptionGetGGQQPositionResp> positionList, double sellRate) {
+    private void equalRatio_sellPosition(List<OptionGetGGQQPositionResp> positionList,
+                                         double sellRate,
+                                         int minSellNum) {
+
 
         positionList.forEach(e -> {
 
@@ -714,6 +720,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
             // 减仓数量  =  减仓金额 / 价格
             int qty = (int) (sell_marketValue / price.doubleValue() / 1_0000);
+            qty = Math.max(qty, minSellNum);
 
             // qty = StockUtil.quantity(qty, stkavl);
             param.setAmount(qty);
@@ -1369,7 +1376,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
      * @param sellStockInfoList 清仓 个股列表
      */
     private void quick__clearPosition(List<OptionGetGGQQPositionResp> sellStockInfoList) {
-        quick__sellPosition(sellStockInfoList, 100.0, 0.0, 0.0);
+        quick__sellPosition(sellStockInfoList, 100.0, 0.0, 0.0, 0);
     }
 
     /**
@@ -1379,11 +1386,14 @@ public class OptionTradeServiceImpl implements OptionTradeService {
      * @param sellPosPct        卖出 持仓比例（%）
      * @param currPricePct      （当前价格）涨跌幅比例%
      * @param prevPricePct      （昨日收盘价）涨跌幅比例%
+     * @param minSellNum        最小卖出数量
      */
     private void quick__sellPosition(List<OptionGetGGQQPositionResp> sellStockInfoList,
                                      double sellPosPct,
                                      double currPricePct,
-                                     double prevPricePct) {
+                                     double prevPricePct,
+                                     int minSellNum) {
+
 
         sellStockInfoList.forEach(e -> {
 
@@ -1417,6 +1427,9 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
             // 卖出数量  <=  可用数量
             sellQty = Math.min(sellQty, stkavl);
+
+
+            sellQty = Math.max(sellQty, minSellNum);
 
 
             // --------------------------------------------------

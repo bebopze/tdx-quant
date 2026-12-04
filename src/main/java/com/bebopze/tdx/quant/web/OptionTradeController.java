@@ -150,12 +150,15 @@ public class OptionTradeController {
                                           @RequestParam(required = false, defaultValue = "0.0") double currPricePct,
 
                                           @Schema(description = "（昨日收盘价）涨跌幅比例%（0% -> 昨日收盘价，10%/20%/30% -> 涨停价 挂S单）", example = "0.0")
-                                          @RequestParam(required = false, defaultValue = "0.0") double prevPricePct) {
+                                          @RequestParam(required = false, defaultValue = "0.0") double prevPricePct,
+
+                                          @Schema(description = "最小卖出数量", example = "0")
+                                          @RequestParam(required = false, defaultValue = "0") int minSellNum) {
 
 
         Set<String> sellStockCodeSet = ConvertUtil.str2Set(sellStockCodeList);
 
-        optionTradeService.quickSellPosition(sellStockCodeSet, sellPosPct, currPricePct, prevPricePct);
+        optionTradeService.quickSellPosition(sellStockCodeSet, sellPosPct, currPricePct, prevPricePct, minSellNum);
         return Result.SUC();
     }
 
@@ -253,9 +256,12 @@ public class OptionTradeController {
     @Operation(summary = "账户总仓位   ->   一键 等比减仓（等比卖出）", description = "将 账户总仓位   -降至->   指定仓位（0~1）")
     @GetMapping(value = "/quick/totalAccount/eqRatio/sellPosition")
     public Result<Void> totalAccount__eqRatioSellPosition(@Schema(description = "新仓位     =>     将 账户总仓位   -降至->   指定仓位（0~1）", example = "1")
-                                                          @RequestParam(defaultValue = "1") double newPositionRate) {
+                                                          @RequestParam(defaultValue = "1") double newPositionRate,
 
-        optionTradeService.totalAccount__eqRatioSellPosition(newPositionRate);
+                                                          @Schema(description = "最小卖出数量", example = "0")
+                                                          @RequestParam(required = false, defaultValue = "0") int minSellNum) {
+
+        optionTradeService.totalAccount__eqRatioSellPosition(newPositionRate, minSellNum);
         return Result.SUC();
     }
 
@@ -263,9 +269,12 @@ public class OptionTradeController {
     @Operation(summary = "当前持仓   ->   一键 等比减仓（等比卖出）", description = "将 当前持仓（以 此刻持仓市值 为100%基准）  -降至->   指定仓位")
     @GetMapping(value = "/quick/currPos/eqRatio/sellPosition")
     public Result<Void> currPos__eqRatioSellPosition(@Schema(description = "新仓位     =>     将 当前持仓（以 此刻持仓市值 为100%基准）  -降至->   指定仓位（0~1）", example = "1")
-                                                     @RequestParam(defaultValue = "1") double newPositionRate) {
+                                                     @RequestParam(defaultValue = "1") double newPositionRate,
 
-        optionTradeService.currPos__eqRatioSellPosition(newPositionRate);
+                                                     @Schema(description = "最小卖出数量", example = "0")
+                                                     @RequestParam(required = false, defaultValue = "0") int minSellNum) {
+
+        optionTradeService.currPos__eqRatioSellPosition(newPositionRate, minSellNum);
         return Result.SUC();
     }
 
