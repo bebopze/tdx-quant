@@ -7696,8 +7696,15 @@
                 const htxh = String(pick(r, 'Htxh', ''));
                 if (htxh) byHtxh.set(htxh, r);
             });
+            // 业务失败时券商可能返回 Data=[]，只带 Errcode/Errmsg 而不带 Htxh。
+            // 这些批次级结果需要兜底映射到未匹配的委托行，不能丢弃成“无返回”。
+            const genericResults = results.filter((r) => !String(pick(r, 'Htxh', '')));
+            let genericIndex = 0;
             const rows = targets.map((o) => {
-                const r = byHtxh.get(o.htxh);
+                let r = byHtxh.get(o.htxh);
+                if (!r && genericResults.length) {
+                    r = genericResults[Math.min(genericIndex++, genericResults.length - 1)];
+                }
                 if (!r) {
                     return [o.htxh, o.jybk, o.hyjc || o.hybm, o.status, '无返回结果（待核实）', '—', '—'];
                 }
