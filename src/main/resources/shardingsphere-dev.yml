@@ -122,10 +122,28 @@ rules:
           column: id
           keyGeneratorName: snowflake
 
+      # 表：bt_daily_return
+      bt_daily_return:
+        actualDataNodes: ds_$->{0..1}.bt_daily_return_$->{0..99}
+        # 分库策略
+        databaseStrategy:
+          standard:
+            shardingColumn: task_id
+            shardingAlgorithmName: db_inline
+        # 分表策略
+        tableStrategy:
+          standard:
+            shardingColumn: task_id
+            shardingAlgorithmName: daily_return_table_inline
+        # 主键生成策略
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+
 
     # 绑定表配置（大表 join 优化）
     bindingTables:
-      - bt_trade_record, bt_position_record
+      - bt_trade_record, bt_position_record, bt_daily_return
 
 
     # 分片算法
@@ -147,6 +165,12 @@ rules:
         props:
           algorithm-expression: bt_position_record_$->{((task_id.longValue() / 2) as int) % 100}
           # algorithm-expression: bt_position_record_$->{task_id % 100}
+
+      daily_return_table_inline:
+        type: INLINE
+        props:
+          algorithm-expression: bt_daily_return_$->{((task_id.longValue() / 2) as int) % 100}
+          # algorithm-expression: bt_daily_return_$->{task_id % 100}
 
 
     # 主键生成器配置

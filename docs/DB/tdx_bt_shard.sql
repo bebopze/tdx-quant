@@ -134,3 +134,53 @@ DELIMITER ;
 
 
 CALL create_bt_position_record_shards(@mode, @table_count);
+
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 分表     ->     bt_daily_return
+-- ---------------------------------------------------------------------------------------------------------------------
+
+
+DELIMITER $$
+DROP PROCEDURE IF EXISTS create_bt_daily_return_shards$$
+CREATE PROCEDURE create_bt_daily_return_shards(IN mode INT, IN table_count INT)
+BEGIN
+    DECLARE i INT DEFAULT 0;
+    WHILE i < table_count
+        DO
+            IF mode = 2 THEN
+                SET @drop_sql = CONCAT('DROP TABLE IF EXISTS bt_daily_return_', i, ';');
+                PREPARE stmt FROM @drop_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+            END IF;
+
+            SET @sql = CONCAT('CREATE TABLE IF NOT EXISTS bt_daily_return_', i, ' (
+                `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT ''主键ID'',
+                `task_id` bigint unsigned NOT NULL COMMENT ''回测任务ID'',
+                `trade_date` date NOT NULL COMMENT ''交易日期'',
+                `profit_loss_amount` decimal(13,2) NOT NULL COMMENT ''当日盈亏额'',
+                `daily_return` decimal(8,4) NOT NULL COMMENT ''当日收益率'',
+                `nav` decimal(10,4) NOT NULL COMMENT ''净值（初始值1.0000）'',
+                `capital` decimal(15,2) unsigned NOT NULL COMMENT ''总资金'',
+                `market_value` decimal(15,2) unsigned NOT NULL COMMENT ''持仓市值'',
+                `pos_count` mediumint unsigned NOT NULL COMMENT ''持仓数量'',
+                `position_pct` decimal(5,2) unsigned NOT NULL COMMENT ''仓位占比（%）'',
+                `position_limit_pct` decimal(5,2) unsigned NOT NULL COMMENT ''仓位上限占比（%）'',
+                `avl_capital` decimal(15,2) unsigned NOT NULL COMMENT ''可用资金'',
+                `buy_capital` decimal(15,2) unsigned NOT NULL COMMENT ''买入金额'',
+                `sell_capital` decimal(15,2) unsigned NOT NULL COMMENT ''卖出金额'',
+                `benchmark_return` decimal(10,4) DEFAULT NULL COMMENT ''基准收益（可选）'',
+                `gmt_create` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT ''创建时间'',
+                `gmt_modify` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT ''更新时间'',
+                PRIMARY KEY (`id`) USING BTREE,
+                UNIQUE KEY `uk__task_id__trade_date` (`task_id`,`trade_date`) USING BTREE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT=''回测-每日收益率'';');
+
+            PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+            SET i = i + 1;
+        END WHILE;
+END$$
+DELIMITER ;
+
+
+CALL create_bt_daily_return_shards(@mode, @table_count);
