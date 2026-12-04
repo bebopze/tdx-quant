@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.google.common.collect.Lists;
 import lombok.Data;
+import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.List;
 
@@ -81,6 +82,20 @@ public class OptionRevokeOrderResultDTO {
     // ]
 
 
+    // {
+    //  "Data": [
+    //    {
+    //      "Data": [],
+    //      "Errcode": -1,
+    //      "Errmsg": "CODE:309129,MSG:交易所暂不支持",
+    //      "Id": -1,
+    //      "Recsum": 0,
+    //      "Type": 30012
+    //    }
+    //  ]
+    // }
+
+
     /**
      * result_Data_arr   ->   平铺
      *
@@ -96,7 +111,11 @@ public class OptionRevokeOrderResultDTO {
         data.forEach(e -> {
 
             JSONObject json = (JSONObject) e;
-            JSONObject e_data = json.getJSONArray("Data").getJSONObject(0);
+
+
+            // 券商可能返回 Data=[]（例如：交易所暂不支持/重复撤单/无有效委托）
+            // 此时仍必须保留 Errcode/Errmsg/Recsum，且 getJSONObject(0) 直接越界
+            JSONArray e_data_arr = json.getJSONArray("Data");
 
 
             // result_Data_arr   ->   平铺
@@ -110,13 +129,17 @@ public class OptionRevokeOrderResultDTO {
             dto.setType(json.getInteger("Type"));
 
 
-            dto.setHtxh(e_data.getString("Htxh"));
-            dto.setJybk(e_data.getString("Jybk"));
-            dto.setWtjg(e_data.getString("Wtjg"));
-            dto.setWtph(e_data.getString("Wtph"));
-            dto.setWtsl(e_data.getInteger("Wtsl"));
-            dto.setZqyw(e_data.getString("Zqyw"));
-            dto.setZqywxw(e_data.getString("Zqywxw"));
+            if (CollectionUtils.isNotEmpty(e_data_arr)) {
+                JSONObject e_data = e_data_arr.getJSONObject(0);
+
+                dto.setHtxh(e_data.getString("Htxh"));
+                dto.setJybk(e_data.getString("Jybk"));
+                dto.setWtjg(e_data.getString("Wtjg"));
+                dto.setWtph(e_data.getString("Wtph"));
+                dto.setWtsl(e_data.getInteger("Wtsl"));
+                dto.setZqyw(e_data.getString("Zqyw"));
+                dto.setZqywxw(e_data.getString("Zqywxw"));
+            }
 
 
             // 撤单结果：true-成功；false-失败；
