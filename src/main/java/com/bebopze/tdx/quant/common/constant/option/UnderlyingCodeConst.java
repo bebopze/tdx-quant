@@ -90,7 +90,7 @@ public class UnderlyingCodeConst {
      */
     public static String getUnderlyingCodeByOptionCode(String optionCode) {
         return optionCode.startsWith("MO") ? "IM1000" :
-                optionCode.startsWith("FO") ? "IF300" :
+                optionCode.startsWith("IO") ? "IF300" :
                         optionCode.startsWith("HO") ? "IH50" : "-";
     }
 
