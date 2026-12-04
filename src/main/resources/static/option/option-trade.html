@@ -2982,6 +2982,11 @@
                         </div>
                         <span class="risk-direction" id="sell-offset-direction">+30% · 加价挂单（成交概率下降）</span>
                     </label>
+                    <label class="field" style="flex:0 0 150px">
+                        <span>最小卖出数量（张）</span>
+                        <input id="inp-sell-min" type="number" min="0" step="1" value="0" inputmode="numeric">
+                        <span class="risk-direction">0 = 不限制；后端取 max(比例数量, 最小值)</span>
+                    </label>
                 </div>
                 <p class="hint" style="margin:0 0 8px">
                     当前价模式传 <code class="mono">currPricePct</code>；昨收价模式传 <code
@@ -3125,6 +3130,10 @@
                             <input id="inp-total-target" type="number" min="0" max="99.99" step="0.5" value="40"
                                    inputmode="decimal">
                         </label>
+                        <label class="field" style="flex:0 0 150px">
+                            <span>最小卖出数量（张）</span>
+                            <input id="inp-total-min" type="number" min="0" step="1" value="0" inputmode="numeric">
+                        </label>
                         <span class="hint" style="flex:1 1 220px;padding-bottom:4px">
               请求参数 <code class="mono">newPositionRate</code> 为 0～1 小数（页面百分比 ÷ 100 后提交）。
             </span>
@@ -3146,6 +3155,10 @@
                             <span>减仓后保留比例（%，&lt;100）</span>
                             <input id="inp-curr-target" type="number" min="0" max="99.9" step="0.5" value="50"
                                    inputmode="decimal">
+                        </label>
+                        <label class="field" style="flex:0 0 150px">
+                            <span>最小卖出数量（张）</span>
+                            <input id="inp-curr-min" type="number" min="0" step="1" value="0" inputmode="numeric">
                         </label>
                         <span class="hint" style="flex:1 1 220px;padding-bottom:4px">
               以当前持仓市值为 100% 基准；例如保留 50% ⇒ 理论上卖出 50%。
@@ -5583,12 +5596,15 @@
         const offset = offsetMagnitude === null ? 0 : offsetSign * Math.abs(offsetMagnitude);
         const modeEl = $('input[name="sell-price-mode"]:checked');
         const mode = modeEl ? modeEl.value : 'curr';
+        const minRaw = toNum($('#inp-sell-min') ? $('#inp-sell-min').value : '');
+        const minSellQty = minRaw !== null && minRaw >= 0 && Number.isInteger(minRaw) ? minRaw : null;
         return {
             pct: pct === null ? null : pct,
             offset,
             offsetSign,
             offsetMagnitude,
             mode,
+            minSellQty,
             currPricePct: mode === 'curr' ? (offset === null ? 0 : offset) : 0,
             prevPricePct: mode === 'prev' ? (offset === null ? 0 : offset) : 0,
         };
@@ -5735,7 +5751,7 @@
             el('td', {class: 'cell-wrap hint', text: r.note})));
 
         const note = sp.submittable.length
-            ? `共 ${sp.rows.length} 个合约，其中 ${sp.submittable.length} 个将提交；定价模式：${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}；预估总数量 ${fmt.qty(sp.totalQty)} 张。预览为前端估算，后端会重新取行情并再乘 0.995。`
+            ? `共 ${sp.rows.length} 个合约，其中 ${sp.submittable.length} 个将提交；定价模式：${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}；最小卖出 ${sp.minSellQty > 0 ? sp.minSellQty + ' 张' : '不限制'}；预估总数量 ${fmt.qty(sp.totalQty)} 张。预览为前端估算，后端会重新取行情并再乘 0.995。`
             : '没有可提交的合约（预估数量为 0 或行情不可用）。';
 
         replaceNode(wrap,
@@ -5744,7 +5760,7 @@
 
         if (hint) {
             hint.textContent = sp.submittable.length
-                ? `本次将提交 ${sp.submittable.length} 个合约（sellStockCodeList = Hybm 列表）；后端固定 SELL_CLOSE + LMT。`
+                ? `本次将提交 ${sp.submittable.length} 个合约（sellStockCodeList = Hybm 列表）；最小卖出 ${sp.minSellQty > 0 ? sp.minSellQty + ' 张' : '不限制'}；后端固定 SELL_CLOSE + LMT。`
                 : '当前没有可提交的合约。';
         }
     }
@@ -6014,6 +6030,19 @@
         refreshTradeButtons();
     }
 
+    function readMinSellNumInput(id) {
+        const raw = toNum($('#' + id) ? $('#' + id).value : '');
+        return raw !== null && raw >= 0 && Number.isInteger(raw) ? raw : null;
+    }
+
+    function minSellAvailabilityWarning(minSellQty) {
+        if (!minSellQty || minSellQty <= 0) return '';
+        const risky = state.positions.filter((p) => p.avail === null || p.avail < minSellQty);
+        return risky.length
+            ? `最小卖出数量 ${minSellQty} 张超过 ${risky.length} 个持仓可用数量，后端可能超卖/废单，请核对。`
+            : '';
+    }
+
     function renderRatioPreviews() {
         const total = toNum(pick(state.account || {}, 'totalAccount__actTotalPosRatio'));
         const targetPct = toNum($('#inp-total-target') ? $('#inp-total-target').value : '');
@@ -6025,6 +6054,7 @@
                 el('span', {}, '当前总仓位：', el('b', {}, fmt.ratioPct(total, 2))),
                 el('span', {}, '目标总仓位：', el('b', {}, targetRatio === null ? '—' : fmt.ratioPct(targetRatio, 2))),
                 el('span', {}, '预计减仓差：', el('b', {}, diff === null ? '—' : fmt.ratioPct(diff, 2))),
+                el('span', {}, '最小卖出数量：', el('b', {}, `${readMinSellNumInput('inp-total-min') ?? 0} 张`)),
                 el('span', {}, '影响范围：', el('b', {}, `账户级操作 · ${state.positions.length} 个持仓合约`)),
                 el('span', {class: diff !== null && diff <= 0.05 ? 'danger-text' : 'hint'},
                     diff !== null && diff <= 0.05 ? '减仓差需大于 5%（后端校验）' : '后端要求：减仓差 > 5%'));
@@ -6039,7 +6069,8 @@
             replaceNode(currBox,
                 el('span', {}, '当前持仓市值（100% 基准）：', el('b', {}, fmt.num(sz, 2)), ' 元'),
                 el('span', {}, '目标保留比例：', el('b', {}, target === null ? '—' : fmt.ratioPct(target, 2))),
-                el('span', {}, '理论卖出比例：', el('b', {}, sellRatio === null ? '—' : fmt.ratioPct(sellRatio, 2))));
+                el('span', {}, '理论卖出比例：', el('b', {}, sellRatio === null ? '—' : fmt.ratioPct(sellRatio, 2))),
+                el('span', {}, '最小卖出数量：', el('b', {}, `${readMinSellNumInput('inp-curr-min') ?? 0} 张`)));
         }
         const totalBtn = $('#btn-total-execute');
         if (totalBtn) {
@@ -7008,7 +7039,6 @@
                 hybm: contract.id,
                 price: Number(price.toFixed(CONFIG.PRICE_SCALE)),
                 amount,
-                includeFirstLevel: plan.includeFirstLevel ? 'true' : 'false',
                 optionTradeTypeEnum: type.value,
                 optionPriceTypeEnum: priceType.value,
             };
@@ -7081,7 +7111,7 @@
     }
 
     function sellSignature(hybms, params) {
-        return [hybms.slice().sort().join(','), params.pct, params.mode, params.offset].join('|');
+        return [hybms.slice().sort().join(','), params.pct, params.mode, params.offset, params.minSellQty].join('|');
     }
 
     async function previewSell() {
@@ -7102,6 +7132,10 @@
         const params = sellParamsFromForm();
         if (params.pct === null || !(params.pct > 0) || params.pct > 100) {
             toast('warn', '卖出持仓比例必须在 (0, 100] 之间');
+            return;
+        }
+        if (params.minSellQty === null) {
+            toast('warn', '最小卖出数量必须是非负整数（0 = 不限制）');
             return;
         }
         if (params.offset <= -100) {
@@ -7141,7 +7175,7 @@
                 } else if (basePrice === null) {
                     note = params.mode === 'curr' ? '行情无最新价' : '行情无昨收价';
                     blocked = true;
-                } else if (usedQty <= 0) {
+                } else if (usedQty <= 0 && params.minSellQty <= 0) {
                     note = '按持仓数量与比例计算为 0，不提交';
                     blocked = true;
                 } else note = '估算值';
@@ -7149,8 +7183,14 @@
                     blocked = true;
                     note = '可用数量为 0，不可卖出';
                 }
+                let qty = Math.max(usedQty, params.minSellQty || 0);
+                if (qty > 0 && p.avail !== null && qty > p.avail) {
+                    blocked = true;
+                    note = `预估卖出 ${fmt.qty(qty)} 张 > 可用 ${fmt.qty(p.avail)} 张；后端可能超卖/废单`;
+                }
                 if (p.qty !== null && p.avail !== null && p.qty !== p.avail) {
-                    note = `Hysjcc=${fmt.qty(p.qty)} 与 Hykysl=${fmt.qty(p.avail)} 不一致；后端按 Hysjcc 计算`;
+                    const mismatch = `Hysjcc=${fmt.qty(p.qty)} 与 Hykysl=${fmt.qty(p.avail)} 不一致；后端按 Hysjcc 计算`;
+                    note = blocked ? `${note}；${mismatch}` : mismatch;
                 }
                 const unit = p.unit;
                 return {
@@ -7158,9 +7198,9 @@
                     etfCode: p.etfCode || '',
                     etfName: p.etfName || state.etfNames.get(p.etfCode) || '',
                     holdQty: p.qty, availQty: p.avail, pct: params.pct,
-                    qty: blocked ? 0 : usedQty,
+                    qty: blocked ? 0 : qty,
                     basePrice, orderPrice: blocked ? null : orderPrice,
-                    amount: blocked || orderPrice === null || !unit ? null : orderPrice * usedQty * unit,
+                    amount: blocked || orderPrice === null || !unit ? null : orderPrice * qty * unit,
                     blocked, note,
                 };
             });
@@ -7168,7 +7208,7 @@
             const totalQty = submittable.reduce((s, r) => s + r.qty, 0);
             state.sellPreview = {
                 rows, submittable, totalQty,
-                pct: params.pct, mode: params.mode, offset: params.offset,
+                pct: params.pct, mode: params.mode, offset: params.offset, minSellQty: params.minSellQty,
                 currPricePct: params.currPricePct, prevPricePct: params.prevPricePct,
                 signature: sellSignature(chosen.map((p) => p.hybm), params),
                 at: new Date(),
@@ -7222,6 +7262,7 @@
         const rows = [
             ['合约数量', `${sp.submittable.length} 个`, '', 'risk-row risk-' + countRisk],
             ['卖出比例', `${sp.pct}%`, '', 'risk-row risk-' + pctRisk],
+            ['最小卖出数量', sp.minSellQty > 0 ? `${sp.minSellQty} 张` : '不限制（0）', '', ''],
             ['定价模式', `${sp.mode === 'curr' ? '当前价' : '昨收价'}偏移 ${fmtSignedPct(sp.offset)}`, offsetSignClass, 'risk-row risk-' + pricingRisk],
             ['预估总数量', `${fmt.qty(sp.totalQty)} 张（估算）`, '', 'risk-row risk-' + totalRisk],
             ['sellStockCodeList', sp.submittable.map((r) => r.hybm).join(','), '', 'risk-list-row'],
@@ -7248,6 +7289,7 @@
                 sellPosPct: sp.pct,
                 currPricePct: sp.currPricePct,
                 prevPricePct: sp.prevPricePct,
+                minSellQty: sp.minSellQty,
             };
             const timeout = Math.min(150000, 30000 + sp.submittable.length * 3000);
             await api.tradeGet(ENDPOINTS.sell.path, query, {timeout});
@@ -7490,6 +7532,13 @@
             toast('warn', `减仓差必须大于 5%（后端校验）：当前 ${fmt.ratioPct(current, 2)}，目标 ${fmt.ratioPct(targetRatio, 2)}`, 9000);
             return;
         }
+        const minSellQty = readMinSellNumInput('inp-total-min');
+        if (minSellQty === null) {
+            toast('warn', '最小卖出数量必须是非负整数（0 = 不限制）');
+            return;
+        }
+        const minWarning = minSellAvailabilityWarning(minSellQty);
+        if (minWarning && !window.confirm(minWarning + '\n\n仍要继续吗？')) return;
         const res = await openConfirmDialog({
             title: '确认账户总仓位等比减仓',
             subtitle: 'GET /api/option/trade/quick/totalAccount/eqRatio/sellPosition',
@@ -7498,17 +7547,19 @@
                 ['当前总仓位', fmt.ratioPct(current, 2)],
                 ['目标总仓位', fmt.ratioPct(targetRatio, 2)],
                 ['减仓差', fmt.ratioPct(current - targetRatio, 2)],
+                ['最小卖出数量', minSellQty > 0 ? `${minSellQty} 张` : '不限制（0）'],
                 ['newPositionRate', String(targetRatio)],
             ],
-            warnings: ['该操作作用于账户全部持仓；后端固定使用 SELL_CLOSE，未按持仓 Ccfx 区分权利仓/义务仓（P0-04）；单笔失败可能被吞掉（P1-02）；执行后需刷新核对。'],
+            warnings: ['该操作作用于账户全部持仓；后端固定使用 SELL_CLOSE，未按持仓 Ccfx 区分权利仓/义务仓（P0-04）；单笔失败可能被吞掉（P1-02）；执行后需刷新核对。']
+                .concat(minWarning ? [minWarning] : []),
             checkLabel: '我已知晓 P0-04 / P1-02 风险并确认执行',
             confirmLabel: '确认执行',
         });
         if (!res.ok) return;
         setBusy('账户总仓位减仓');
         try {
-            await api.tradeGet(ENDPOINTS.totalEq.path, {newPositionRate: targetRatio}, {timeout: 120000});
-            logAction('账户总仓位减仓', 'success', `接口已返回：目标 ${targetPct}%（newPositionRate=${targetRatio}）`);
+            await api.tradeGet(ENDPOINTS.totalEq.path, {newPositionRate: targetRatio, minSellQty}, {timeout: 120000});
+            logAction('账户总仓位减仓', 'success', `接口已返回：目标 ${targetPct}%（newPositionRate=${targetRatio}），最小卖出 ${minSellQty} 张`);
             toast('success', '请求已返回，正在刷新账户与持仓', 6000);
             await refreshAfterTrade();
         } catch (err) {
@@ -7545,6 +7596,13 @@
             return;
         }
         const target = targetPct / 100;
+        const minSellQty = readMinSellNumInput('inp-curr-min');
+        if (minSellQty === null) {
+            toast('warn', '最小卖出数量必须是非负整数（0 = 不限制）');
+            return;
+        }
+        const minWarning = minSellAvailabilityWarning(minSellQty);
+        if (minWarning && !window.confirm(minWarning + '\n\n仍要继续吗？')) return;
         const marketValue = toNum(pick(state.account || {}, 'Sz'));
         const res = await openConfirmDialog({
             title: '确认当前持仓等比减仓',
@@ -7554,6 +7612,7 @@
                 ['当前持仓市值（100% 基准）', marketValue === null ? '—' : `${fmt.num(marketValue, 2)} 元`],
                 ['目标保留比例', fmt.ratioPct(target, 2)],
                 ['理论卖出比例', fmt.ratioPct(1 - target, 2)],
+                ['最小卖出数量', minSellQty > 0 ? `${minSellQty} 张` : '不限制（0）'],
                 ['持仓合约数', `${state.positions.length} 个`],
                 ['newPositionRate', String(target)],
             ],
@@ -7563,7 +7622,7 @@
             warnings: [
                 '后端固定使用 <b>SELL_CLOSE</b>，未按持仓方向区分权利仓/义务仓；义务仓可能方向错误（P0-04）。',
                 '接口返回 Void，逐笔失败可能被吞掉；执行后必须刷新持仓与委托核对（P1-02）。',
-            ],
+            ].concat(minWarning ? [minWarning] : []),
             checkLabel: '我已知晓 P0-04 / P1-02 风险，确认提交真实等比减仓委托',
             confirmLabel: '确认执行等比减仓',
             footNote: '执行后将刷新账户、持仓、当日委托与可撤列表',
@@ -7574,8 +7633,8 @@
         }
         setBusy('当前持仓等比减仓');
         try {
-            await api.tradeGet(ENDPOINTS.currEq.path, {newPositionRate: target}, {timeout: 150000});
-            logAction('当前持仓减仓', 'success', `接口已返回：保留 ${targetPct}%、理论卖出 ${fmt.ratioPct(1 - target, 2)}`);
+            await api.tradeGet(ENDPOINTS.currEq.path, {newPositionRate: target, minSellQty}, {timeout: 150000});
+            logAction('当前持仓减仓', 'success', `接口已返回：保留 ${targetPct}%、理论卖出 ${fmt.ratioPct(1 - target, 2)}，最小卖出 ${minSellQty} 张`);
             toast('success', '请求已返回，正在刷新账户与持仓', 6000);
             await refreshAfterTrade();
             const newRatio = toNum(pick(state.account || {}, 'totalAccount__actTotalPosRatio'));
@@ -8392,7 +8451,7 @@
             updatePositionMeta();
         });
 
-        ['inp-sell-pct', 'inp-sell-offset'].forEach((id) => on(id, 'input', () => {
+        ['inp-sell-pct', 'inp-sell-offset', 'inp-sell-min'].forEach((id) => on(id, 'input', () => {
             state.sellPreview = null;
             updateSellRiskUI();
             renderSellPreview();
@@ -8511,6 +8570,8 @@
         on('btn-curr-execute', 'click', executeCurrPosEqRatio);
         on('inp-total-target', 'input', renderRatioPreviews);
         on('inp-curr-target', 'input', renderRatioPreviews);
+        on('inp-total-min', 'input', renderRatioPreviews);
+        on('inp-curr-min', 'input', renderRatioPreviews);
 
         on('qo-type', 'change', () => {
             state.quickPlan = null;

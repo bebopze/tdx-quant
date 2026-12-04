@@ -153,12 +153,12 @@ public class OptionTradeController {
                                           @RequestParam(required = false, defaultValue = "0.0") double prevPricePct,
 
                                           @Schema(description = "最小卖出数量", example = "0")
-                                          @RequestParam(required = false, defaultValue = "0") int minSellNum) {
+                                          @RequestParam(required = false, defaultValue = "0") int minSellQty) {
 
 
         Set<String> sellStockCodeSet = ConvertUtil.str2Set(sellStockCodeList);
 
-        optionTradeService.quickSellPosition(sellStockCodeSet, sellPosPct, currPricePct, prevPricePct, minSellNum);
+        optionTradeService.quickSellPosition(sellStockCodeSet, sellPosPct, currPricePct, prevPricePct, minSellQty);
         return Result.SUC();
     }
 
@@ -259,9 +259,9 @@ public class OptionTradeController {
                                                           @RequestParam(defaultValue = "1") double newPositionRate,
 
                                                           @Schema(description = "最小卖出数量", example = "0")
-                                                          @RequestParam(required = false, defaultValue = "0") int minSellNum) {
+                                                          @RequestParam(required = false, defaultValue = "0") int minSellQty) {
 
-        optionTradeService.totalAccount__eqRatioSellPosition(newPositionRate, minSellNum);
+        optionTradeService.totalAccount__eqRatioSellPosition(newPositionRate, minSellQty);
         return Result.SUC();
     }
 
@@ -272,9 +272,9 @@ public class OptionTradeController {
                                                      @RequestParam(defaultValue = "1") double newPositionRate,
 
                                                      @Schema(description = "最小卖出数量", example = "0")
-                                                     @RequestParam(required = false, defaultValue = "0") int minSellNum) {
+                                                     @RequestParam(required = false, defaultValue = "0") int minSellQty) {
 
-        optionTradeService.currPos__eqRatioSellPosition(newPositionRate, minSellNum);
+        optionTradeService.currPos__eqRatioSellPosition(newPositionRate, minSellQty);
         return Result.SUC();
     }
 

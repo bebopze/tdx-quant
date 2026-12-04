@@ -141,13 +141,13 @@ public interface OptionTradeService {
      * @param sellPosPct   指定卖出 持仓比例（%）
      * @param currPricePct （当前价格）涨跌幅比例%
      * @param prevPricePct （昨日收盘价）涨跌幅比例%
-     * @param minSellNum   最小卖出数量
+     * @param minSellQty   最小卖出数量
      */
     void quickSellPosition(Set<String> sellHybmSet,
                            double sellPosPct,
                            double currPricePct,
                            double prevPricePct,
-                           int minSellNum);
+                           int minSellQty);
 
     /**
      * 一键清仓     =>     指定 个股列表
@@ -218,17 +218,17 @@ public interface OptionTradeService {
      * 期权总账户   =>   一键 等比减仓（等比卖出）
      *
      * @param newPositionRate 新仓位
-     * @param minSellNum      最小卖出数量
+     * @param minSellQty      最小卖出数量
      */
-    void totalAccount__eqRatioSellPosition(double newPositionRate, int minSellNum);
+    void totalAccount__eqRatioSellPosition(double newPositionRate, int minSellQty);
 
     /**
      * 当前持仓（以 此刻持仓市值 为100%基准）   =>   一键 等比减仓（等比卖出）
      *
      * @param newPositionRate 新仓位
-     * @param minSellNum      最小卖出数量
+     * @param minSellQty      最小卖出数量
      */
-    void currPos__eqRatioSellPosition(double newPositionRate, int minSellNum);
+    void currPos__eqRatioSellPosition(double newPositionRate, int minSellQty);
 
 
     /**
