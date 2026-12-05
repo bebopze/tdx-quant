@@ -41,7 +41,7 @@ public class KlineAPI {
      *
      * @return
      */
-    public static LocalDate tradeDateCache() {
+    public static LocalDate lastTradeDateCache() {
         return LAST_TRADE_DATE__CACHE.get(LocalDate.now(), k -> {
             LocalDate lastTradeDate = KlineAPI.lastTradeDate();
 
@@ -384,7 +384,7 @@ public class KlineAPI {
         // pullAllETFSnapshotKline();
 
 
-        System.out.println(tradeDateCache());
+        System.out.println(lastTradeDateCache());
     }
 
 }

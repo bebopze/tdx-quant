@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.parser.tdxdata;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.bebopze.tdx.quant.client.KlineAPI;
 import com.bebopze.tdx.quant.client.TdxTqAPI;
 import com.bebopze.tdx.quant.common.constant.StockMarketEnum;
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
@@ -132,7 +133,7 @@ public class LdayParser {
                                                       LocalDate startDate) {
 
 
-        String filePath = stockFilePath__lday(stockCode);
+        String lday__filePath = stockFilePath__lday(stockCode);
 
 
         // ---------------------------------------------------------------
@@ -157,7 +158,7 @@ public class LdayParser {
 
 
             // 短期数据  ->  xx.day（不复权   ->   短期可用）
-            lday__dtoList = parseLdayByFilePath(filePath);
+            lday__dtoList = parseLdayByFilePath(lday__filePath);
 
 
 //            // 不复权（不复权数据 也有bug   ->   股指）
@@ -171,8 +172,9 @@ public class LdayParser {
 
             // TODO   后续：所有 kline 数据   ->   全部 切换到 TQ API
 
+
             // TQ   -替换->   无 导出txt
-            if (CollectionUtils.isEmpty(txt__dtoList) || ListUtil.size(txt__dtoList) < ListUtil.size(lday__dtoList)) {
+            if (CollectionUtils.isEmpty(txt__dtoList) || ListUtil.size(txt__dtoList) < ListUtil.size(lday__dtoList) || txt__dtoList.getLast().tradeDate.isBefore(KlineAPI.lastTradeDateCache())) {
                 log.info("txt__dtoList 为空 / txt_size[{}] < lday_size[{}]，使用 TQ API 获取数据 - start     >>>     code : {} , txt__dtoList : {}",
                          ListUtil.size(txt__dtoList), ListUtil.size(lday__dtoList), stockCode, ListUtil.size(txt__dtoList));
 
@@ -186,7 +188,7 @@ public class LdayParser {
                 List<KlineDTO> tq_klineDTOList = TdxTqAPI.get_market_data(stockCode, PeriodEnum.DAY, kline__start_date, null, dividendTypeEnum);
                 txt__dtoList = tq_klineDTOList.stream().map(LdayDTO::of).collect(Collectors.toList());
 
-                log.info("txt__dtoList 为空 / txt_size < lday_size，使用 TQ API 获取数据 - end       >>>     code : {} , tq_klineDTOList : {} ", stockCode, ListUtil.size(tq_klineDTOList));
+                log.info("txt__dtoList 为空 / txt_size < lday_size / txt__dtoList.lastTradeDate < LAST_TRADE_DATE_CACHE，使用 TQ API 获取数据 - end       >>>     code : {} , tq_klineDTOList : {} ", stockCode, ListUtil.size(tq_klineDTOList));
             }
 
 
@@ -204,11 +206,11 @@ public class LdayParser {
 
             if (size(txt__dtoList) == 0 && size(lday__dtoList) == 0) {
                 // 准 新股  ->  未上市/上市失败                    688688 蚂蚁金服
-                log.warn("parseLdayByFilePath   err  -  准新股 -> 未上市/上市失败     >>>     stockCode : {} , filePath : {} , txt__dtoList : {} , lday__dtoList : {} , exMsg : {}",
-                         stockCode, filePath, size(txt__dtoList), size(lday__dtoList), e.getMessage(), e);
+                log.warn("parseLdayByFilePath   err  -  准新股 -> 未上市/上市失败     >>>     stockCode : {} , lday__filePath : {} , txt__dtoList : {} , lday__dtoList : {} , exMsg : {}",
+                         stockCode, lday__filePath, size(txt__dtoList), size(lday__dtoList), e.getMessage(), e);
             } else {
-                log.error("parseLdayByFilePath   err     >>>     stockCode : {} , filePath : {} , txt__dtoList : {} , lday__dtoList : {} , exMsg : {}",
-                          stockCode, filePath, size(txt__dtoList), size(lday__dtoList), e.getMessage(), e);
+                log.error("parseLdayByFilePath   err     >>>     stockCode : {} , lday__filePath : {} , txt__dtoList : {} , lday__dtoList : {} , exMsg : {}",
+                          stockCode, lday__filePath, size(txt__dtoList), size(lday__dtoList), e.getMessage(), e);
             }
         }
 
