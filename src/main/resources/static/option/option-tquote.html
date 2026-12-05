@@ -3090,8 +3090,9 @@
                     toast('日期格式应为 YYYY-MM-DD');
                     return;
                 }
+                // 日历（含输入框内键盘上/下）切换日期时同样保留当前月份；
+                // 目标日期没有该月份时由 loadTQuote() 自动回退。
                 S.date = v;
-                S.monthKey = null;
                 S.underlyings = [];
                 loadAll(true);
             });
@@ -3291,8 +3292,9 @@
                 toast(dir < 0 ? '已是第一个交易日' : '已是最后一个交易日');
                 return;
             }
+            // 上/下交易日切换时保留当前合约月份；
+            // 若目标日期不存在该月份，loadTQuote() 会自动回退到有数据的月份。
             S.date = target;
-            S.monthKey = null;
             S.underlyings = [];
             loadAll(true);
         }
