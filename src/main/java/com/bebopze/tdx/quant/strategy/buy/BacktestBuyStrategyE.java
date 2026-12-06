@@ -253,9 +253,9 @@ public class BacktestBuyStrategyE implements BuyStrategy {
                                    double C_MA50_偏离率 = extDataArrDTO.C_MA50_偏离率[idx];
 
 
-                                   boolean signal_b1 = (首次三线红 || 口袋支点) && C_SSF_偏离率 <= 15; // 突破买
-                                   boolean signal_b2 = 短期支撑线 <= 20 && (C_短期MA_偏离率 <= 5 || C_SSF_偏离率 <= 7); // 回踩买
-                                   boolean signal_b3 = (短期支撑线 == 50 || 短期支撑线 == 60) && C_MA50_偏离率 <= 5;    // 中期调整 左侧买
+                                   boolean signal_b1 = (首次三线红 || 口袋支点) && Math.abs(C_SSF_偏离率) <= 15; // 突破买
+                                   boolean signal_b2 = 短期支撑线 <= 20 && (Math.abs(C_短期MA_偏离率) <= 5 || Math.abs(C_SSF_偏离率) <= 7); // 回踩买
+                                   boolean signal_b3 = (短期支撑线 == 50 || 短期支撑线 == 60) && Math.abs(C_MA50_偏离率) <= 5;    // 中期调整 左侧买
 
 
                                    boolean signal_b = signal_b1 || signal_b2;
@@ -265,7 +265,7 @@ public class BacktestBuyStrategyE implements BuyStrategy {
 
 
                                    // boolean signal_buy = signal_pre && signal_b;
-                                   boolean signal_buy = signal_pre && C_SSF_偏离率 <= btCompareDTO.get().getC_SSF_偏离率();
+                                   boolean signal_buy = signal_pre && Math.abs(C_SSF_偏离率) <= btCompareDTO.get().getC_SSF_偏离率();
 
 
                                    if (!signal_buy) {

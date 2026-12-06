@@ -156,7 +156,7 @@ public class BacktestBuyStrategyA extends AbstractBuyStrategy implements BuyStra
 
 
                 // 偏离率 < 10%
-                boolean con_6 = C_SSF_偏离率 < 10;
+                boolean con_6 = Math.abs(C_SSF_偏离率) < 10;
 
 
                 // 非卖点

@@ -359,7 +359,7 @@ public class BacktestBuyStrategyD extends AbstractBuyStrategy implements BuyStra
 
 
         double C_SSF_偏离率 = extDataArrDTO.C_SSF_偏离率[idx];
-        conMap.put("C_SSF_偏离率<5", C_SSF_偏离率 < 5);
+        conMap.put("C_SSF_偏离率<5", Math.abs(C_SSF_偏离率) < 5);
 
 
         // ------------------------------------------- 低吸 -------------------------------------------------------------
@@ -368,9 +368,9 @@ public class BacktestBuyStrategyD extends AbstractBuyStrategy implements BuyStra
         double C_短期MA_偏离率 = extDataDTO.getC_短期MA_偏离率();
         double C_中期MA_偏离率 = extDataDTO.getC_中期MA_偏离率();
         double C_长期MA_偏离率 = extDataDTO.getC_长期MA_偏离率();
-        conMap.put("C_短期MA_偏离率<5", C_短期MA_偏离率 < 5);
-        conMap.put("C_中期MA_偏离率<5", C_中期MA_偏离率 < 5);
-        conMap.put("C_长期MA_偏离率<5", C_长期MA_偏离率 < 5);
+        conMap.put("C_短期MA_偏离率<5", Math.abs(C_短期MA_偏离率) < 5);
+        conMap.put("C_中期MA_偏离率<5", Math.abs(C_中期MA_偏离率) < 5);
+        conMap.put("C_长期MA_偏离率<5", Math.abs(C_长期MA_偏离率) < 5);
 
 
 //        int 短期支撑线 = extDataDTO.get短期支撑线();
@@ -394,13 +394,13 @@ public class BacktestBuyStrategyD extends AbstractBuyStrategy implements BuyStra
         double C_MA100_偏离率 = extDataDTO.getC_MA100_偏离率();
 
 
-        conMap.put("C_MA5_偏离率<5", C_MA5_偏离率 < 5);
-        conMap.put("C_MA10_偏离率<5", C_MA10_偏离率 < 5);
-        conMap.put("C_MA20_偏离率<5", C_MA20_偏离率 < 5);
-        conMap.put("C_MA30_偏离率<5", C_MA30_偏离率 < 5);
-        conMap.put("C_MA50_偏离率<5", C_MA50_偏离率 < 5);
-        conMap.put("C_MA60_偏离率<5", C_MA60_偏离率 < 5);
-        conMap.put("C_MA100_偏离率<5", C_MA100_偏离率 < 5);
+        conMap.put("C_MA5_偏离率<5", Math.abs(C_MA5_偏离率) < 5);
+        conMap.put("C_MA10_偏离率<5", Math.abs(C_MA10_偏离率) < 5);
+        conMap.put("C_MA20_偏离率<5", Math.abs(C_MA20_偏离率) < 5);
+        conMap.put("C_MA30_偏离率<5", Math.abs(C_MA30_偏离率) < 5);
+        conMap.put("C_MA50_偏离率<5", Math.abs(C_MA50_偏离率) < 5);
+        conMap.put("C_MA60_偏离率<5", Math.abs(C_MA60_偏离率) < 5);
+        conMap.put("C_MA100_偏离率<5", Math.abs(C_MA100_偏离率) < 5);
 
 
         // ------------------------------------------- 限高 -------------------------------------------------------------
