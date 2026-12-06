@@ -9,7 +9,7 @@ import com.bebopze.tdx.quant.dal.service.IBaseOptionService;
 import com.bebopze.tdx.quant.dal.service.IBaseOptionUnderlyingService;
 import com.bebopze.tdx.quant.dal.service.impl.BaseOptionServiceImpl;
 import com.bebopze.tdx.quant.dal.service.impl.BaseOptionUnderlyingServiceImpl;
-import com.bebopze.tdx.quant.optionbs.OptionBsRepository;
+import com.bebopze.tdx.quant.optionbs.OptionBtRepository;
 import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
 import com.bebopze.tdx.quant.dal.service.IBaseStockService;
 import com.bebopze.tdx.quant.dal.service.impl.BaseBlockServiceImpl;
@@ -161,8 +161,8 @@ public class MybatisPlusUtil {
     /**
      * 期权 BS 回测 - 非 Spring 环境（CLI）仓储
      */
-    public static OptionBsRepository getOptionBsRepository() {
-        return new OptionBsRepository(
+    public static OptionBtRepository getOptionBsRepository() {
+        return new OptionBtRepository(
                 SQL_SESSION_TEMPLATE.getMapper(ObtTaskMapper.class),
                 SQL_SESSION_TEMPLATE.getMapper(ObtDailyEquityMapper.class),
                 SQL_SESSION_TEMPLATE.getMapper(ObtDailyPositionMapper.class),

@@ -3,15 +3,22 @@
 <mapper namespace="com.bebopze.tdx.quant.dal.mapper.ObtMetaMapper">
 
 
-    <select id="listUnderlyings" resultType="java.util.LinkedHashMap">
-        SELECT underlying_code      AS underlyingCode,
-               MIN(underlying_name) AS underlyingName,
-               underlying_type      AS underlyingType,
-               COUNT(*)             AS contractCount,
-               MIN(start_date)      AS startDate,
-               MAX(end_date)        AS endDate
+    <select id="listUnderlyings" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO">
+        SELECT underlying_code                              AS underlyingCode,
+               MIN(underlying_name)                         AS underlyingName,
+               underlying_type                              AS underlyingType,
+               COUNT(*)                                     AS contractCount,
+               MIN(start_date)                              AS startDate,
+               MAX(end_date)                                AS endDate,
+               MAX(trade_date)                              AS optionEndDate,
+
+               (SELECT MAX(u.trade_date)
+                FROM base_option_underlying u
+                WHERE u.code = base_option.underlying_code) AS underlyingEndDate
+
 
         FROM base_option
+
 
         WHERE underlying_code IN ('159915', '588000', '510500', '510300', 'IM1000')
 

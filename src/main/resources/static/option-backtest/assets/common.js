@@ -4,6 +4,7 @@
 
     const THEME_KEY = 'obt.theme';
 
+
     function currentTheme() {
         return document.documentElement.getAttribute('data-theme') || 'a';
     }
@@ -37,6 +38,7 @@
         if (label) label.textContent = currentTheme() === 'a' ? 'A 终端' : 'B 专业';
     }
 
+
     function apiUrl(path) {
         const au = window.ApiUtils;
         if (!au || typeof au.buildUrl !== 'function') {
@@ -58,6 +60,7 @@
         if (!body.success) throw new Error(body.msg || '请求失败');
         return body.data;
     }
+
 
     function qs(name, def) {
         return new URLSearchParams(location.search).get(name) || def || '';
@@ -85,6 +88,7 @@
     function cls(v) {
         return v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
     }
+
 
     function statusHtml(s) {
         const m = {
@@ -202,6 +206,7 @@
         </div>`;
     }
 
+
     function renderEquity(el, rows) {
         const c = chart(el), t = chartTheme();
         const data = rows || [];
@@ -290,6 +295,14 @@
 
     function renderMonthly(el, monthly) {
         const c = chart(el), t = chartTheme();
+        // 后端 DTO 使用 List<{month, returnPct}>；兼容旧 Map 结构。
+        if (Array.isArray(monthly)) {
+            const obj = {};
+            monthly.forEach(x => {
+                if (x && x.month) obj[x.month] = x.returnPct;
+            });
+            monthly = obj;
+        }
         const years = Array.from(new Set(Object.keys(monthly || {}).map(k => k.slice(0, 4)))).sort();
         const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
         const data = [];
@@ -437,6 +450,7 @@
         }
     }
 
+
     function csvDownload(filename, text) {
         const blob = new Blob(['\ufeff' + text], {type: 'text/csv;charset=utf-8'});
         const a = document.createElement('a');
@@ -459,6 +473,7 @@
         clearTimeout(window.__obtToast);
         window.__obtToast = setTimeout(() => t.classList.remove('show'), 2400);
     }
+
 
     window.Obt = {
         api, apiUrl, qs, num, money, pct, cls, statusHtml, undName,

@@ -14,7 +14,7 @@ import java.util.List;
  * @date 2026/11/26
  */
 @Data
-public class OptionBsParams {
+public class OptionBtParams {
 
     // ---------------- 基础 ----------------
     private String taskName = "中期信号 · 全标的 · 当月/次月/当季";

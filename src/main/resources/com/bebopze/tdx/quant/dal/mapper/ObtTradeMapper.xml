@@ -71,7 +71,7 @@
     </select>
 
 
-    <select id="listSellReasons" resultType="java.util.LinkedHashMap">
+    <select id="listSellReasons" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO">
         SELECT reason_code AS reasonCode,
         reason_desc AS reasonDesc,
         COUNT(*) AS cnt

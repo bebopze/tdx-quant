@@ -16,7 +16,7 @@ import java.time.LocalDate;
  * @author bebopze
  * @date 2026/11/26
  */
-public class OptionBsCli {
+public class OptionBtCli {
 
 
     public static void main(String[] args) throws Exception {
@@ -26,7 +26,7 @@ public class OptionBsCli {
         double capital = Double.parseDouble(args.length > 2 ? args[2] : "1000000");
 
 
-        OptionBsParams p = new OptionBsParams();
+        OptionBtParams p = new OptionBtParams();
         p.setStartDate(start);
         p.setEndDate(end);
         p.setInitialCapital(capital);
@@ -34,7 +34,7 @@ public class OptionBsCli {
         p.setDataVersion("base_option_underlying");
 
 
-        OptionBsRepository repo = MybatisPlusUtil.getOptionBsRepository();
+        OptionBtRepository repo = MybatisPlusUtil.getOptionBsRepository();
         String taskNo = repo.nextTaskNo();
         long taskId = repo.createTask(p, taskNo);
         repo.updateTask(taskId, 1, 1, null);
@@ -43,20 +43,20 @@ public class OptionBsCli {
 
         long st = System.currentTimeMillis();
         try {
-            OptionBsDataLoader loader = new OptionBsDataLoader(
+            OptionBtDataLoader loader = new OptionBtDataLoader(
                     MybatisPlusUtil.getMapper(QaMarketMidCycleMapper.class),
                     MybatisPlusUtil.getMapper(BaseOptionMapper.class),
                     MybatisPlusUtil.getMapper(BaseOptionUnderlyingMapper.class));
 
-            OptionBsData data = loader.load(p);
+            OptionBtData data = loader.load(p);
             repo.log(taskId, "INFO", "数据加载完成 underlyings=" + data.underlyings.size()
                     + " contracts=" + data.contracts.values().stream().mapToInt(java.util.List::size).sum()
                     + " calendar=" + data.calendar.size());
             repo.updateProgress(taskId, 40);
 
 
-            OptionBsEngine engine = new OptionBsEngine(p, data);
-            OptionBsModels.Result r = engine.run();
+            OptionBtEngine engine = new OptionBtEngine(p, data);
+            OptionBtModels.Result r = engine.run();
             r.taskId = taskId;
             r.taskNo = taskNo;
             repo.updateProgress(taskId, 80);

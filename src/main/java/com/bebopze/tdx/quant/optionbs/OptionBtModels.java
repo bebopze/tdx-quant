@@ -14,9 +14,9 @@ import java.util.Map;
  * @author bebopze
  * @date 2026/11/26
  */
-public class OptionBsModels {
+public class OptionBtModels {
 
-    private OptionBsModels() {
+    private OptionBtModels() {
     }
 
     /**
@@ -281,7 +281,7 @@ public class OptionBsModels {
      * 回测结果
      */
     public static class Result {
-        public OptionBsParams params;
+        public OptionBtParams params;
         public long taskId;
         public String taskNo;
         public LocalDate actualStartDate;

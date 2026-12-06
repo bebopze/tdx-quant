@@ -1,0 +1,45 @@
+package com.bebopze.tdx.quant.common.domain.dto.obt;
+
+import com.bebopze.tdx.quant.dal.entity.ObtDailyEquityDO;
+import com.bebopze.tdx.quant.dal.entity.ObtSignalEventDO;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+
+/**
+ * 期权 BS 回测 - 统计、风险、月度收益与归因。
+ */
+@Data
+@Schema(name = "OptionBsStatsDTO", description = "期权BS回测-统计结果")
+public class OptionBsStatsDTO {
+
+
+    @Schema(description = "任务详情")
+    private OptionBsTaskDetailDTO task;
+
+    @Schema(description = "净值曲线")
+    private List<ObtDailyEquityDO> equity = new ArrayList<>();
+
+    @Schema(description = "风险指标")
+    private OptionBsRiskMetricsDTO riskMetrics;
+
+    @Schema(description = "月度收益")
+    private List<OptionBsMonthlyReturnDTO> monthlyReturns = new ArrayList<>();
+
+    @Schema(description = "卖出原因统计")
+    private List<OptionBsSellReasonDTO> sellReasons = new ArrayList<>();
+
+    @Schema(description = "标的收益贡献")
+    private List<OptionBsContributionDTO> contribution = new ArrayList<>();
+
+    @Schema(description = "信号事件")
+    private List<ObtSignalEventDO> signals = new ArrayList<>();
+
+    @Schema(description = "交易笔数")
+    private long tradeCount;
+
+
+}

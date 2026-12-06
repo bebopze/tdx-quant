@@ -3,11 +3,14 @@ package com.bebopze.tdx.quant.optionbs;
 import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.dal.entity.*;
 import com.bebopze.tdx.quant.dal.mapper.*;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskDetailDTO;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -16,9 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 
 /**
@@ -28,11 +29,7 @@ import java.util.Map;
  * @date 2026/11/26
  */
 @Slf4j
-public class OptionBsRepository {
-
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+public class OptionBtRepository {
 
     private static final int BATCH_SIZE = 1000;
 
@@ -45,7 +42,7 @@ public class OptionBsRepository {
     private final ObtTaskLogMapper logMapper;
     private final ObtMetaMapper metaMapper;
 
-    public OptionBsRepository(ObtTaskMapper taskMapper,
+    public OptionBtRepository(ObtTaskMapper taskMapper,
                               ObtDailyEquityMapper equityMapper,
                               ObtDailyPositionMapper positionMapper,
                               ObtTradeMapper tradeMapper,
@@ -79,7 +76,7 @@ public class OptionBsRepository {
         return prefix + String.format("%04d", n);
     }
 
-    public long createTask(OptionBsParams p, String taskNo) {
+    public long createTask(OptionBtParams p, String taskNo) {
         ObtTaskDO t = new ObtTaskDO();
         t.setTaskNo(taskNo);
         t.setTaskName(p.getTaskName());
@@ -138,7 +135,7 @@ public class OptionBsRepository {
 
 
     @Transactional(rollbackFor = Exception.class)
-    public void saveResult(long taskId, OptionBsModels.Result r) {
+    public void saveResult(long taskId, OptionBtModels.Result r) {
         equityMapper.deleteByTaskId(taskId);
         positionMapper.deleteByTaskId(taskId);
         tradeMapper.deleteByTaskId(taskId);
@@ -202,73 +199,71 @@ public class OptionBsRepository {
     // =================================================================================================================
 
 
-    public Map<String, Object> page(int page,
-                                    int size,
-                                    String keyword,
-                                    Integer status,
-                                    String signalMode,
-                                    String underlyingCode,
-                                    String startDate,
-                                    String endDate,
-                                    String sortBy,
-                                    String sortDir) {
+    public OptionBsPageDTO<ObtTaskDO> page(int page,
+                                           int size,
+                                           String keyword,
+                                           Integer status,
+                                           String signalMode,
+                                           String underlyingCode,
+                                           String startDate,
+                                           String endDate,
+                                           String sortBy,
+                                           String sortDir) {
         LocalDate start = parseDate(startDate);
         LocalDate end = parseDate(endDate);
         long total = taskMapper.countPage(keyword, status, signalMode, underlyingCode, start, end);
         int offset = (Math.max(page, 1) - 1) * size;
         List<ObtTaskDO> list = taskMapper.pageList(keyword, status, signalMode, underlyingCode, start, end,
                                                    sortBy, "asc".equalsIgnoreCase(sortDir), offset, size);
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("list", toMaps(list));
-        res.put("total", total);
-        res.put("page", page);
-        res.put("size", size);
-        res.put("pages", (total + size - 1) / size);
-        return res;
+        OptionBsPageDTO<ObtTaskDO> result = new OptionBsPageDTO<>();
+        result.setList(list);
+        result.setTotal(total);
+        result.setPage(page);
+        result.setSize(size);
+        result.setPages((total + size - 1) / size);
+        return result;
     }
 
-    public Map<String, Object> getTask(long id) {
+    public OptionBsTaskDetailDTO getTask(long id) {
         ObtTaskDO task = taskMapper.selectById(id);
         if (task == null) return null;
-        Map<String, Object> t = toMap(task);
+        OptionBsTaskDetailDTO detail = new OptionBsTaskDetailDTO();
+        BeanUtils.copyProperties(task, detail);
         if (task.getParamsJson() != null) {
             try {
-                t.put("params", JSON.parseObject(task.getParamsJson()));
+                detail.setParams(JSON.parseObject(task.getParamsJson(), OptionBtParams.class));
             } catch (Exception ignore) {
             }
         }
-        return t;
+        return detail;
     }
 
-    public List<Map<String, Object>> equity(long id, String from, String to) {
-        return toMaps(equityMapper.listByTaskIdAndRange(id, parseDate(from), parseDate(to)));
+    public List<ObtDailyEquityDO> equity(long id, String from, String to) {
+        return equityMapper.listByTaskIdAndRange(id, parseDate(from), parseDate(to));
     }
 
     public int equityCount(long id) {
         return equityMapper.countByTaskId(id);
     }
 
-    public Map<String, Object> positions(long id, String date, int page, int size) {
+    public OptionBsPositionPageDTO positions(long id, String date, int page, int size) {
+        OptionBsPositionPageDTO result = new OptionBsPositionPageDTO();
         LocalDate d = parseDate(date);
         if (d == null) {
             d = positionMapper.maxTradeDate(id);
         }
         if (d == null) {
-            Map<String, Object> empty = new LinkedHashMap<>();
-            empty.put("list", List.of());
-            empty.put("total", 0);
-            empty.put("date", null);
-            return empty;
+            result.setPage(page);
+            result.setSize(size);
+            return result;
         }
         int total = positionMapper.countByTaskIdAndTradeDate(id, d);
-        List<ObtDailyPositionDO> list = positionMapper.pageByTaskIdAndTradeDate(id, d, (page - 1) * size, size);
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("list", toMaps(list));
-        res.put("total", total);
-        res.put("date", d.toString());
-        res.put("page", page);
-        res.put("size", size);
-        return res;
+        result.setList(positionMapper.pageByTaskIdAndTradeDate(id, d, (page - 1) * size, size));
+        result.setTotal(total);
+        result.setDate(d.toString());
+        result.setPage(page);
+        result.setSize(size);
+        return result;
     }
 
     public List<String> positionDates(long id) {
@@ -277,60 +272,55 @@ public class OptionBsRepository {
         return list;
     }
 
-    public Map<String, Object> trades(long id,
-                                      int page,
-                                      int size,
-                                      String type,
-                                      String reason,
-                                      String from,
-                                      String to) {
+    public OptionBsPageDTO<ObtTradeDO> trades(long id,
+                                                int page,
+                                                int size,
+                                                String type,
+                                                String reason,
+                                                String from,
+                                                String to) {
         Integer tradeType = type == null || type.isBlank() ? null : Integer.parseInt(type);
         LocalDate start = parseDate(from);
         LocalDate end = parseDate(to);
         long total = tradeMapper.countByTaskId(id, tradeType, reason, start, end);
         List<ObtTradeDO> list = tradeMapper.pageByTaskId(id, tradeType, reason, start, end, (page - 1) * size, size);
-        return pageResult(toMaps(list), total, page, size);
+        return pageResult(list, total, page, size);
     }
 
-    public Map<String, Object> closes(long id, int page, int size, String reason, String from, String to) {
+    public OptionBsPageDTO<ObtCloseRecordDO> closes(long id, int page, int size, String reason, String from, String to) {
         LocalDate start = parseDate(from);
         LocalDate end = parseDate(to);
         long total = closeMapper.countByTaskId(id, reason, start, end);
         List<ObtCloseRecordDO> list = closeMapper.pageByTaskId(id, reason, start, end, (page - 1) * size, size);
-        return pageResult(toMaps(list), total, page, size);
+        return pageResult(list, total, page, size);
     }
 
-    public List<Map<String, Object>> signals(long id) {
-        return toMaps(signalMapper.listByTaskId(id));
+    public List<ObtSignalEventDO> signals(long id) {
+        return signalMapper.listByTaskId(id);
     }
 
-    public List<Map<String, Object>> logs(long id, int limit) {
-        return toMaps(logMapper.listByTaskId(id, limit));
+    public List<ObtTaskLogDO> logs(long id, int limit) {
+        return logMapper.listByTaskId(id, limit);
     }
 
-    public List<Map<String, Object>> sellReasons(long id) {
+    public List<OptionBsSellReasonDTO> sellReasons(long id) {
         return sellReasons(id, null, null);
     }
 
-    public List<Map<String, Object>> sellReasons(long id, String from, String to) {
+    public List<OptionBsSellReasonDTO> sellReasons(long id, String from, String to) {
         return tradeMapper.listSellReasons(id, parseDate(from), parseDate(to));
     }
 
-    public List<Map<String, Object>> contribution(long id) {
+    public List<OptionBsContributionDTO> contribution(long id) {
         return contribution(id, null, null);
     }
 
-    public List<Map<String, Object>> contribution(long id, String from, String to) {
+    public List<OptionBsContributionDTO> contribution(long id, String from, String to) {
         return closeMapper.listContribution(id, parseDate(from), parseDate(to));
     }
 
-    public List<Map<String, Object>> underlyings() {
-        List<Map<String, Object>> rows = metaMapper.listUnderlyings();
-        for (Map<String, Object> row : rows) {
-            if (row.get("startDate") instanceof java.sql.Date d) row.put("startDate", d.toLocalDate().toString());
-            if (row.get("endDate") instanceof java.sql.Date d) row.put("endDate", d.toLocalDate().toString());
-        }
-        return rows;
+    public List<OptionBsUnderlyingMetaDTO> underlyings() {
+        return metaMapper.listUnderlyings();
     }
 
     public long tradeCount(long id, String from, String to) {
@@ -346,16 +336,16 @@ public class OptionBsRepository {
         return v == null ? 0 : v.doubleValue();
     }
 
-    public List<Map<String, Object>> allPositions(long id) {
-        return toMaps(positionMapper.listAllByTaskId(id));
+    public List<ObtDailyPositionDO> allPositions(long id) {
+        return positionMapper.listAllByTaskId(id);
     }
 
-    public List<Map<String, Object>> allTrades(long id) {
-        return toMaps(tradeMapper.listAllByTaskId(id));
+    public List<ObtTradeDO> allTrades(long id) {
+        return tradeMapper.listAllByTaskId(id);
     }
 
-    public List<Map<String, Object>> allCloses(long id) {
-        return toMaps(closeMapper.listAllByTaskId(id));
+    public List<ObtCloseRecordDO> allCloses(long id) {
+        return closeMapper.listAllByTaskId(id);
     }
 
 
@@ -364,9 +354,9 @@ public class OptionBsRepository {
     // =================================================================================================================
 
 
-    private List<ObtDailyEquityDO> toEquity(long taskId, List<OptionBsModels.Equity> list) {
+    private List<ObtDailyEquityDO> toEquity(long taskId, List<OptionBtModels.Equity> list) {
         List<ObtDailyEquityDO> rows = new ArrayList<>(list.size());
-        for (OptionBsModels.Equity e : list) {
+        for (OptionBtModels.Equity e : list) {
             ObtDailyEquityDO x = new ObtDailyEquityDO();
             x.setTaskId(taskId);
             x.setTradeDate(e.date);
@@ -391,9 +381,9 @@ public class OptionBsRepository {
         return rows;
     }
 
-    private List<ObtDailyPositionDO> toPosition(long taskId, List<OptionBsModels.PositionRow> list) {
+    private List<ObtDailyPositionDO> toPosition(long taskId, List<OptionBtModels.PositionRow> list) {
         List<ObtDailyPositionDO> rows = new ArrayList<>(list.size());
-        for (OptionBsModels.PositionRow e : list) {
+        for (OptionBtModels.PositionRow e : list) {
             ObtDailyPositionDO x = new ObtDailyPositionDO();
             x.setTaskId(taskId);
             x.setTradeDate(e.date);
@@ -423,9 +413,9 @@ public class OptionBsRepository {
         return rows;
     }
 
-    private List<ObtTradeDO> toTrade(long taskId, List<OptionBsModels.Trade> list) {
+    private List<ObtTradeDO> toTrade(long taskId, List<OptionBtModels.Trade> list) {
         List<ObtTradeDO> rows = new ArrayList<>(list.size());
-        for (OptionBsModels.Trade e : list) {
+        for (OptionBtModels.Trade e : list) {
             ObtTradeDO x = new ObtTradeDO();
             x.setTaskId(taskId);
             x.setTradeDate(e.date);
@@ -457,9 +447,9 @@ public class OptionBsRepository {
         return rows;
     }
 
-    private List<ObtCloseRecordDO> toClose(long taskId, List<OptionBsModels.CloseRecord> list) {
+    private List<ObtCloseRecordDO> toClose(long taskId, List<OptionBtModels.CloseRecord> list) {
         List<ObtCloseRecordDO> rows = new ArrayList<>(list.size());
-        for (OptionBsModels.CloseRecord e : list) {
+        for (OptionBtModels.CloseRecord e : list) {
             ObtCloseRecordDO x = new ObtCloseRecordDO();
             x.setTaskId(taskId);
             x.setCycleId(e.cycleId);
@@ -484,9 +474,9 @@ public class OptionBsRepository {
         return rows;
     }
 
-    private List<ObtSignalEventDO> toSignal(long taskId, List<OptionBsModels.Signal> list) {
+    private List<ObtSignalEventDO> toSignal(long taskId, List<OptionBtModels.Signal> list) {
         List<ObtSignalEventDO> rows = new ArrayList<>(list.size());
-        for (OptionBsModels.Signal e : list) {
+        for (OptionBtModels.Signal e : list) {
             ObtSignalEventDO x = new ObtSignalEventDO();
             x.setTaskId(taskId);
             x.setSignalDate(e.date);
@@ -509,14 +499,14 @@ public class OptionBsRepository {
     // =================================================================================================================
 
 
-    private Map<String, Object> pageResult(List<Map<String, Object>> list, long total, int page, int size) {
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("list", list);
-        res.put("total", total);
-        res.put("page", page);
-        res.put("size", size);
-        res.put("pages", (total + size - 1) / size);
-        return res;
+    private <T> OptionBsPageDTO<T> pageResult(List<T> list, long total, int page, int size) {
+        OptionBsPageDTO<T> result = new OptionBsPageDTO<>();
+        result.setList(list);
+        result.setTotal(total);
+        result.setPage(page);
+        result.setSize(size);
+        result.setPages((total + size - 1) / size);
+        return result;
     }
 
     private static LocalDate parseDate(String s) {
@@ -535,17 +525,5 @@ public class OptionBsRepository {
     private static BigDecimal bd(Double v) {
         return v == null || Double.isNaN(v) || Double.isInfinite(v) ? null : BigDecimal.valueOf(v);
     }
-
-    private static Map<String, Object> toMap(Object o) {
-        return MAPPER.convertValue(o, new TypeReference<Map<String, Object>>() {
-        });
-    }
-
-    private static List<Map<String, Object>> toMaps(List<?> list) {
-        List<Map<String, Object>> rows = new ArrayList<>(list.size());
-        for (Object o : list) rows.add(toMap(o));
-        return rows;
-    }
-
 
 }

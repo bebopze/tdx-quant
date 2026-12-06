@@ -26,7 +26,7 @@ import java.util.Set;
  * @date 2026/11/26
  */
 @Slf4j
-public class OptionBsDataLoader {
+public class OptionBtDataLoader {
 
 
     private final QaMarketMidCycleMapper signalMapper;
@@ -34,7 +34,7 @@ public class OptionBsDataLoader {
     private final BaseOptionUnderlyingMapper underlyingMapper;
 
 
-    public OptionBsDataLoader(QaMarketMidCycleMapper signalMapper,
+    public OptionBtDataLoader(QaMarketMidCycleMapper signalMapper,
                               BaseOptionMapper optionMapper,
                               BaseOptionUnderlyingMapper underlyingMapper) {
         this.signalMapper = signalMapper;
@@ -43,8 +43,8 @@ public class OptionBsDataLoader {
     }
 
 
-    public OptionBsData load(OptionBsParams p) throws Exception {
-        OptionBsData data = new OptionBsData();
+    public OptionBtData load(OptionBtParams p) throws Exception {
+        OptionBtData data = new OptionBtData();
 
         LocalDate from = p.getStartDate().minusDays(420);
         LocalDate to = p.getEndDate().plusDays(5);
@@ -62,7 +62,7 @@ public class OptionBsDataLoader {
         Set<String> needCodes = new LinkedHashSet<>(p.getUnderlyingCodes());
         needCodes.add(p.getBenchmarkCode()); // 基准
         for (String code : needCodes) {
-            OptionBsModels.Underlying u = loadUnderlying(code, from, to);
+            OptionBtModels.Underlying u = loadUnderlying(code, from, to);
             if (u != null) data.underlyings.put(code, u);
         }
 
@@ -92,7 +92,7 @@ public class OptionBsDataLoader {
     // ---------------------------------------------------------------------------------------------------------------
 
 
-    private void loadSignals(OptionBsData data, OptionBsParams p) {
+    private void loadSignals(OptionBtData data, OptionBtParams p) {
         List<QaMarketMidCycleDO> rows = signalMapper.listUpToDate(p.getEndDate());
         for (QaMarketMidCycleDO row : rows) {
             LocalDate d = row.getDate();
@@ -100,7 +100,7 @@ public class OptionBsDataLoader {
             data.statusByDate.put(d, status);
             data.bullBearByDate.put(d, row.getMarketBullBearStatus());
 
-            OptionBsModels.Signal sig = new OptionBsModels.Signal();
+            OptionBtModels.Signal sig = new OptionBtModels.Signal();
             sig.date = d;
             sig.type = status;
             sig.lowDay = row.getMarketLowDay();
@@ -116,7 +116,7 @@ public class OptionBsDataLoader {
      * 期权标的行情统一从 base_option_underlying 读取。
      * 期权标的行情统一使用 IF300/IH50/IM1000。
      */
-    private OptionBsModels.Underlying loadUnderlying(String code, LocalDate from, LocalDate to) {
+    private OptionBtModels.Underlying loadUnderlying(String code, LocalDate from, LocalDate to) {
         String underlyingCode = UnderlyingCodeConst.toUnderlyingCode(code);
         BaseOptionUnderlyingDO row = underlyingMapper.getByCode(underlyingCode);
         if (row == null) {
@@ -135,12 +135,12 @@ public class OptionBsDataLoader {
     }
 
 
-    private OptionBsModels.Underlying buildUnderlying(String code, String name, int multiplier, List<KlineDTO> bars) {
+    private OptionBtModels.Underlying buildUnderlying(String code, String name, int multiplier, List<KlineDTO> bars) {
         if (bars == null || bars.isEmpty()) return null;
         bars.sort(Comparator.comparing(KlineDTO::getDate));
 
         int n = bars.size();
-        OptionBsModels.Underlying u = new OptionBsModels.Underlying();
+        OptionBtModels.Underlying u = new OptionBtModels.Underlying();
         u.code = code;
         u.name = name;
         u.multiplier = multiplier;
@@ -160,7 +160,7 @@ public class OptionBsDataLoader {
     }
 
 
-    private void loadContracts(OptionBsData data, OptionBsParams p) {
+    private void loadContracts(OptionBtData data, OptionBtParams p) {
         List<String> codes = p.getUnderlyingCodes();
         if (codes.isEmpty()) return;
 
@@ -182,7 +182,7 @@ public class OptionBsDataLoader {
             }
             if (bars.isEmpty()) continue;
 
-            OptionBsModels.Contract ct = new OptionBsModels.Contract();
+            OptionBtModels.Contract ct = new OptionBtModels.Contract();
             ct.code = row.getCode();
             ct.symbol = row.getSymbol();
             ct.name = row.getName();
@@ -210,8 +210,8 @@ public class OptionBsDataLoader {
             if (parse % 2000 == 0) log.info("OptionBsDataLoader - 合约解析 {} / {}", parse, total);
         }
 
-        for (List<OptionBsModels.Contract> list : data.contracts.values()) {
-            list.sort(Comparator.comparingInt((OptionBsModels.Contract x) -> x.month)
+        for (List<OptionBtModels.Contract> list : data.contracts.values()) {
+            list.sort(Comparator.comparingInt((OptionBtModels.Contract x) -> x.month)
                                 .thenComparing(x -> x.callPut)
                                 .thenComparingDouble(x -> x.strike));
         }
@@ -236,7 +236,7 @@ public class OptionBsDataLoader {
     }
 
 
-    private void buildCalendar(OptionBsData data, OptionBsParams p) {
+    private void buildCalendar(OptionBtData data, OptionBtParams p) {
         List<LocalDate> cal = new ArrayList<>();
         if (data.benchmark != null && data.benchmark.dates != null) {
             for (LocalDate d : data.benchmark.dates) {
@@ -245,7 +245,7 @@ public class OptionBsDataLoader {
         }
         if (cal.isEmpty()) {
             Set<LocalDate> set = new LinkedHashSet<>();
-            for (OptionBsModels.Underlying u : data.underlyings.values()) {
+            for (OptionBtModels.Underlying u : data.underlyings.values()) {
                 if (u.dates == null) continue;
                 for (LocalDate d : u.dates) {
                     if (!d.isBefore(p.getStartDate()) && !d.isAfter(p.getEndDate())) set.add(d);

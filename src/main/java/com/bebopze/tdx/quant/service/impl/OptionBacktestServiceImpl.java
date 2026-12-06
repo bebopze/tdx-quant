@@ -1,0 +1,456 @@
+package com.bebopze.tdx.quant.service.impl;
+
+import com.bebopze.tdx.quant.dal.entity.ObtCloseRecordDO;
+import com.bebopze.tdx.quant.dal.entity.ObtDailyEquityDO;
+import com.bebopze.tdx.quant.dal.entity.ObtDailyPositionDO;
+import com.bebopze.tdx.quant.dal.entity.ObtSignalEventDO;
+import com.bebopze.tdx.quant.dal.entity.ObtTaskDO;
+import com.bebopze.tdx.quant.dal.entity.ObtTaskLogDO;
+import com.bebopze.tdx.quant.dal.entity.ObtTradeDO;
+import com.bebopze.tdx.quant.dal.mapper.BaseOptionMapper;
+import com.bebopze.tdx.quant.dal.mapper.BaseOptionUnderlyingMapper;
+import com.bebopze.tdx.quant.dal.mapper.QaMarketMidCycleMapper;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsMonthlyReturnDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsRiskMetricsDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsStatsDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSubmitDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskDetailDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
+import com.bebopze.tdx.quant.optionbs.*;
+import com.bebopze.tdx.quant.service.OptionBacktestService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+
+
+/**
+ * 期权 BS 回测 - 应用服务（创建 / 异步执行 / 查询 / 导出）
+ *
+ * @author bebopze
+ * @date 2026/12/7
+ */
+@Slf4j
+@Service
+public class OptionBacktestServiceImpl implements OptionBacktestService {
+
+
+    @Autowired
+    @Qualifier("optionBsExecutor")
+    private ExecutorService executor;
+
+    private static final ConcurrentHashMap<Long, Boolean> cancelFlags = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Integer> progressMap = new ConcurrentHashMap<>();
+
+
+    @Autowired
+    private OptionBtRepository repo;
+
+    @Autowired
+    private QaMarketMidCycleMapper signalMapper;
+
+    @Autowired
+    private BaseOptionMapper optionMapper;
+
+    @Autowired
+    private BaseOptionUnderlyingMapper underlyingMapper;
+
+
+    @Override
+    public OptionBsSubmitDTO submit(OptionBtParams p) {
+        validate(p);
+        String taskNo = repo.nextTaskNo();
+        long id = repo.createTask(p, taskNo);
+        cancelFlags.put(id, false);
+        progressMap.put(id, 0);
+        executor.submit(() -> runTask(id, p, taskNo));
+        return new OptionBsSubmitDTO(id, taskNo, 0);
+    }
+
+
+    @Override
+    public void cancel(long id) {
+        cancelFlags.put(id, true);
+        repo.updateTask(id, 4, 100, "用户取消");
+        repo.log(id, "WARN", "用户取消任务");
+    }
+
+
+    // ------------------------------------------------------------------ 查询
+
+
+    @Override
+    public OptionBsPageDTO<ObtTaskDO> page(int page,
+                                           int size,
+                                           String keyword,
+                                           Integer status,
+                                           String signalMode,
+                                           String underlyingCode,
+                                           String startDate,
+                                           String endDate,
+                                           String sortBy,
+                                           String sortDir) {
+
+        return repo.page(page, size, keyword, status, signalMode, underlyingCode, startDate, endDate, sortBy, sortDir);
+    }
+
+
+    @Override
+    public OptionBsTaskDetailDTO detail(long id) {
+        OptionBsTaskDetailDTO task = repo.getTask(id);
+        if (task == null) return null;
+        Integer liveProgress = progressMap.get(id);
+        task.setProgress(liveProgress != null ? liveProgress : task.getProgress());
+        task.setEquityCount(repo.equityCount(id));
+        task.setPositionDates(repo.positionDates(id));
+        return task;
+    }
+
+
+    @Override
+    public List<ObtDailyEquityDO> equity(long id, String from, String to) {
+        return repo.equity(id, from, to);
+    }
+
+    public OptionBsPositionPageDTO positions(long id, String date, int page, int size) {
+        return repo.positions(id, date, page, size);
+    }
+
+
+    @Override
+    public OptionBsPageDTO<ObtTradeDO> trades(long id,
+                                              int page,
+                                              int size,
+                                              String type,
+                                              String reason,
+                                              String from,
+                                              String to) {
+        return repo.trades(id, page, size, type, reason, from, to);
+    }
+
+
+    @Override
+    public OptionBsPageDTO<ObtCloseRecordDO> closes(long id,
+                                                    int page,
+                                                    int size,
+                                                    String reason,
+                                                    String from,
+                                                    String to) {
+        return repo.closes(id, page, size, reason, from, to);
+    }
+
+
+    @Override
+    public List<ObtSignalEventDO> signals(long id) {
+        return repo.signals(id);
+    }
+
+
+    @Override
+    public List<ObtTaskLogDO> logs(long id, int limit) {
+        return repo.logs(id, limit);
+    }
+
+
+    @Override
+    public List<OptionBsUnderlyingMetaDTO> underlyings() {
+        return repo.underlyings();
+    }
+
+
+    public OptionBsStatsDTO stats(long id) {
+        return stats(id, null, null);
+    }
+
+
+    @Override
+    public OptionBsStatsDTO stats(long id, String from, String to) {
+        OptionBsTaskDetailDTO task = repo.getTask(id);
+        List<ObtDailyEquityDO> equity = repo.equity(id, from, to);
+        OptionBsStatsDTO result = new OptionBsStatsDTO();
+        result.setTask(task);
+        result.setEquity(equity);
+
+        List<OptionBsMonthlyReturnDTO> monthly = new ArrayList<>();
+        String curMonth = null;
+        double monthStartNav = 1.0, prevNav = 1.0, peak = 0;
+        double maxDd = 0, var = 0, mean = 0, down = 0;
+        int n = 0, downN = 0, winDays = 0;
+        List<Double> rets = new ArrayList<>();
+        for (ObtDailyEquityDO e : equity) {
+            String d = String.valueOf(e.getTradeDate());
+            String mk = d.length() >= 7 ? d.substring(0, 7) : d;
+            double nav = e.getNav() == null ? 0 : e.getNav().doubleValue();
+            if (!mk.equals(curMonth)) {
+                curMonth = mk;
+                monthStartNav = prevNav;
+            }
+            OptionBsMonthlyReturnDTO month = findMonth(monthly, mk);
+            if (month == null) {
+                month = new OptionBsMonthlyReturnDTO(mk, 0);
+                monthly.add(month);
+            }
+            month.setReturnPct((nav / Math.max(monthStartNav, 1e-9) - 1) * 100);
+            if (n > 0) {
+                double r = nav / Math.max(prevNav, 1e-9) - 1;
+                rets.add(r);
+                mean += r;
+                if (r < 0) {
+                    down += r * r;
+                    downN++;
+                } else if (r > 0) winDays++;
+            }
+            prevNav = nav;
+            peak = Math.max(peak, nav);
+            maxDd = Math.min(maxDd, (nav / Math.max(peak, 1e-9) - 1) * 100);
+            n++;
+        }
+        mean = rets.isEmpty() ? 0 : mean / rets.size();
+        for (double r : rets) var += (r - mean) * (r - mean);
+        var = rets.size() > 1 ? var / (rets.size() - 1) : 0;
+        double std = Math.sqrt(var);
+        rets.sort(Double::compare);
+        double var95 = rets.isEmpty() ? 0 : rets.get(Math.max(0, (int) Math.floor(rets.size() * 0.05))) * 100;
+
+        OptionBsRiskMetricsDTO risk = new OptionBsRiskMetricsDTO();
+        risk.setVolatilityPct(std * Math.sqrt(252) * 100);
+        risk.setSharpe(std == 0 ? 0 : (mean - 0.02 / 252) / std * Math.sqrt(252));
+        risk.setSortino(down == 0 ? 0 : (mean - 0.02 / 252) / Math.sqrt(down / Math.max(1, rets.size())) * Math.sqrt(252));
+        risk.setMaxDrawdownPct(maxDd);
+        risk.setVar95Pct(var95);
+        risk.setWinRatePct(rets.isEmpty() ? 0 : winDays * 100.0 / rets.size());
+        double avgPos = equity.isEmpty() ? 0 : equity.stream()
+                                                     .mapToDouble(x -> x.getPositionPct() == null ? 0 : x.getPositionPct().doubleValue()).average().orElse(0);
+        double feeSum = equity.stream()
+                              .mapToDouble(x -> x.getFee() == null ? 0 : x.getFee().doubleValue()).sum();
+        double gain = 0, loss = 0;
+        for (int i = 1; i < equity.size(); i++) {
+            double d = bd(equity.get(i).getEquity()) - bd(equity.get(i - 1).getEquity());
+            if (d > 0) gain += d;
+            else loss += Math.abs(d);
+        }
+        risk.setAvgPositionPct(avgPos);
+        risk.setProfitFactor(loss > 0 ? gain / loss : 0);
+        risk.setTotalFee(feeSum);
+        risk.setAvgHoldDays(repo.avgHoldDays(id, from, to));
+        risk.setMonthlyWinRate(monthly.isEmpty() ? 0
+                                       : monthly.stream().filter(x -> x.getReturnPct() > 0).count() * 100.0 / monthly.size());
+
+        List<ObtSignalEventDO> signals = repo.signals(id);
+        int sigCount = 0;
+        for (ObtSignalEventDO sig : signals) {
+            String d = String.valueOf(sig.getSignalDate());
+            if ((from == null || d.compareTo(from) >= 0) && (to == null || d.compareTo(to) <= 0)) sigCount++;
+        }
+        risk.setSignals(sigCount);
+
+        result.setRiskMetrics(risk);
+        result.setMonthlyReturns(monthly);
+        result.setSellReasons(repo.sellReasons(id, from, to));
+        result.setContribution(repo.contribution(id, from, to));
+        result.setSignals(signals);
+        result.setTradeCount(repo.tradeCount(id, from, to));
+        return result;
+    }
+
+    private static OptionBsMonthlyReturnDTO findMonth(List<OptionBsMonthlyReturnDTO> list, String month) {
+        for (OptionBsMonthlyReturnDTO item : list) {
+            if (month.equals(item.getMonth())) return item;
+        }
+        return null;
+    }
+
+
+    // ------------------------------------------------------------------ 导出
+
+
+    @Override
+    public String exportCsv(long id, String type) {
+        if ("task".equalsIgnoreCase(type)) {
+            return exportTask(id);
+        }
+        return switch (type) {
+            case "positions" -> exportPositions(id);
+            case "trades" -> exportTrades(id);
+            case "closes" -> exportCloses(id);
+            default -> exportEquity(id);
+        };
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    private void validate(OptionBtParams p) {
+        if (p.getTaskName() == null || p.getTaskName().isBlank())
+            throw new IllegalArgumentException("任务名称不能为空");
+        if (p.getStartDate() == null || p.getEndDate() == null) throw new IllegalArgumentException("回测区间不能为空");
+        if (p.getStartDate().isAfter(p.getEndDate())) throw new IllegalArgumentException("开始日期不能晚于结束日期");
+        if (p.getInitialCapital() < 10000) throw new IllegalArgumentException("本金至少 10,000");
+        if (p.getUnderlyingCodes() == null || p.getUnderlyingCodes().isEmpty())
+            throw new IllegalArgumentException("至少选择 1 个标的");
+        if (p.getStrikes() == null || p.getStrikes().isEmpty())
+            throw new IllegalArgumentException("至少选择 1 个行权价档位");
+        if (!p.isEnableRight() && !p.isEnableLeft2() && !p.isEnableLeft1() && !p.isEnableStrong()
+                && !p.isEnableSignalSell() && !p.isEnableAccountTp() && !p.isEnableSingleTp()) {
+            throw new IllegalArgumentException("至少启用 1 条卖出规则");
+        }
+        if (p.getDailyBuyPct() <= 0 || p.getDailyBuyPct() > 1) throw new IllegalArgumentException("每日建仓比例非法");
+        if (p.getMaxPositionPct() <= 0 || p.getMaxPositionPct() > 1) throw new IllegalArgumentException("仓位上限非法");
+        p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes()));
+    }
+
+    private void runTask(long id, OptionBtParams p, String taskNo) {
+        try {
+            repo.updateTask(id, 1, 1, null);
+            repo.log(id, "INFO", "任务启动 " + taskNo + " capital=" + p.getInitialCapital());
+            progressMap.put(id, 5);
+
+            OptionBtDataLoader loader = new OptionBtDataLoader(signalMapper, optionMapper, underlyingMapper);
+            OptionBtData data = loader.load(p);
+            repo.updateProgress(id, 40);
+            progressMap.put(id, 40);
+            repo.log(id, "INFO", "数据加载完成 underlyings=" + data.underlyings.size()
+                    + " contracts=" + data.contracts.values().stream().mapToInt(List::size).sum()
+                    + " calendar=" + data.calendar.size());
+            if (Boolean.TRUE.equals(cancelFlags.get(id))) {
+                repo.updateTask(id, 4, 100, "用户取消");
+                return;
+            }
+
+            OptionBtEngine engine = new OptionBtEngine(p, data);
+            OptionBtModels.Result r = engine.run();
+            r.taskId = id;
+            r.taskNo = taskNo;
+            progressMap.put(id, 80);
+            repo.updateProgress(id, 80);
+            repo.saveResult(id, r);
+            progressMap.put(id, 100);
+            repo.log(id, "INFO", "回测完成 final=" + String.format("%.2f", r.finalEquity)
+                    + " total=" + String.format("%.2f%%", r.totalReturnPct)
+                    + " trades=" + r.totalTrades + " closes=" + r.closeRecords.size());
+        } catch (Exception e) {
+            log.error("OptionBsBacktestService - task {} failed", id, e);
+            try {
+                repo.updateTask(id, 3, 100, e.toString());
+                repo.log(id, "ERROR", e.toString());
+            } catch (Exception ignore) {
+            }
+        } finally {
+            cancelFlags.remove(id);
+        }
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    private String exportTask(long id) {
+        OptionBsTaskDetailDTO t = repo.getTask(id);
+        StringBuilder b = new StringBuilder("\ufeff");
+        b.append("任务号,任务名称,状态,区间,本金,期末权益,总收益%,年化%,最大回撤%,夏普,卡玛,胜率%,交易笔数,天数,创建时间\n");
+        if (t != null) {
+            b.append(csv(t.getTaskNo())).append(',').append(csv(t.getTaskName())).append(',')
+             .append(csv(t.getStatus())).append(',').append(csv(t.getStartDate())).append("~").append(csv(t.getEndDate())).append(',')
+             .append(csv(t.getInitialCapital())).append(',').append(csv(t.getFinalEquity())).append(',')
+             .append(csv(t.getTotalReturnPct())).append(',').append(csv(t.getAnnualReturnPct())).append(',')
+             .append(csv(t.getMaxDrawdownPct())).append(',').append(csv(t.getSharpeRatio())).append(',')
+             .append(csv(t.getCalmarRatio())).append(',').append(csv(t.getWinRatePct())).append(',')
+             .append(csv(t.getTotalTrades())).append(',').append(csv(t.getTotalDays())).append(',')
+             .append(csv(t.getGmtCreate())).append('\n');
+        }
+        return b.toString();
+    }
+
+    private String exportPositions(long id) {
+        StringBuilder b = new StringBuilder("\ufeff");
+        b.append("日期,标的,合约代码,合约名称,类型,行权价,月份,数量,成本价,收盘价,成本金额,市值,浮动盈亏,收益率%,权重%,持仓天数,建仓来源,虚实值\n");
+        for (ObtDailyPositionDO r : repo.allPositions(id)) {
+            b.append(csv(r.getTradeDate())).append(',').append(csv(r.getUnderlyingCode())).append(',')
+             .append(csv(r.getOptionCode())).append(',').append(csv(r.getOptionName())).append(',')
+             .append(csv(r.getCallPutType())).append(',').append(csv(r.getStrikePrice())).append(',')
+             .append(csv(r.getContractMonth())).append(',').append(csv(r.getQty())).append(',')
+             .append(csv(r.getAvgCost())).append(',').append(csv(r.getClosePrice())).append(',')
+             .append(csv(r.getCostAmount())).append(',').append(csv(r.getMarketValue())).append(',')
+             .append(csv(r.getUnrealizedPnl())).append(',').append(csv(r.getPnlPct())).append(',')
+             .append(csv(r.getWeightPct())).append(',').append(csv(r.getHoldDays())).append(',')
+             .append(csv(r.getOpenReason())).append(',').append(csv(r.getMoneyness())).append('\n');
+        }
+        return b.toString();
+    }
+
+
+    private String exportTrades(long id) {
+        StringBuilder b = new StringBuilder("\ufeff");
+        b.append("日期,时间,序号,方向,标的,合约,类型,行权价,成交价,数量,金额,费用,触发规则,仓位比例,现金余额,成交后持仓\n");
+        for (ObtTradeDO r : repo.allTrades(id)) {
+            b.append(csv(r.getTradeDate())).append(',').append(csv(r.getTradeTime())).append(',')
+             .append(csv(r.getSeq())).append(',').append(Integer.valueOf(1).equals(r.getTradeType()) ? "买入" : "卖出").append(',')
+             .append(csv(r.getUnderlyingCode())).append(',').append(csv(r.getOptionName())).append(',')
+             .append(csv(r.getCallPutType())).append(',').append(csv(r.getStrikePrice())).append(',')
+             .append(csv(r.getPrice())).append(',').append(csv(r.getQty())).append(',')
+             .append(csv(r.getAmount())).append(',').append(csv(r.getFee())).append(',')
+             .append(csv(r.getReasonDesc())).append(',').append(csv(r.getTriggerValue())).append(',')
+             .append(csv(r.getCashAfter())).append(',').append(csv(r.getQtyAfter())).append('\n');
+        }
+        return b.toString();
+    }
+
+    private String exportCloses(long id) {
+        StringBuilder b = new StringBuilder("\ufeff");
+        b.append("开仓日,平仓日,标的,合约,类型,数量,均价成本,均价卖出,已实现盈亏,收益率%,持有天数,最大浮盈%,平仓原因\n");
+        for (ObtCloseRecordDO r : repo.allCloses(id)) {
+            b.append(csv(r.getOpenDate())).append(',').append(csv(r.getCloseDate())).append(',')
+             .append(csv(r.getUnderlyingCode())).append(',').append(csv(r.getOptionName())).append(',')
+             .append(csv(r.getCallPutType())).append(',').append(csv(r.getQty())).append(',')
+             .append(csv(r.getAvgCost())).append(',').append(csv(r.getAvgSellPrice())).append(',')
+             .append(csv(r.getRealizedPnl())).append(',').append(csv(r.getPnlPct())).append(',')
+             .append(csv(r.getHoldDays())).append(',').append(csv(r.getMaxPnlPct())).append(',')
+             .append(csv(r.getCloseReasonDesc())).append('\n');
+        }
+        return b.toString();
+    }
+
+
+    private String exportEquity(long id) {
+        StringBuilder b = new StringBuilder("\ufeff");
+        b.append("日期,单位净值,总权益,当日收益%,累计收益%,回撤%,现金,持仓市值,仓位%,信号类型,信号状态,持仓数\n");
+        for (ObtDailyEquityDO r : repo.equity(id, null, null)) {
+            b.append(csv(r.getTradeDate())).append(',').append(csv(r.getNav())).append(',')
+             .append(csv(r.getEquity())).append(',').append(csv(r.getDailyReturnPct())).append(',')
+             .append(csv(r.getCumReturnPct())).append(',').append(csv(r.getDrawdownPct())).append(',')
+             .append(csv(r.getCash())).append(',').append(csv(r.getMarketValue())).append(',')
+             .append(csv(r.getPositionPct())).append(',').append(csv(r.getSignalType())).append(',')
+             .append(csv(r.getSignalStatus())).append(',').append(csv(r.getPositionCount())).append('\n');
+        }
+        return b.toString();
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    private static double bd(BigDecimal v) {
+        return v == null ? 0 : v.doubleValue();
+    }
+
+
+    private static String csv(Object o) {
+        if (o == null) return "";
+        String s = String.valueOf(o);
+        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
+    }
+
+
+}

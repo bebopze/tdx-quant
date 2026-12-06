@@ -2,12 +2,12 @@ package com.bebopze.tdx.quant.dal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bebopze.tdx.quant.dal.entity.ObtCloseRecordDO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -40,7 +40,7 @@ public interface ObtCloseRecordMapper extends BaseMapper<ObtCloseRecordDO> {
                                         @Param("size") int size);
 
 
-    List<Map<String, Object>> listContribution(@Param("taskId") Long taskId,
+    List<OptionBsContributionDTO> listContribution(@Param("taskId") Long taskId,
                                                @Param("startDate") java.time.LocalDate startDate,
                                                @Param("endDate") java.time.LocalDate endDate);
 

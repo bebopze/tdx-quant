@@ -2,11 +2,11 @@ package com.bebopze.tdx.quant.dal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bebopze.tdx.quant.dal.entity.ObtTradeDO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -41,7 +41,7 @@ public interface ObtTradeMapper extends BaseMapper<ObtTradeDO> {
                                   @Param("size") int size);
 
 
-    List<Map<String, Object>> listSellReasons(@Param("taskId") Long taskId,
+    List<OptionBsSellReasonDTO> listSellReasons(@Param("taskId") Long taskId,
                                               @Param("startDate") java.time.LocalDate startDate,
                                               @Param("endDate") java.time.LocalDate endDate);
 

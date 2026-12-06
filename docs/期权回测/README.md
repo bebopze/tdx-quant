@@ -78,7 +78,7 @@ bash scripts/deploy/restart.sh run
 mvn dependency:build-classpath -Dmdep.outputFile=/tmp/obt-cp.txt -DincludeScope=runtime
 java -Xms2g -Xmx12g \
   -cp "target/classes:$(cat /tmp/obt-cp.txt)" \
-  com.bebopze.tdx.quant.optionbs.OptionBsCli 2017-01-01 2026-11-25 1000000
+  com.bebopze.tdx.quant.optionbs.OptionBtCli 2017-01-01 2026-11-25 1000000
 ```
 
 ---

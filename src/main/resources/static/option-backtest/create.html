@@ -137,8 +137,9 @@
                                     <div class="err">开始日期不能晚于结束日期</div>
                                 </div>
                                 <div class="field"><label>结束日期 <span class="req">*</span></label><input id="endDate"
-                                                                                                            type="date"
-                                                                                                            value="2026-11-25">
+                                                                                                            type="date">
+                                    <div class="hint" id="endDateHint">按所选标的最新共同 K 线日自动设置</div>
+                                    <div class="err">结束日期不能晚于最新 K 线日</div>
                                 </div>
                                 <div class="field"><label>初始本金 <span class="req">*</span></label>
                                     <div class="unit"><input id="capital" type="number" value="1000000" step="10000"><i>CNY</i>
@@ -436,14 +437,19 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261127n"></script>
+<script src="assets/common.js?v=20261207a"></script>
 <script>
     (function () {
         const O = window.Obt;
         const $ = s => document.querySelector(s);
         const $$ = s => Array.from(document.querySelectorAll(s));
         const CODES = ['159915', '588000', '510500', '510300', 'IM1000'];
-        const state = {underlyings: CODES.slice(), strikes: ['ITM1', 'ATM', 'OTM1', 'OTM2', 'OTM3']};
+        const state = {
+            underlyings: CODES.slice(),
+            strikes: ['ITM1', 'ATM', 'OTM1', 'OTM2', 'OTM3'],
+            latestDataEnd: null,
+            endDateTouched: false
+        };
         const META = {
             '159915': {name: '创业板ETF易方达', market: '深交所', start: '2022-09-19', contracts: 2014},
             '588000': {name: '科创50ETF华夏', market: '上交所', start: '2023-06-05', contracts: 1368},
@@ -470,8 +476,8 @@
             long: {daily: 5, add: 10, step: 5, max: 100, cash: 0, scope: 'TRIGGERED', reenter: false},
             short: {daily: 5, add: 10, step: 5, max: 100, cash: 0, scope: 'TRIGGERED', reenter: false},
             bullLong: {daily: 5, add: 10, step: 5, max: 100, cash: 0, scope: 'TRIGGERED', reenter: false},
-            bullShort: {daily: 2, add: 5, step: 5, max: 30, cash: 0, scope: 'TRIGGERED', reenter: false},
-            bearLong: {daily: 2, add: 5, step: 5, max: 30, cash: 0, scope: 'TRIGGERED', reenter: false},
+            bullShort: {daily: 1, add: 2, step: 5, max: 30, cash: 0, scope: 'TRIGGERED', reenter: false},
+            bearLong: {daily: 1, add: 2, step: 5, max: 30, cash: 0, scope: 'TRIGGERED', reenter: false},
             bearShort: {daily: 5, add: 10, step: 5, max: 100, cash: 0, scope: 'TRIGGERED', reenter: false}
         };
 
@@ -536,6 +542,7 @@
                     state.underlyings.splice(i, 1);
                 } else state.underlyings.push(code);
                 renderUnds();
+                refreshEndDateDefault(false);
                 update();
             }));
         }
@@ -549,12 +556,57 @@
                         META[code].contracts = Number(r.contractCount || META[code].contracts);
                         META[code].start = r.startDate || META[code].start;
                         if (r.underlyingName && !META[code].name) META[code].name = r.underlyingName;
+                        META[code].optionEnd = r.optionEndDate || null;
+                        META[code].underlyingEnd = r.underlyingEndDate || null;
+                        META[code].dataEnd = minDate(META[code].optionEnd, META[code].underlyingEnd);
                     }
                 });
                 renderUnds();
+                refreshEndDateDefault(true);
                 update();
             } catch (e) { /* 离线时用默认元数据 */
+                updateEndDateHint('无法获取最新 K 线日期，请刷新后重试');
+                update();
             }
+        }
+
+        function minDate(a, b) {
+            if (!a) return b || null;
+            if (!b) return a;
+            return a < b ? a : b;
+        }
+
+        function latestCommonDate() {
+            const dates = state.underlyings
+                .map(c => META[c] && META[c].dataEnd)
+                .filter(Boolean)
+                .sort();
+            return dates.length ? dates[0] : null;
+        }
+
+        function updateEndDateHint(text) {
+            const hint = $('#endDateHint');
+            if (!hint) return;
+            hint.textContent = text || (state.latestDataEnd
+                ? `最新共同 K 线日：${state.latestDataEnd}（标的 + 期权）`
+                : '按所选标的最新共同 K 线日自动设置');
+        }
+
+        function refreshEndDateDefault(force) {
+            state.latestDataEnd = latestCommonDate();
+            const ed = $('#endDate');
+            if (!ed) return;
+            if ((force || !state.endDateTouched) && state.latestDataEnd) {
+                ed.value = state.latestDataEnd;
+            }
+            updateEndDateHint();
+        }
+
+        function localIso(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
         }
 
         function valid() {
@@ -576,6 +628,17 @@
                 sf.classList.add('invalid');
                 ok = false;
             } else sf.classList.remove('invalid');
+
+            const ef = $('#endDate').closest('.field');
+            if (!ed) {
+                ef.classList.add('invalid');
+                ok = false;
+            } else if (state.latestDataEnd && ed > state.latestDataEnd) {
+                ef.classList.add('invalid');
+                ok = false;
+            } else {
+                ef.classList.remove('invalid');
+            }
             if (!state.underlyings.length) ok = false;
             const mb = +$('#minBuyDte').value, rd = +$('#rollDte').value;
             const mf = $('#minBuyDte').closest('.field');
@@ -763,11 +826,13 @@
         $('#btnAllUnd').addEventListener('click', () => {
             state.underlyings = CODES.slice();
             renderUnds();
+            refreshEndDateDefault(false);
             update();
         });
         $('#btnNoneUnd').addEventListener('click', () => {
             state.underlyings = [];
             renderUnds();
+            refreshEndDateDefault(false);
             update();
         });
         $$('.quick [data-cap]').forEach(b => b.addEventListener('click', () => {
@@ -778,16 +843,28 @@
         $$('.quick [data-range]').forEach(b => b.addEventListener('click', () => {
             $$('.quick [data-range]').forEach(x => x.classList.remove('active'));
             b.classList.add('active');
-            const end = new Date('2026-11-25');
-            if (b.dataset.range === 'all') $('#startDate').value = '2017-01-01';
-            else {
-                const d = new Date(end), y = {'1y': 1, '3y': 3, '5y': 5}[b.dataset.range];
+            const latest = state.latestDataEnd || latestCommonDate();
+            if (!latest) {
+                O.toast('暂无最新 K 线日期，无法设置快捷区间');
+                return;
+            }
+            state.endDateTouched = true;
+            $('#endDate').value = latest;
+            if (b.dataset.range === 'all') {
+                $('#startDate').value = '2017-01-01';
+            } else {
+                const d = new Date(latest + 'T00:00:00');
+                const y = {'1y': 1, '3y': 3, '5y': 5}[b.dataset.range];
                 d.setFullYear(d.getFullYear() - y);
-                $('#startDate').value = d.toISOString().slice(0, 10);
+                $('#startDate').value = localIso(d);
             }
             update();
         }));
         ['capital', 'startDate', 'endDate', 'minBuyDte', 'rollDte'].forEach(id => $('#' + id).addEventListener('input', update));
+        $('#endDate').addEventListener('input', () => {
+            state.endDateTouched = true;
+            updateEndDateHint();
+        });
         ['regimeMode', 'directionMode'].forEach(id => $('#' + id).addEventListener('change', renderBuildRules));
         $('#preset').addEventListener('change', e => {
             let vals, strikes;

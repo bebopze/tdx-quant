@@ -64,7 +64,7 @@
     </select>
 
 
-    <select id="listContribution" resultType="java.util.LinkedHashMap">
+    <select id="listContribution" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO">
         SELECT
 
         underlying_code AS underlyingCode,

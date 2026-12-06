@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
+
 /**
  * 期权 BS 回测 - Spring 装配
  *
@@ -16,10 +17,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @date 2026/11/26
  */
 @Configuration
-public class OptionBsConfig {
+public class OptionBtConfig {
+
 
     @Bean
-    public OptionBsRepository optionBsRepository(ObtTaskMapper taskMapper,
+    public OptionBtRepository optionBsRepository(ObtTaskMapper taskMapper,
                                                  ObtDailyEquityMapper equityMapper,
                                                  ObtDailyPositionMapper positionMapper,
                                                  ObtTradeMapper tradeMapper,
@@ -27,9 +29,11 @@ public class OptionBsConfig {
                                                  ObtSignalEventMapper signalMapper,
                                                  ObtTaskLogMapper logMapper,
                                                  ObtMetaMapper metaMapper) {
-        return new OptionBsRepository(taskMapper, equityMapper, positionMapper, tradeMapper,
+
+        return new OptionBtRepository(taskMapper, equityMapper, positionMapper, tradeMapper,
                                       closeMapper, signalMapper, logMapper, metaMapper);
     }
+
 
     @Bean(name = "optionBsExecutor", destroyMethod = "shutdown")
     public ExecutorService optionBsExecutor() {
@@ -41,4 +45,6 @@ public class OptionBsConfig {
         };
         return Executors.newFixedThreadPool(2, tf);
     }
+
+
 }

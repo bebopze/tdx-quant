@@ -7,21 +7,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+
 /**
- * 回测输入数据（内存）
+ * 期权回测 输入数据（内存）
+ *
+ * @author bebopze
+ * @date 2026/12/7
  */
-public class OptionBsData {
+public class OptionBtData {
+
 
     public List<LocalDate> calendar = new ArrayList<>();
-    public Map<String, OptionBsModels.Underlying> underlyings = new LinkedHashMap<>();
-    public Map<String, List<OptionBsModels.Contract>> contracts = new LinkedHashMap<>();
+    public Map<String, OptionBtModels.Underlying> underlyings = new LinkedHashMap<>();
+    public Map<String, List<OptionBtModels.Contract>> contracts = new LinkedHashMap<>();
     public TreeMap<LocalDate, Integer> statusByDate = new TreeMap<>();
+
+
     /**
-     * 大盘牛熊：1=牛市；2=熊市
+     * 大盘牛熊：1-牛市；2-熊市；
      */
     public TreeMap<LocalDate, Integer> bullBearByDate = new TreeMap<>();
-    public TreeMap<LocalDate, OptionBsModels.Signal> signalMeta = new TreeMap<>();
-    public OptionBsModels.Underlying benchmark;
+    public TreeMap<LocalDate, OptionBtModels.Signal> signalMeta = new TreeMap<>();
+    public OptionBtModels.Underlying benchmark;
     public LocalDate firstOptionDate;
     public LocalDate lastOptionDate;
+
 }

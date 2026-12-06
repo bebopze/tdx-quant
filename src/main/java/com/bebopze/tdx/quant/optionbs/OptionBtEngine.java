@@ -16,7 +16,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import static com.bebopze.tdx.quant.optionbs.OptionBsModels.*;
+import static com.bebopze.tdx.quant.optionbs.OptionBtModels.*;
 
 /**
  * 期权 BS 回测引擎（日频、收盘价成交）
@@ -27,10 +27,10 @@ import static com.bebopze.tdx.quant.optionbs.OptionBsModels.*;
  * @date 2026/11/26
  */
 @Slf4j
-public class OptionBsEngine {
+public class OptionBtEngine {
 
-    private final OptionBsParams p;
-    private final OptionBsData data;
+    private final OptionBtParams p;
+    private final OptionBtData data;
     private final Result r;
 
     private final Map<String, Position> positions = new LinkedHashMap<>();
@@ -68,7 +68,7 @@ public class OptionBsEngine {
     private String signalStatus = "IDLE";
     private Integer todaySignalType = null;
 
-    public OptionBsEngine(OptionBsParams params, OptionBsData data) {
+    public OptionBtEngine(OptionBtParams params, OptionBtData data) {
         this.p = params;
         this.data = data;
         this.r = new Result();

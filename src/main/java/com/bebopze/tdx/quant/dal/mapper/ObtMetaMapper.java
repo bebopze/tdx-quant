@@ -1,9 +1,8 @@
 package com.bebopze.tdx.quant.dal.mapper;
 
-import org.apache.ibatis.annotations.Param;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -16,6 +15,6 @@ import java.util.Map;
 public interface ObtMetaMapper {
 
 
-    List<Map<String, Object>> listUnderlyings();
+    List<OptionBsUnderlyingMetaDTO> listUnderlyings();
 
 }

@@ -1,0 +1,25 @@
+package com.bebopze.tdx.quant.common.domain.dto.obt;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.math.BigDecimal;
+
+
+/**
+ * 期权 BS 回测 - 标的收益贡献统计。
+ */
+@Data
+@Schema(name = "OptionBsContributionDTO", description = "期权BS回测-标的收益贡献")
+public class OptionBsContributionDTO {
+
+
+    @Schema(description = "标的代码")
+    private String underlyingCode;
+
+    @Schema(description = "已实现盈亏合计")
+    private BigDecimal pnl;
+
+    @Schema(description = "平仓笔数")
+    private Long cnt;
+}
