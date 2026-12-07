@@ -12,7 +12,7 @@ import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.strategy.MarketStrategy;
 import com.bebopze.tdx.quant.strategy.TopBlockStrategy;
-import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA1;
+import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategy_Random;
 import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
 import com.bebopze.tdx.quant.strategy.buy.ScoreSort;
 import com.google.common.collect.Maps;
@@ -48,7 +48,7 @@ public class BacktestBuyStrategyB3 implements BuyStrategy {
     private TopBlockStrategy topBlockStrategy;
 
     @Autowired
-    private BacktestBuyStrategyA1 backtestBuyStrategyA1;
+    private BacktestBuyStrategy_Random backtestBuyStrategyRandom;
 
 
     @Override
@@ -309,7 +309,7 @@ public class BacktestBuyStrategyB3 implements BuyStrategy {
 
 
                                    // 涨停B 特殊处理
-                                   backtestBuyStrategyA1.zt_buy(true, Sets.newHashSet(), data, tradeDate, idx, Maps.newHashMap(), buy_infoMap, stockCode, fun, klineArrDTO, extDataArrDTO, ztFlag);
+                                   backtestBuyStrategyRandom.zt_buy(true, Sets.newHashSet(), data, tradeDate, idx, Maps.newHashMap(), buy_infoMap, stockCode, fun, klineArrDTO, extDataArrDTO, ztFlag);
 
 
                                    // ----------------------------------------------------------------------------------

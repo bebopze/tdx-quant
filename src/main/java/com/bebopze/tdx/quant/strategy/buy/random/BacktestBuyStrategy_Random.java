@@ -34,7 +34,7 @@ import static com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner__TopSt
  */
 @Slf4j
 @Component
-public class BacktestBuyStrategyA1 extends AbstractBuyStrategy implements BuyStrategy {
+public class BacktestBuyStrategy_Random extends AbstractBuyStrategy implements BuyStrategy {
 
 
     @Lazy
@@ -48,14 +48,14 @@ public class BacktestBuyStrategyA1 extends AbstractBuyStrategy implements BuyStr
 
     @Override
     public String key() {
-        return "A1";
+        return "Random";
     }
 
 
     /**
      * B策略   ->   强势个股
      *
-     * @param buyConSet   B策略（随机组合 BUY策略）
+     * @param buyConSet   B策略（随机组合 BUY策略     =>     从 回测结果列表 筛选出   ->   高收益 BUY策略   ->   写入 zdy   ->   用于实盘 B策略）
      * @param data
      * @param tradeDate
      * @param buy_infoMap
