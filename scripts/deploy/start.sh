@@ -256,11 +256,31 @@ GC_LOG_OPTS=(
 )
 
 # 启动
-nohup java "${JAVA_OPTS[@]}" "${GC_LOG_OPTS[@]}" \
-    -jar "$JAR_FILE" \
-    --spring.profiles.active="$PROFILE" \
-    --server.port="$SERVER_PORT" \
-    >> "$STARTUP_LOG" 2>&1 &
+# 注意：仅使用 nohup + & 在某些终端（尤其是 macOS Terminal）关闭窗口时，
+# 进程仍可能随控制终端/进程组收到 SIGHUP/SIGTERM。
+# 这里优先使用 setsid 创建新会话；macOS 没有 setsid 时用 Python os.setsid()。
+if command -v setsid >/dev/null 2>&1; then
+    nohup setsid java "${JAVA_OPTS[@]}" "${GC_LOG_OPTS[@]}" \
+        -jar "$JAR_FILE" \
+        --spring.profiles.active="$PROFILE" \
+        --server.port="$SERVER_PORT" \
+        </dev/null >> "$STARTUP_LOG" 2>&1 &
+else
+    nohup python3 -c '
+import os, sys
+log = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+nul = os.open(os.devnull, os.O_RDONLY)
+os.dup2(nul, 0)
+os.dup2(log, 1)
+os.dup2(log, 2)
+os.setsid()
+os.execvp(sys.argv[2], sys.argv[2:])
+' "$STARTUP_LOG" java "${JAVA_OPTS[@]}" "${GC_LOG_OPTS[@]}" \
+        -jar "$JAR_FILE" \
+        --spring.profiles.active="$PROFILE" \
+        --server.port="$SERVER_PORT" \
+        </dev/null >> "$STARTUP_LOG" 2>&1 &
+fi
 
 JAVA_PID=$!
 disown $JAVA_PID 2>/dev/null || true
