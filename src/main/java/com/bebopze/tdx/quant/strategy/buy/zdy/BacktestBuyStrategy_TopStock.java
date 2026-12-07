@@ -1,10 +1,13 @@
-package com.bebopze.tdx.quant.strategy.buy;
+package com.bebopze.tdx.quant.strategy.buy.zdy;
 
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineArrDTO;
 import com.bebopze.tdx.quant.indicator.StockFun;
+import com.bebopze.tdx.quant.strategy.buy.AbstractBuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner__TopStock;
 import com.bebopze.tdx.quant.strategy.sell.BacktestSellStrategy;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
@@ -19,7 +22,7 @@ import java.util.*;
 import static com.bebopze.tdx.quant.common.constant.BuyStrategyEnum.涨停_SSF多_月多;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompareDTO;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btOpenBSDTO;
-import static com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyC.buySignalInfo;
+import static com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA2.buySignalInfo;
 
 
 /**

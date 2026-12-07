@@ -16,7 +16,7 @@ import com.bebopze.tdx.quant.indicator.BlockFun;
 import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.service.MarketService;
 import com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy;
-import com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyG;
+import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA3;
 import com.bebopze.tdx.quant.strategy.buy.BuyStrategyFactory;
 import com.bebopze.tdx.quant.strategy.TopBlockStrategy;
 import com.google.common.collect.Sets;
@@ -55,7 +55,7 @@ public class BacktestSellStrategy implements SellStrategy {
     private BuyStrategyFactory buyStrategyFactory;
 
     @Autowired
-    private BacktestBuyStrategyG backtestBuyStrategyG;
+    private BacktestBuyStrategyA3 backtestBuyStrategyA3;
 
 
     // -----------------------------------------------------------------------------------------------------------------

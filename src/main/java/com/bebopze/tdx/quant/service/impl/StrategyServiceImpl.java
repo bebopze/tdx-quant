@@ -22,7 +22,7 @@ import com.bebopze.tdx.quant.dal.entity.ConfAccountDO;
 import com.bebopze.tdx.quant.parser.writer.TdxBlockNewReaderWriter;
 import com.bebopze.tdx.quant.service.*;
 import com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy;
-import com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyD;
+import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA1;
 import com.bebopze.tdx.quant.strategy.sell.SellStrategyFactory;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
@@ -71,7 +71,7 @@ public class StrategyServiceImpl implements StrategyService {
     private AccountService accountService;
 
     @Autowired
-    private BacktestBuyStrategyD backtestBuyStrategyD;
+    private BacktestBuyStrategyA1 backtestBuyStrategyA1;
 
     @Autowired
     private BacktestStrategy backtestStrategy;
@@ -517,7 +517,7 @@ public class StrategyServiceImpl implements StrategyService {
         Map<String, String> buy_infoMap = Maps.newHashMap();
 
 
-        List<String> buy__stockCodeList = backtestBuyStrategyD.rule(topBlockStrategyEnum, buyConSet, data, tradeDate, buy_infoMap, posResp.getPosratio().doubleValue() / 2, btCompareDTO.get().getZtFlag());
+        List<String> buy__stockCodeList = backtestBuyStrategyA1.rule(topBlockStrategyEnum, buyConSet, data, tradeDate, buy_infoMap, posResp.getPosratio().doubleValue() / 2, btCompareDTO.get().getZtFlag());
 
 
         // ---------------------------------------------------------

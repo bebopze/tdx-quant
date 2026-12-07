@@ -1,4 +1,4 @@
-package com.bebopze.tdx.quant.strategy.buy;
+package com.bebopze.tdx.quant.strategy.buy.zdy;
 
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
@@ -12,6 +12,9 @@ import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.strategy.MarketStrategy;
 import com.bebopze.tdx.quant.strategy.TopBlockStrategy;
+import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA1;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.ScoreSort;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import lombok.AllArgsConstructor;
@@ -35,7 +38,7 @@ import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btOpenBSD
  */
 @Slf4j
 @Component
-public class BacktestBuyStrategyE implements BuyStrategy {
+public class BacktestBuyStrategyB3 implements BuyStrategy {
 
 
     @Autowired
@@ -45,12 +48,12 @@ public class BacktestBuyStrategyE implements BuyStrategy {
     private TopBlockStrategy topBlockStrategy;
 
     @Autowired
-    private BacktestBuyStrategyD backtestBuyStrategyD;
+    private BacktestBuyStrategyA1 backtestBuyStrategyA1;
 
 
     @Override
     public String key() {
-        return "E";
+        return "B3";
     }
 
 
@@ -306,7 +309,7 @@ public class BacktestBuyStrategyE implements BuyStrategy {
 
 
                                    // 涨停B 特殊处理
-                                   backtestBuyStrategyD.zt_buy(true, Sets.newHashSet(), data, tradeDate, idx, Maps.newHashMap(), buy_infoMap, stockCode, fun, klineArrDTO, extDataArrDTO, ztFlag);
+                                   backtestBuyStrategyA1.zt_buy(true, Sets.newHashSet(), data, tradeDate, idx, Maps.newHashMap(), buy_infoMap, stockCode, fun, klineArrDTO, extDataArrDTO, ztFlag);
 
 
                                    // ----------------------------------------------------------------------------------

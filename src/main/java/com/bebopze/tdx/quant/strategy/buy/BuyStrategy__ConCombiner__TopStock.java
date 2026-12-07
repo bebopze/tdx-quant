@@ -184,7 +184,7 @@ public class BuyStrategy__ConCombiner__TopStock {
         Map<String, Boolean> conMap = ConvertStockExtData.toBooleanMap(dto);
 
         // C_MA_偏离率/H_MA_偏离率
-        Map<String, Boolean> c_ma__conMap = C_MA(dto);
+        Map<String, Boolean> C_MA_偏离率__conMap = C_MA_偏离率(dto);
 
         // 中期涨幅
         Map<String, Boolean> 中期涨幅__conMap = 中期涨幅(dto);
@@ -196,7 +196,7 @@ public class BuyStrategy__ConCombiner__TopStock {
         Map<String, Boolean> 支撑线__conMap = 支撑线(dto);
 
 
-        conMap.putAll(c_ma__conMap);
+        conMap.putAll(C_MA_偏离率__conMap);
         conMap.putAll(中期涨幅__conMap);
         conMap.putAll(N日涨幅__conMap);
         conMap.putAll(支撑线__conMap);
@@ -207,7 +207,7 @@ public class BuyStrategy__ConCombiner__TopStock {
 
 
     @SneakyThrows
-    private static Map<String, Boolean> C_MA(ExtDataDTO dto) {
+    private static Map<String, Boolean> C_MA_偏离率(ExtDataDTO dto) {
         // C_MA_偏离率/H_MA_偏离率
         Map<String, Boolean> map = Maps.newHashMap();
         if (dto == null) {
@@ -227,6 +227,7 @@ public class BuyStrategy__ConCombiner__TopStock {
 
             field.setAccessible(true);
             Double value = (Double) field.get(dto);
+            value = Math.abs(value);
 
 
             // key：C_MA_偏离率/H_MA_偏离率     5/10/20/30/50/60/100/120/150/200/250

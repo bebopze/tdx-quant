@@ -1,4 +1,4 @@
-package com.bebopze.tdx.quant.strategy.buy;
+package com.bebopze.tdx.quant.strategy.buy.random;
 
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
@@ -11,6 +11,10 @@ import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.strategy.MarketStrategy;
 import com.bebopze.tdx.quant.strategy.TopBlockStrategy;
+import com.bebopze.tdx.quant.strategy.buy.AbstractBuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner;
+import com.bebopze.tdx.quant.strategy.buy.ScoreSort;
 import com.bebopze.tdx.quant.strategy.sell.BacktestSellStrategy;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
@@ -25,7 +29,7 @@ import java.util.*;
 import static com.bebopze.tdx.quant.common.constant.BuyStrategyEnum.涨停_SSF多_月多;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompareDTO;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btOpenBSDTO;
-import static com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyC.buySignalInfo;
+import static com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA2.buySignalInfo;
 
 
 /**
@@ -36,7 +40,8 @@ import static com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyC.buySignalI
  */
 @Slf4j
 @Component
-public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStrategy {
+@Deprecated
+public class BacktestBuyStrategyA3 extends AbstractBuyStrategy implements BuyStrategy {
 
 
     @Autowired
@@ -50,12 +55,12 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
     private BacktestSellStrategy backtestSellStrategy;
 
     @Autowired
-    private BacktestBuyStrategyD backtestBuyStrategyD;
+    private BacktestBuyStrategyA1 backtestBuyStrategyA1;
 
 
     @Override
     public String key() {
-        return "G";
+        return "A3";
     }
 
 
@@ -71,6 +76,7 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
      * @param ztFlag               是否涨停（打板）
      * @return
      */
+    @Deprecated
     @TotalTime
     @Override
     public List<String> rule(TopBlockStrategyEnum topBlockStrategyEnum,
@@ -139,7 +145,7 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
 
         // 按照 规则打分 -> sort
         long start_5 = System.currentTimeMillis();
-        List<String> sort__stockCodeList = ScoreSort.scoreSort__AMO(inTopBlock__stockCodeSet, data, tradeDate, btCompareDTO.get().getScoreSortN());
+        List<String> sort__stockCodeList = ScoreSort.scoreSort__AMO_RPS(inTopBlock__stockCodeSet, data, tradeDate, btCompareDTO.get().getScoreSortN());
         log.info("BacktestBuyStrategyG - scoreSort     >>>     totalTime : {}", DateTimeUtil.formatNow2Hms(start_5));
 
 
@@ -226,7 +232,7 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
 
 
             // B   +   anyMatch__buyStrategy          // ❌❌❌ 年收益率 从100%  ->  10% ❌❌❌（废弃！）
-            signal_B = backtestBuyStrategyD.anyMatch__buyStrategy(signal_B, extDataDTO);
+            signal_B = backtestBuyStrategyA1.anyMatch__buyStrategy(signal_B, extDataDTO);
 
 
             // ---------------------------------------------------------------------------------------------------------
@@ -282,14 +288,6 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
 
         // -------------------------------------------------------------------------------------------------------------
 
-
-        // double 中期涨幅 = extDataArrDTO.中期涨幅N20[idx];
-        // int 趋势支撑线 = extDataArrDTO.趋势支撑线[idx];
-
-
-        // boolean 高位爆量上影大阴 = extDataArrDTO.高位爆量上影大阴[idx];
-
-
         // -------------------------------------------------------------------------------------------------------------
 
 
@@ -297,37 +295,6 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
 
 
         // -------------------------------------------------------------------------------------------------------------
-
-
-//        boolean XZZB = extDataArrDTO.XZZB[idx];
-//
-//
-//        boolean SSF多 = extDataArrDTO.SSF多[idx];
-//        boolean MA20多 = extDataArrDTO.MA20多[idx];
-//
-//
-//        boolean N60日新高 = extDataArrDTO.N60日新高[idx];
-//        boolean N100日新高 = extDataArrDTO.N100日新高[idx];
-//        boolean 历史新高 = extDataArrDTO.历史新高[idx];
-//
-//
-//        boolean 百日新高 = extDataArrDTO.百日新高[idx];
-//
-//
-//        boolean 月多 = extDataArrDTO.月多[idx];
-//        boolean 均线预萌出 = extDataArrDTO.均线预萌出[idx];
-//        boolean 均线萌出 = extDataArrDTO.均线萌出[idx];
-//        boolean 小均线多头 = extDataArrDTO.小均线多头[idx];
-//        boolean 大均线多头 = extDataArrDTO.大均线多头[idx];
-//        boolean 均线大多头 = extDataArrDTO.均线大多头[idx];
-//        boolean 均线极多头 = extDataArrDTO.均线极多头[idx];
-//
-//
-//        boolean RPS红 = extDataArrDTO.RPS红[idx];
-//        boolean RPS一线红 = extDataArrDTO.RPS一线红[idx];
-//        boolean RPS双线红 = extDataArrDTO.RPS双线红[idx];
-//        boolean RPS三线红 = extDataArrDTO.RPS三线红[idx];
-
 
         // -------------------------------------------------------------------------------------------------------------
 
@@ -348,40 +315,6 @@ public class BacktestBuyStrategyG extends AbstractBuyStrategy implements BuyStra
 
 
         // -------------------------------------------------------------------------------------------------------------
-
-
-//        Map<String, Boolean> conMap = Maps.newHashMap();
-//
-//
-//        conMap.put("XZZB", XZZB);
-//
-//
-//        conMap.put("SSF多", SSF多);
-//        conMap.put("MA20多", MA20多);
-//
-//
-//        conMap.put("N60日新高", N60日新高);
-//        conMap.put("N100日新高", N100日新高);
-//        conMap.put("历史新高", 历史新高);
-//
-//
-//        conMap.put("百日新高", 百日新高);
-//
-//
-//        conMap.put("月多", 月多);
-//        conMap.put("均线预萌出", 均线预萌出);
-//        conMap.put("均线萌出", 均线萌出);
-//        conMap.put("小均线多头", 小均线多头);
-//        conMap.put("大均线多头", 大均线多头);
-//        conMap.put("均线大多头", 均线大多头);
-//        conMap.put("均线极多头", 均线极多头);
-//
-//
-//        conMap.put("RPS红", RPS红);
-//        conMap.put("RPS一线红", RPS一线红);
-//        conMap.put("RPS双线红", RPS双线红);
-//        conMap.put("RPS三线红", RPS三线红);
-
 
         // -------------------------------------------------------------------------------------------------------------
 

@@ -1,9 +1,12 @@
-package com.bebopze.tdx.quant.strategy.buy;
+package com.bebopze.tdx.quant.strategy.buy.random;
 
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineArrDTO;
 import com.bebopze.tdx.quant.indicator.StockFun;
+import com.bebopze.tdx.quant.strategy.buy.AbstractBuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
@@ -24,25 +27,27 @@ import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompare
  */
 @Slf4j
 @Component
-public class BacktestBuyStrategyC extends AbstractBuyStrategy implements BuyStrategy {
+@Deprecated
+public class BacktestBuyStrategyA2 extends AbstractBuyStrategy implements BuyStrategy {
 
 
     @Override
     public String key() {
-        return "C";
+        return "A2";
     }
 
 
     /**
      * B策略   ->   强势个股
      *
-     * @param buyConSet   B策略
+     * @param buyConSet   B策略（随机组合 BUY策略）
      * @param data
      * @param tradeDate
      * @param buy_infoMap
      * @param ztFlag      个股是否涨停： true-是；false-否（默认）；null-不过滤；
      * @return
      */
+    @Deprecated
     @Override
     public Set<String> buy__topStock__codeSet(Set<String> buyConSet,
                                               BacktestCache data,

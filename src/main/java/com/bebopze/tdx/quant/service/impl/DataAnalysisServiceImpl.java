@@ -22,7 +22,7 @@ import com.bebopze.tdx.quant.indicator.StockFun;
 import com.bebopze.tdx.quant.service.DataAnalysisService;
 import com.bebopze.tdx.quant.service.InitDataService;
 import com.bebopze.tdx.quant.strategy.backtest.TradePairStat;
-import com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategyD;
+import com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA1;
 import com.bebopze.tdx.quant.strategy.sell.SellStrategyFactory;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -69,7 +69,7 @@ public class DataAnalysisServiceImpl implements DataAnalysisService {
     private IBaseBlockRelaStockService baseBlockRelaStockService;
 
     @Autowired
-    private BacktestBuyStrategyD backtestBuyStrategyD;
+    private BacktestBuyStrategyA1 backtestBuyStrategyA1;
 
     @Autowired
     private SellStrategyFactory sellStrategyFactory;
@@ -794,7 +794,7 @@ public class DataAnalysisServiceImpl implements DataAnalysisService {
 
 
             // BS策略
-            List<String> today__buy__stockCodeList = backtestBuyStrategyD.rule(topBlockStrategyEnum, buyConSet, data, tradeDate, buy_infoMap, posRate, ztFlag);
+            List<String> today__buy__stockCodeList = backtestBuyStrategyA1.rule(topBlockStrategyEnum, buyConSet, data, tradeDate, buy_infoMap, posRate, ztFlag);
 
             log.info("B策略     >>>     [{}] , topBlockStrategyEnum : {} , size : {} , buy__stockCodeList : {} , buy_infoMap : {}",
                      tradeDate, topBlockStrategyEnum, today__buy__stockCodeList.size(), JSON.toJSONString(today__buy__stockCodeList), JSON.toJSONString(buy_infoMap));

@@ -1,9 +1,11 @@
-package com.bebopze.tdx.quant.strategy.buy;
+package com.bebopze.tdx.quant.strategy.buy.zdy;
 
 import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.indicator.StockFun;
+import com.bebopze.tdx.quant.strategy.buy.AbstractBuyStrategy;
+import com.bebopze.tdx.quant.strategy.buy.BuyStrategy;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
@@ -16,26 +18,26 @@ import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompare
 
 
 /**
- * 回测 - B策略
+ * 回测 - B策略（自定义 固定BUY策略）
  *
  * @author: bebopze
  * @date: 2025/5/30
  */
 @Slf4j
 @Component
-public class BacktestBuyStrategyA extends AbstractBuyStrategy implements BuyStrategy {
+public class BacktestBuyStrategyB1 extends AbstractBuyStrategy implements BuyStrategy {
 
 
     @Override
     public String key() {
-        return "A";
+        return "B1";
     }
 
 
     /**
-     * B策略   ->   强势个股
+     * 自定义 B策略   ->   强势个股A
      *
-     * @param buyConSet   B策略
+     * @param buyConSet   B策略（自定义 固定BUY策略   ->   此时，此参数 不生效）
      * @param data
      * @param tradeDate
      * @param buy_infoMap

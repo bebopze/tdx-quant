@@ -8,9 +8,8 @@ import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
-import com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO;
 import com.bebopze.tdx.quant.indicator.StockFun;
-import com.bebopze.tdx.quant.strategy.buy.BacktestBuyStrategy_WPG;
+import com.bebopze.tdx.quant.strategy.buy.zdy.BacktestBuyStrategy_WPG;
 import com.google.common.collect.Maps;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +19,6 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.*;
 
 
 /**
