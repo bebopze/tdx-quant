@@ -145,7 +145,7 @@ public class BacktestCompareDTO {
      * B策略：A/B/C/D/E/F
      */
     @JSONField(serialize = false)
-    private transient String buyStrategyKey = "D";
+    private transient String buyStrategyKey = "Random";
 
     /**
      * S策略：A/B/C/D/E/F
