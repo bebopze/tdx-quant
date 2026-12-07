@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.strategy.buy;
 
+import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.convert.ConvertStockExtData;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataDTO;
 import com.bebopze.tdx.quant.common.util.MybatisPlusUtil;
@@ -541,6 +542,66 @@ public class BuyStrategy__ConCombiner__TopStock {
 
 
         return map;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    /**
+     * buySignalInfo
+     *
+     * @param buy_infoMap
+     * @param stockCode
+     * @param data
+     * @param idx
+     * @param conMap
+     */
+    public static void buySignalInfo(Map<String, String> buy_infoMap,
+                                     String stockCode,
+                                     BacktestCache data,
+                                     Integer idx,
+                                     Map<String, Boolean> conMap) {
+
+
+        // 动态收集所有为 true 的信号名称，按固定顺序拼接
+        List<String> signalInfoList = Lists.newArrayList();
+
+
+        // ---------------------------------------------------------------------------
+
+
+        // 行业板块
+        String pthyLv2 = data.getPthyLv2(stockCode);
+        String getYjhyLv1 = data.getYjhyLv1(stockCode);
+        signalInfoList.add(pthyLv2);
+        signalInfoList.add(getYjhyLv1 + "|");
+
+
+        // ---------------------------------------------------------------------------
+
+        // conList
+        conMap.forEach((k, v) -> {
+
+            // "N60日新高" - true/false
+
+            if (v) {
+                signalInfoList.add(k);
+            }
+        });
+
+
+        // ---------------------------------------------------------------------------
+
+
+        signalInfoList.add("|idx-" + idx);
+
+
+        // ---------------------------------------------------------------------------
+
+
+        // stockCode - infoList
+        buy_infoMap.put(stockCode, String.join(",", signalInfoList));
     }
 
 

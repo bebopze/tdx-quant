@@ -23,7 +23,7 @@ import java.util.*;
 import static com.bebopze.tdx.quant.common.constant.BuyStrategyEnum.涨停_SSF多_月多;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompareDTO;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btOpenBSDTO;
-import static com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA2.buySignalInfo;
+import static com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner__TopStock.buySignalInfo;
 
 
 /**
@@ -277,13 +277,6 @@ public class BacktestBuyStrategyA1 extends AbstractBuyStrategy implements BuyStr
         conMap.put("上MA250", 上MA250);
 
 
-        // -------------------------- 低吸（convertExtDataDTO 已存在）-----------------------------------------------------
-
-
-//        double C_SSF_偏离率 = extDataArrDTO.C_SSF_偏离率[idx];
-//        conMap.put("C_SSF_偏离率<5", Math.abs(C_SSF_偏离率) < 5);
-
-
         // ------------------------------------------- 低吸 -------------------------------------------------------------
 
 
@@ -293,27 +286,6 @@ public class BacktestBuyStrategyA1 extends AbstractBuyStrategy implements BuyStr
         conMap.put("C_短期MA_偏离率<5", Math.abs(C_短期MA_偏离率) < 5);
         conMap.put("C_中期MA_偏离率<5", Math.abs(C_中期MA_偏离率) < 5);
         conMap.put("C_长期MA_偏离率<5", Math.abs(C_长期MA_偏离率) < 5);
-
-
-//        int 短期支撑线 = extDataDTO.get短期支撑线();
-//        int 中期支撑线 = extDataDTO.get中期支撑线();
-//        int 长期支撑线 = extDataDTO.get长期支撑线();
-//
-//        conMap.put("短期支撑线", 短期支撑线);
-//        conMap.put("中期支撑线", 中期支撑线);
-//        conMap.put("长期支撑线", 长期支撑线);
-
-
-        // -------------------------- 低吸（convertExtDataDTO 已存在）-----------------------------------------------------
-
-
-//        conMap.put("C_MA5_偏离率<5", Math.abs(extDataArrDTO.C_MA5_偏离率[idx]) < 5);
-//        conMap.put("C_MA10_偏离率<5", Math.abs(extDataArrDTO.C_MA10_偏离率[idx]) < 5);
-//        conMap.put("C_MA20_偏离率<5", Math.abs(extDataArrDTO.C_MA20_偏离率[idx]) < 5);
-//        conMap.put("C_MA30_偏离率<5", Math.abs(extDataArrDTO.C_MA30_偏离率[idx]) < 5);
-//        conMap.put("C_MA50_偏离率<5", Math.abs(extDataArrDTO.C_MA50_偏离率[idx]) < 5);
-//        conMap.put("C_MA60_偏离率<5", Math.abs(extDataArrDTO.C_MA60_偏离率[idx]) < 5);
-//        conMap.put("C_MA100_偏离率<5", Math.abs(extDataArrDTO.C_MA100_偏离率[idx]) < 5);
 
 
         // ------------------------------------------- 限高 -------------------------------------------------------------

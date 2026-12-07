@@ -22,7 +22,7 @@ import java.util.*;
 import static com.bebopze.tdx.quant.common.constant.BuyStrategyEnum.涨停_SSF多_月多;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btCompareDTO;
 import static com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy.btOpenBSDTO;
-import static com.bebopze.tdx.quant.strategy.buy.random.BacktestBuyStrategyA2.buySignalInfo;
+import static com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner__TopStock.buySignalInfo;
 
 
 /**
