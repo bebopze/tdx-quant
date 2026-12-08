@@ -1528,6 +1528,23 @@
             text-overflow: ellipsis
         }
 
+        .quote-stats .qs .sub {
+            font-family: var(--mono);
+            font-size: 10.5px;
+            margin-top: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .quote-stats .qs .sub.up {
+            color: var(--up)
+        }
+
+        .quote-stats .qs .sub.down {
+            color: var(--down)
+        }
+
         .book-grid {
             display: grid;
             grid-template-columns:1fr 1fr;
@@ -4060,7 +4077,9 @@
             sale1: toNum(pick(fq, 'sale1')),
             time: String(pick(rq, 'time', '')),
             dateTime: String(pick(rq, 'dateTime', '')),
-            prevClose: toNum(pick(fq, 'yesClosePrice')),
+            prevClose: toNum(pick(rq, 'prevClose')) !== null
+                ? toNum(pick(rq, 'prevClose'))
+                : toNum(pick(fq, 'yesClosePrice')),
         };
     }
 
@@ -4163,6 +4182,14 @@
             open: toNum(pick(rq, 'open')),
             high: toNum(pick(rq, 'high')),
             low: toNum(pick(rq, 'low')),
+            openZd: toNum(pick(rq, 'openZd')),
+            highZd: toNum(pick(rq, 'highZd')),
+            lowZd: toNum(pick(rq, 'lowZd')),
+            closeZd: toNum(pick(rq, 'closeZd')),
+            openPct: toNum(pick(rq, 'openPct')),
+            highPct: toNum(pick(rq, 'highPct')),
+            lowPct: toNum(pick(rq, 'lowPct')),
+            closePct: toNum(pick(rq, 'closePct')),
             current: toNum(pick(rq, 'currentPrice')),
             change: toNum(pick(rq, 'zd')),
             changePct: toNum(pick(rq, 'zdf')),
@@ -4968,17 +4995,27 @@
                 }),
                 el('div', {class: 'hint', text: `快照时间 ${q.dateTime || fmtDateTime(q.date, q.time)}`})));
 
-        const stat = (k, v, cls) => el('div', {class: 'qs'},
+        const pctText = (v) => v === null || v === undefined ? '—' : fmtSignedPct(v, 2);
+        const pctCls = (v) => v === null || v === undefined || v === 0 ? '' : (v > 0 ? 'up' : 'down');
+        const ohlcSub = (zd, pct, fallbackZd) => {
+            const amount = zd === null || zd === undefined ? fallbackZd : zd;
+            if ((amount === null || amount === undefined) && (pct === null || pct === undefined)) return '—';
+            const amountText = amount === null || amount === undefined ? '—' : fmt.signed(amount, 4);
+            return `${amountText} / ${pctText(pct)}`;
+        };
+        const stat = (k, v, cls, sub, subCls) => el('div', {class: 'qs'},
             el('div', {class: 'k', text: k}),
-            el('div', {class: 'v ' + (cls || ''), text: v}));
+            el('div', {class: 'v ' + (cls || ''), text: v}),
+            sub ? el('div', {class: 'sub ' + (subCls || ''), text: sub}) : null);
 
         const stats = el('div', {class: 'quote-stats'},
-            stat('最新价', fmt.price(q.current), changeCls),
-            stat('涨跌额', fmt.signed(q.change, 4), changeCls),
-            stat('涨跌幅', fmt.pct(q.changePct, 2), changeCls),
-            stat('开盘', fmt.price(q.open)),
-            stat('最高', fmt.price(q.high)),
-            stat('最低', fmt.price(q.low)),
+            // stat('最新价', fmt.price(q.current), changeCls),
+            // stat('涨跌额', fmt.signed(q.change, 4), changeCls),
+            // stat('涨跌幅', fmt.pct(q.changePct, 2), changeCls),
+            stat('开盘', fmt.price(q.open), '', ohlcSub(q.openZd, q.openPct), pctCls(q.openPct)),
+            stat('最高', fmt.price(q.high), '', ohlcSub(q.highZd, q.highPct), pctCls(q.highPct)),
+            stat('最低', fmt.price(q.low), '', ohlcSub(q.lowZd, q.lowPct), pctCls(q.lowPct)),
+            stat('最新价', fmt.price(q.current), '', ohlcSub(q.closeZd, q.closePct, q.change), pctCls(q.closePct)),
             stat('昨收', fmt.price(q.prevClose)),
             stat('涨停', fmt.price(q.top)),
             stat('跌停', fmt.price(q.bottom)),

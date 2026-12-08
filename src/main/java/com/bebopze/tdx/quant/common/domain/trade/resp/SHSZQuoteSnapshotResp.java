@@ -333,6 +333,68 @@ public class SHSZQuoteSnapshotResp implements Serializable {
         private String currentPriceE;
 
 
+        // ---------------------------------------- 自定义字段（pct）
+
+
+        // 昨日-收盘价
+        private double prevClose;
+
+
+        // 涨跌额
+        private double openZd;
+        private double highZd;
+        private double lowZd;
+        private double closeZd;
+
+
+        // 涨跌幅（%）
+        private double openPct;
+        private double highPct;
+        private double lowPct;
+        private double closePct;
+
+
+        public double getPrevClose() {
+            if (Double.isNaN(prevClose) || prevClose == 0) {
+                prevClose = currentPrice - zd;
+            }
+            return prevClose;
+        }
+
+        public double getOpenZd() {
+            return NumUtil.of(open - getPrevClose());
+        }
+
+        public double getHighZd() {
+            return NumUtil.of(high - getPrevClose());
+        }
+
+        public double getLowZd() {
+            return NumUtil.of(low - getPrevClose());
+        }
+
+        public double getCloseZd() {
+            return NumUtil.of(currentPrice - getPrevClose());
+        }
+
+
+        public double getOpenPct() {
+            return NumUtil.of(open / getPrevClose() * 100 - 100);
+        }
+
+        public double getHighPct() {
+            return NumUtil.of(high / getPrevClose() * 100 - 100);
+        }
+
+        public double getLowPct() {
+            return NumUtil.of(low / getPrevClose() * 100 - 100);
+        }
+
+        public double getClosePct() {
+            return NumUtil.of(currentPrice / getPrevClose() * 100 - 100);
+        }
+
+
         // ---------------------------------------- convert
 
 
@@ -367,7 +429,6 @@ public class SHSZQuoteSnapshotResp implements Serializable {
         }
 
         public LocalDateTime getDateTime() {
-
             LocalDate _date = LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE);
             LocalTime _time = LocalTime.parse(time);
 
@@ -389,11 +450,11 @@ public class SHSZQuoteSnapshotResp implements Serializable {
     @Data
     public static class PricelimitDTO implements Serializable {
 
-
         // 价格上限   （ C x 1.02 ）
         private double upper;
         // 价格下限   （ C x 0.98 ）
         private double lower;
     }
+
 
 }
