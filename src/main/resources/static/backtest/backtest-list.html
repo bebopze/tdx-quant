@@ -136,6 +136,48 @@
             padding: 0.25rem 0.25rem;
             border-bottom: 2px solid #dee2e6; /* 与表头分隔 */
         }
+
+        .factor-stats-card {
+            border: 1px solid #dbe4f0;
+            box-shadow: 0 4px 16px rgba(31, 56, 88, .06);
+        }
+
+        .factor-stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1f4e79;
+            line-height: 1.2;
+        }
+
+        .factor-stat-label {
+            font-size: 11px;
+            color: #6b7c93;
+            margin-bottom: 2px;
+        }
+
+        .factor-frequency {
+            display: inline-block;
+            min-width: 56px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: #e8f2ff;
+            color: #146c94;
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .factor-row-bar {
+            height: 5px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            min-width: 2px;
+        }
+
+        .factor-task-id {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            color: #64748b;
+        }
     </style>
 </head>
 <body>
@@ -273,6 +315,47 @@
             </div>
         </div>
     </form>
+
+    <!-- TOP-N 因子统计 -->
+    <div class="card factor-stats-card mb-3" id="factorStatsCard">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>TOP-N B策略因子统计</strong>
+                <span class="text-muted small ms-2" id="factorStatsSubtitle">按结束净值倒序，统计 buyStrategy 中 ext_data 出现频率</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label for="statsTopN" class="small mb-0">TOP-N</label>
+                <input type="number" class="form-control form-control-sm" id="statsTopN"
+                       value="30" min="1" max="500" style="width:80px">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadFactorStats()">
+                    统计
+                </button>
+            </div>
+        </div>
+        <div class="card-body py-2" id="factorStatsBody">
+            <div class="text-muted small" id="factorStatsEmpty">点击“统计”查看当前批次 TOP-N 因子频率</div>
+            <div id="factorStatsContent" style="display:none">
+                <div class="row g-2 mb-3" id="factorSummary"></div>
+                <div class="table-responsive" style="max-height: 360px;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th style="width:48px">#</th>
+                            <th>ext_data 因子</th>
+                            <th class="text-end">出现次数</th>
+                            <th class="text-end">出现频率</th>
+                            <th class="text-end">平均净值</th>
+                            <th class="text-end">最高净值</th>
+                            <th class="text-end">平均收益%</th>
+                            <th>任务ID（示例）</th>
+                        </tr>
+                        </thead>
+                        <tbody id="factorStatsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- 排序信息面板 -->
     <div class="sort-info-panel" id="sortInfoPanel" style="display: none;">
@@ -600,7 +683,8 @@
 
 <script>
     let originalData = [];
-    let sortFields = []; // [{key: 'id', dir: 'asc'}, ...]
+    // 默认按结束净值倒序；点击任意表头仍可切换排序字段/方向
+    let sortFields = [{key: 'finalNav', dir: 'desc'}];
 
 
     let today = todayStr();
@@ -775,6 +859,106 @@
     }
 
 
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function factorStatCard(label, value, suffix) {
+        return `<div class="col-6 col-md-3 col-xl-2">
+            <div class="stat-card border rounded p-2 h-100">
+                <div class="factor-stat-label">${escapeHtml(label)}</div>
+                <div class="factor-stat-value">${escapeHtml(value)}${suffix ? `<small class="text-muted fs-6">${escapeHtml(suffix)}</small>` : ''}</div>
+            </div>
+        </div>`;
+    }
+
+    function loadFactorStats() {
+        const topNInput = document.getElementById('statsTopN');
+        let topN = parseInt(topNInput.value, 10);
+        if (!Number.isFinite(topN) || topN < 1) topN = 30;
+        topN = Math.min(topN, 500);
+        topNInput.value = topN;
+
+        const taskId = document.getElementById('taskId').value || '';
+        const batchNoList = document.getElementById('batchNoList').value || '';
+        const favoriteFlag = document.getElementById('favoriteFlag').value || '';
+        const startCreateTime = formatDateTimeLocal(document.getElementById('startCreateTime').value);
+        const endCreateTime = formatDateTimeLocal(document.getElementById('endCreateTime').value);
+
+        const query = new URLSearchParams({
+            taskId,
+            batchNoList,
+            favoriteFlag,
+            startCreateTime,
+            endCreateTime,
+            topN: String(topN),
+            sortBy: 'finalNav',
+            sortDir: 'desc'
+        });
+
+        const subtitle = document.getElementById('factorStatsSubtitle');
+        subtitle.textContent = '查询中…';
+
+        ApiUtils.fetch('/api/backtest/task/statistics?' + query.toString())
+            .then(res => res.json())
+            .then(res => {
+                if (!res.success) throw new Error(res.msg || '统计失败');
+                renderFactorStats(res.data || {});
+            })
+            .catch(err => {
+                document.getElementById('factorStatsEmpty').style.display = '';
+                document.getElementById('factorStatsEmpty').textContent = '统计失败：' + (err.message || err);
+                document.getElementById('factorStatsContent').style.display = 'none';
+                subtitle.textContent = '统计失败';
+            });
+    }
+
+    function renderFactorStats(data) {
+        const summary = data.summary || {};
+        const tasks = data.tasks || [];
+        const factors = data.factorStats || [];
+        const matched = data.matchedCount || 0;
+        const sampled = data.sampledCount || 0;
+
+        document.getElementById('factorStatsEmpty').style.display = factors.length ? 'none' : '';
+        document.getElementById('factorStatsEmpty').textContent = factors.length ? '' : '当前条件下没有可统计的因子';
+        document.getElementById('factorStatsContent').style.display = factors.length ? '' : 'none';
+        document.getElementById('factorStatsSubtitle').textContent =
+            `批次 ${data.batchNoList && data.batchNoList.length ? data.batchNoList.join(',') : '全部'} · 匹配 ${matched} 条 · 样本 ${sampled} 条 · 排序 ${data.sortBy || 'finalNav'} ${data.sortDir || 'desc'}`;
+
+        document.getElementById('factorSummary').innerHTML = [
+            factorStatCard('匹配任务', matched, '条'),
+            factorStatCard('统计样本', sampled, '条'),
+            factorStatCard('平均结束净值', summary.avgFinalNav ?? '—', ''),
+            factorStatCard('最高结束净值', summary.maxFinalNav ?? '—', ''),
+            factorStatCard('平均总收益', summary.avgTotalReturnPct ?? '—', '%'),
+            factorStatCard('平均胜率', summary.avgWinPct ?? '—', '%'),
+            factorStatCard('平均最大回撤', summary.avgMaxDrawdownPct ?? '—', '%'),
+            factorStatCard('平均夏普', summary.avgSharpeRatio ?? '—', '')
+        ].join('');
+
+        const tbody = document.getElementById('factorStatsTable');
+        tbody.innerHTML = factors.map((f, i) => {
+            const freq = Number(f.frequencyPct || 0);
+            const ids = (f.taskIds || []).join(', ');
+            return `<tr>
+                <td class="text-muted">${i + 1}</td>
+                <td><strong>${escapeHtml(f.factor)}</strong></td>
+                <td class="text-end">${escapeHtml(f.count)}</td>
+                <td class="text-end"><span class="factor-frequency">${freq.toFixed(2)}%</span></td>
+                <td class="text-end">${escapeHtml(f.avgFinalNav ?? '—')}</td>
+                <td class="text-end">${escapeHtml(f.maxFinalNav ?? '—')}</td>
+                <td class="text-end">${escapeHtml(f.avgTotalReturnPct ?? '—')}</td>
+                <td class="factor-task-id" title="${escapeHtml(ids)}">${escapeHtml(ids || '—')}</td>
+            </tr>`;
+        }).join('');
+    }
+
     function loadTasks() {
         const taskId = document.getElementById('taskId').value;
         const batchNoList = document.getElementById('batchNoList').value;
@@ -799,6 +983,7 @@
                 }
                 originalData = data.data;
                 applyFiltersAndRender(); // 加载数据后先过滤再排序渲染
+                loadFactorStats();
             });
     }
 
@@ -1515,6 +1700,13 @@
             const element = document.getElementById(fieldId);
             if (element) {
                 element.addEventListener('blur', applyFiltersAndRender);
+            }
+        });
+
+        document.getElementById('statsTopN').addEventListener('keypress', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                loadFactorStats();
             }
         });
 

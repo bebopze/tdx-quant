@@ -727,7 +727,7 @@ public class StockFun {
     public boolean[] 百日新高(int N) {
 
 
-        // COUNT(N日新高(100), 5)   AND   SSF多.SSF多   AND   C/HHV(C, 5)>0.9;   {近5日创 100日新高 + 未大幅回落};
+        // COUNT(N日新高(100), 5)   AND   （SSF多||MA20多）   AND   C/HHV(C, 5)>0.9;   {近5日创 100日新高 + 未大幅回落};
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -737,8 +737,8 @@ public class StockFun {
         boolean[] con_1 = int2Bool(COUNT(N日新高(N), 5)); // 近5日
 
 
-        // SSF多
-        boolean[] con_2 = SSF多();
+        // SSF多  ||  MA20多
+        boolean[] con_2 = con_or(SSF多(), MA多(20));
 
 
         // 未大幅回落（5日 最大跌幅 > -10%）

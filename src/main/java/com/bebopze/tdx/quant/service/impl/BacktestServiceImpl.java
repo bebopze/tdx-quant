@@ -4,7 +4,12 @@ import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.constant.ThreadPoolType;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestAnalysisDTO;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestFactorStatDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestStatisticsSummaryDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestTaskStatisticsDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.MaxDrawdownPctDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
@@ -25,10 +30,14 @@ import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner;
 import com.bebopze.tdx.quant.strategy.buy.QuantConditionCombiner;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import org.apache.commons.lang3.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
+
+import java.lang.reflect.Field;
+import java.math.RoundingMode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -465,9 +474,226 @@ public class BacktestServiceImpl implements BacktestService {
                                    List<Integer> batchNoList,
                                    Integer favoriteFlag,
                                    LocalDateTime startCreateTime,
-                                   LocalDateTime endCreateTime) {
+                                   LocalDateTime endCreateTime,
+                                   String sortBy,
+                                   String sortDir) {
 
-        return btTaskService.listByTaskId(taskId, batchNoList, favoriteFlag, startCreateTime, endCreateTime);
+        List<BtTaskDO> rows = new ArrayList<>(btTaskService.listByTaskId(taskId, batchNoList, favoriteFlag,
+                                                                         startCreateTime, endCreateTime));
+        rows.sort(taskComparator(sortBy, sortDir));
+        return rows;
+    }
+
+
+    @Override
+    public BacktestTaskStatisticsDTO statisticsTask(Long taskId,
+                                                    List<Integer> batchNoList,
+                                                    Integer favoriteFlag,
+                                                    LocalDateTime startCreateTime,
+                                                    LocalDateTime endCreateTime,
+                                                    Integer topN,
+                                                    String sortBy,
+                                                    String sortDir) {
+
+        int limit = topN == null ? 30 : Math.max(1, Math.min(500, topN));
+        String actualSortBy = StringUtils.isBlank(sortBy) ? "finalNav" : sortBy.trim();
+        String actualSortDir = "asc".equalsIgnoreCase(sortDir) ? "asc" : "desc";
+
+        List<BtTaskDO> all = Lists.newArrayList(btTaskService.listByTaskId(taskId, batchNoList, favoriteFlag, startCreateTime, endCreateTime));
+        all.sort(taskComparator(actualSortBy, actualSortDir));
+        List<BtTaskDO> top = all.size() > limit ? Lists.newArrayList(all.subList(0, limit)) : all;
+
+        BacktestTaskStatisticsDTO result = new BacktestTaskStatisticsDTO();
+        result.setTaskId(taskId);
+        result.setBatchNoList(batchNoList == null ? List.of() : Lists.newArrayList(batchNoList));
+        result.setFavoriteFlag(favoriteFlag);
+        result.setStartCreateTime(startCreateTime);
+        result.setEndCreateTime(endCreateTime);
+        result.setMatchedCount(all.size());
+        result.setTopN(limit);
+        result.setSampledCount(top.size());
+        result.setSortBy(actualSortBy);
+        result.setSortDir(actualSortDir);
+        result.setSummary(summary(top));
+        result.setTasks(top);
+        result.setFactorStats(factorStats(top));
+        return result;
+    }
+
+    private static Comparator<BtTaskDO> taskComparator(String sortBy, String sortDir) {
+        String field = StringUtils.isBlank(sortBy) ? "finalNav" : sortBy.trim();
+        boolean desc = !"asc".equalsIgnoreCase(sortDir);
+        return (a, b) -> {
+            Object va = taskSortValue(a, field);
+            Object vb = taskSortValue(b, field);
+            int cmp = compareValue(va, vb);
+            if (cmp != 0) return desc ? -cmp : cmp;
+            return Comparator.comparing(BtTaskDO::getId, Comparator.nullsLast(Long::compareTo))
+                             .compare(a, b);
+        };
+    }
+
+    private static Object taskSortValue(BtTaskDO task, String key) {
+        String field = key;
+        if (field.startsWith("extData.")) {
+            field = field.substring("extData.".length());
+        } else {
+            try {
+                Field f = BtTaskDO.class.getDeclaredField(field);
+                f.setAccessible(true);
+                return f.get(task);
+            } catch (Exception ignore) {
+                // extData JSON 内的字段
+            }
+        }
+        try {
+            JSONObject ext = JSON.parseObject(task.getExtData());
+            return ext == null ? null : ext.get(field);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int compareValue(Object a, Object b) {
+        if (a == null && b == null) return 0;
+        if (a == null) return 1;  // null 永远放最后
+        if (b == null) return -1;
+        if (a instanceof Number || b instanceof Number) {
+            BigDecimal ba = toBigDecimal(a);
+            BigDecimal bb = toBigDecimal(b);
+            if (ba != null && bb != null) return ba.compareTo(bb);
+        }
+        if (a instanceof Comparable<?> && a.getClass().isInstance(b)) {
+            @SuppressWarnings("unchecked")
+            Comparable<Object> ca = (Comparable<Object>) a;
+            return ca.compareTo(b);
+        }
+        return String.valueOf(a).compareTo(String.valueOf(b));
+    }
+
+    private static BigDecimal toBigDecimal(Object v) {
+        if (v == null) return null;
+        try {
+            return new BigDecimal(String.valueOf(v));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static BacktestStatisticsSummaryDTO summary(List<BtTaskDO> tasks) {
+        BacktestStatisticsSummaryDTO s = new BacktestStatisticsSummaryDTO();
+        s.setAvgFinalNav(avg(tasks, BtTaskDO::getFinalNav));
+        s.setMaxFinalNav(max(tasks, BtTaskDO::getFinalNav));
+        s.setMinFinalNav(min(tasks, BtTaskDO::getFinalNav));
+        s.setAvgTotalReturnPct(avg(tasks, BtTaskDO::getTotalReturnPct));
+        s.setAvgAnnualReturnPct(avg(tasks, BtTaskDO::getAnnualReturnPct));
+        s.setAvgWinPct(avg(tasks, BtTaskDO::getWinPct));
+        s.setAvgMaxDrawdownPct(avg(tasks, BtTaskDO::getMaxDrawdownPct));
+        s.setAvgSharpeRatio(avg(tasks, BtTaskDO::getSharpeRatio));
+        return s;
+    }
+
+    private static BigDecimal avg(List<BtTaskDO> tasks, java.util.function.Function<BtTaskDO, BigDecimal> getter) {
+        BigDecimal sum = BigDecimal.ZERO;
+        int n = 0;
+        for (BtTaskDO t : tasks) {
+            BigDecimal v = getter.apply(t);
+            if (v != null) {
+                sum = sum.add(v);
+                n++;
+            }
+        }
+        return n == 0 ? null : sum.divide(BigDecimal.valueOf(n), 4, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal max(List<BtTaskDO> tasks, java.util.function.Function<BtTaskDO, BigDecimal> getter) {
+        return tasks.stream().map(getter).filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
+    }
+
+    private static BigDecimal min(List<BtTaskDO> tasks, java.util.function.Function<BtTaskDO, BigDecimal> getter) {
+        return tasks.stream().map(getter).filter(Objects::nonNull).min(BigDecimal::compareTo).orElse(null);
+    }
+
+    private static List<BacktestFactorStatDTO> factorStats(List<BtTaskDO> tasks) {
+        List<FactorAccumulator> accs = new ArrayList<>();
+        for (BtTaskDO task : tasks) {
+            if (StringUtils.isBlank(task.getBuyStrategy())) continue;
+            Set<String> unique = new LinkedHashSet<>();
+            for (String token : task.getBuyStrategy().split(",")) {
+                String factor = token.trim();
+                if (StringUtils.isNotBlank(factor)) unique.add(factor);
+            }
+            for (String factor : unique) {
+                FactorAccumulator acc = null;
+                for (FactorAccumulator x : accs) {
+                    if (x.factor.equals(factor)) {
+                        acc = x;
+                        break;
+                    }
+                }
+                if (acc == null) {
+                    acc = new FactorAccumulator(factor);
+                    accs.add(acc);
+                }
+                acc.add(task);
+            }
+        }
+        int total = Math.max(1, tasks.size());
+        List<BacktestFactorStatDTO> result = new ArrayList<>(accs.size());
+        for (FactorAccumulator acc : accs) {
+            BacktestFactorStatDTO dto = new BacktestFactorStatDTO();
+            dto.setFactor(acc.factor);
+            dto.setCount(acc.count);
+            dto.setFrequencyPct(BigDecimal.valueOf(acc.count * 100.0 / total)
+                                          .setScale(2, RoundingMode.HALF_UP));
+            dto.setAvgFinalNav(acc.avgNav());
+            dto.setMaxFinalNav(acc.maxNav);
+            dto.setAvgTotalReturnPct(acc.avgReturn());
+            dto.setTaskIds(acc.taskIds);
+            result.add(dto);
+        }
+        result.sort(Comparator.comparing(BacktestFactorStatDTO::getCount).reversed()
+                              .thenComparing(BacktestFactorStatDTO::getAvgFinalNav,
+                                             Comparator.nullsLast(BigDecimal::compareTo).reversed())
+                              .thenComparing(BacktestFactorStatDTO::getFactor));
+        return result;
+    }
+
+    private static class FactorAccumulator {
+        final String factor;
+        int count;
+        BigDecimal sumNav = BigDecimal.ZERO;
+        BigDecimal sumReturn = BigDecimal.ZERO;
+        int navCount;
+        int returnCount;
+        BigDecimal maxNav;
+        final List<Long> taskIds = new ArrayList<>();
+
+        FactorAccumulator(String factor) {
+            this.factor = factor;
+        }
+
+        void add(BtTaskDO task) {
+            count++;
+            if (task.getFinalNav() != null) {
+                sumNav = sumNav.add(task.getFinalNav());
+                navCount++;
+                if (maxNav == null || task.getFinalNav().compareTo(maxNav) > 0) maxNav = task.getFinalNav();
+            }
+            if (task.getTotalReturnPct() != null) {
+                sumReturn = sumReturn.add(task.getTotalReturnPct());
+                returnCount++;
+            }
+            if (taskIds.size() < 50) taskIds.add(task.getId());
+        }
+
+        BigDecimal avgNav() {
+            return navCount == 0 ? null : sumNav.divide(BigDecimal.valueOf(navCount), 4, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal avgReturn() {
+            return returnCount == 0 ? null : sumReturn.divide(BigDecimal.valueOf(returnCount), 4, RoundingMode.HALF_UP);
+        }
     }
 
     @Override

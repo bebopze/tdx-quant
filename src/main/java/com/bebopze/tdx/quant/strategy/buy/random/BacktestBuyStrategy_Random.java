@@ -215,10 +215,10 @@ public class BacktestBuyStrategy_Random extends AbstractBuyStrategy implements B
     }
 
 
-    private Map<String, Boolean> conMap(KlineArrDTO klineArrDTO,
-                                        ExtDataArrDTO extDataArrDTO,
-                                        ExtDataDTO extDataDTO,
-                                        Integer idx) {
+    public Map<String, Boolean> conMap(KlineArrDTO klineArrDTO,
+                                       ExtDataArrDTO extDataArrDTO,
+                                       ExtDataDTO extDataDTO,
+                                       Integer idx) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -253,7 +253,7 @@ public class BacktestBuyStrategy_Random extends AbstractBuyStrategy implements B
                 break;
             }
 
-            // 近10日内 N100日新高   +   今日SSF多   +   今日MA20多
+            // 近10日内 N100日新高   +   （今日 SSF多   ||   今日 MA20多）
             if (extDataArrDTO.N100日新高[n_Idx] && (extDataArrDTO.SSF多[idx] || extDataArrDTO.MA20多[idx])) {
                 百日新高 = true;
                 break;

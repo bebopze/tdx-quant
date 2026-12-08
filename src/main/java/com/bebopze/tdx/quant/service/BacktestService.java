@@ -3,6 +3,7 @@ package com.bebopze.tdx.quant.service;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestTaskStatisticsDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
 import org.springframework.scheduling.annotation.Async;
@@ -77,7 +78,18 @@ public interface BacktestService {
                             List<Integer> batchNo,
                             Integer favoriteFlag,
                             LocalDateTime startCreateTime,
-                            LocalDateTime endCreateTime);
+                            LocalDateTime endCreateTime,
+                            String sortBy,
+                            String sortDir);
+
+    BacktestTaskStatisticsDTO statisticsTask(Long taskId,
+                                             List<Integer> batchNo,
+                                             Integer favoriteFlag,
+                                             LocalDateTime startCreateTime,
+                                             LocalDateTime endCreateTime,
+                                             Integer topN,
+                                             String sortBy,
+                                             String sortDir);
 
     BacktestAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate);
 
