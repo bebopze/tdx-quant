@@ -62,6 +62,12 @@ public interface BaseOptionMapper extends BaseMapper<BaseOptionDO> {
 
     BaseOptionDO getByCode(@Param("code") String code);
 
+
+    /**
+     * 全表最新交易日的期权合约（trade_date 最大，其次 gmt_modify 最大）
+     *
+     * @return
+     */
     BaseOptionDO last();
 
 

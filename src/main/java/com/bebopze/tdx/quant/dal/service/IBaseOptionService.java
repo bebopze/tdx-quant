@@ -59,6 +59,12 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
 
     BaseOptionDO getByCode(String code);
 
+
+    /**
+     * 全表最新交易日的期权合约
+     *
+     * @return
+     */
     BaseOptionDO last();
 
 

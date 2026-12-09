@@ -121,13 +121,13 @@
     </select>
 
 
+    <!-- 全表最新交易日的期权合约 -->
     <select id="last" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
         SELECT *
 
         FROM base_option
 
-
-        ORDER BY underlying_code, contract_month, strike_price, call_put_type
+        ORDER BY trade_date DESC, gmt_modify DESC
         LIMIT 1
     </select>
 
@@ -407,5 +407,6 @@
 
         ORDER BY underlying_code, contract_month, strike_price, call_put_type
     </select>
+
 
 </mapper>
