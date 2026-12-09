@@ -4067,6 +4067,10 @@
         const volume = toNum(pick(rq, 'volume'));
         return {
             lastPrice: lastPrice !== null && lastPrice > 0 ? lastPrice : null,
+            high: toNum(pick(rq, 'high')),
+            low: toNum(pick(rq, 'low')),
+            highPct: toNum(pick(rq, 'highPct')),
+            lowPct: toNum(pick(rq, 'lowPct')),
             change: toNum(pick(rq, 'zd')),
             changePct: toNum(pick(rq, 'zdf')),
             // SHSZQuoteSnapshotResp.getVolume() 将期权原始张数 ×100；
@@ -4098,6 +4102,8 @@
             contractMonth: backendMonth && backendMonth > 0 ? backendMonth : contractMonthFromCode(code),
             quote,
             lastPrice: quote ? quote.lastPrice : null,
+            highPct: quote ? quote.highPct : null,
+            lowPct: quote ? quote.lowPct : null,
             change: quote ? quote.change : null,
             changePct: quote ? quote.changePct : null,
             volume: quote ? quote.volume : null,
@@ -4804,6 +4810,8 @@
             sortHeader('最新价', 'lastPrice', true, '', 'contracts'),
             sortHeader('涨跌', 'change', true, '', 'contracts'),
             sortHeader('涨跌幅', 'changePct', true, '', 'contracts'),
+            sortHeader('最高涨幅', 'highPct', true, '', 'contracts'),
+            sortHeader('最低涨幅', 'lowPct', true, '', 'contracts'),
             sortHeader('成交量', 'volume', true, '', 'contracts'),
             sortHeader('成交额', 'amount', true, '', 'contracts'),
             el('th', {class: 'center', text: '操作'})));
@@ -4846,6 +4854,16 @@
                     class: 'num ' + pnlClass(c.changePct),
                     title: '实时涨跌幅（红涨绿跌）',
                     text: c.changePct === null ? '—' : fmtSignedPct(c.changePct, 2),
+                }),
+                el('td', {
+                    class: 'num ' + pnlClass(c.highPct),
+                    title: c.quote && c.quote.high !== null ? `最高价 ${fmt.price(c.quote.high)} / 昨收 ${fmt.price(c.quote.prevClose)}` : '最高价相对昨收涨幅',
+                    text: c.highPct === null ? '—' : fmtSignedPct(c.highPct, 2),
+                }),
+                el('td', {
+                    class: 'num ' + pnlClass(c.lowPct),
+                    title: c.quote && c.quote.low !== null ? `最低价 ${fmt.price(c.quote.low)} / 昨收 ${fmt.price(c.quote.prevClose)}` : '最低价相对昨收涨幅',
+                    text: c.lowPct === null ? '—' : fmtSignedPct(c.lowPct, 2),
                 }),
                 el('td', {
                     class: 'num',
