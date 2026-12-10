@@ -1418,7 +1418,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
 
 
             // 可用数量
-            Integer stkavl = e.getHysjcc();
+            int stkavl = e.getHykysl();
 
 
             // -------------------------------------------------- 价格精度
