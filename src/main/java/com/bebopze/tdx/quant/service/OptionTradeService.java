@@ -255,6 +255,7 @@ public interface OptionTradeService {
 
     void quickOption(String stockCode,
                      String hybm,
+                     int basePriceType,
                      double priceRangePct,
                      int rangeTotal,
                      double amount,

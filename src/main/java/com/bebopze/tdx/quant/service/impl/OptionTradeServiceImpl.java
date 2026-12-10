@@ -794,6 +794,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
     @Override
     public void quickOption(String stockCode,
                             String hybm,
+                            int basePriceType,
                             double priceRangePct,
                             int rangeTotal,
                             double amount,
@@ -804,14 +805,28 @@ public class OptionTradeServiceImpl implements OptionTradeService {
         // 实时行情：买5 / 卖5
         SHSZQuoteSnapshotResp resp = EastMoneyOptionTradeAPI.SHSZQuoteSnapshot(hybm);
         String stockName = resp.getName();
+
+
+        // 实时价
         double buy1 = resp.getFivequote().getBuy1();
-        Assert.isTrue(buy1 > 0, String.format("买一价不可用：buy1=[%s]", buy1));
+        Assert.isTrue(buy1 > 0, String.format("[买一价]不可用：buy1=[%s]", buy1));
+
+        // 昨日收盘价
+        double prevClose = resp.getFivequote().getYesClosePrice();
+        Assert.isTrue(prevClose > 0, String.format("[昨日收盘价]不可用：prevClose=[%s]", prevClose));
 
 
         // -------------------------------------------------------------------------------------------------------------
 
 
-        double price = buy1;
+        // 基准价格类型（1-昨收价；2-实时价；）
+        Assert.isTrue(basePriceType == 1 || basePriceType == 2, String.format("[基准价格类型]不可用：basePriceType=[%s]", basePriceType));
+
+        double price = basePriceType == 1 ? prevClose : buy1;
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
 
         // 个股   ->   价格 2位小数
         // ETF   ->   价格 3位小数

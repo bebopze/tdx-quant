@@ -303,10 +303,13 @@ public class OptionTradeController {
                                     @Schema(description = "合约编码", example = "10011565")
                                     @RequestParam String hybm,
 
+                                    @Schema(description = "基准价格类型（1-昨收价；2-实时价；）", example = "1")
+                                    @RequestParam(required = false, defaultValue = "1") int basePriceType,
+
                                     @Schema(description = "价格间隔（%）", example = "10")
                                     @RequestParam double priceRangePct,
 
-                                    @Schema(description = "价格间隔 -> 总档数", example = "10")
+                                    @Schema(description = "价格间隔 -> 总档数", example = "5")
                                     @RequestParam int rangeTotal,
 
                                     @Schema(description = "每档 买入/卖出金额", example = "1000")
@@ -319,7 +322,7 @@ public class OptionTradeController {
                                     @RequestParam(defaultValue = "false") boolean includeFirstLevel) {
 
 
-        optionTradeService.quickOption(stockCode, hybm, priceRangePct, rangeTotal, amount, optionTradeTypeEnum, includeFirstLevel);
+        optionTradeService.quickOption(stockCode, hybm, basePriceType, priceRangePct, rangeTotal, amount, optionTradeTypeEnum, includeFirstLevel);
 
         return Result.SUC();
     }
