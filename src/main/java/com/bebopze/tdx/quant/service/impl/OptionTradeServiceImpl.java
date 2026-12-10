@@ -1925,7 +1925,7 @@ public class OptionTradeServiceImpl implements OptionTradeService {
         for (OptionTradeRevokeOrdersParam param : paramList) {
 
             // 委托编号-交易所
-            String revoke = param.getJybk() + "-" + param.getHtxh();
+            String revoke = param.getHtxh() + "-" + param.getJybk();
 
             revokeList.add(revoke);
         }

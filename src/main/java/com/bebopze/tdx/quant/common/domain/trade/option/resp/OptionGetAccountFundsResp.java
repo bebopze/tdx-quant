@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.common.domain.trade.option.resp;
 
 import com.bebopze.tdx.quant.common.util.NumUtil;
+import com.google.common.collect.Lists;
 import lombok.Data;
 
 import java.util.List;
@@ -121,7 +122,7 @@ public class OptionGetAccountFundsResp {
     /**
      * 期权持仓 - 详情列表
      */
-    private List<OptionGetGGQQPositionResp> optionPositionList;
+    private List<OptionGetGGQQPositionResp> optionPositionList = Lists.newArrayList();
 
 
     // ------------------------------------ 账户 当日盈亏/当日盈亏率
