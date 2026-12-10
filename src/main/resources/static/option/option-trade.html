@@ -3219,12 +3219,19 @@
                         <select id="qo-type"></select>
                     </label>
                     <label class="field">
+                        <span>基准价格</span>
+                        <select id="qo-base-price-type" title="后端 basePriceType：1-昨收价；2-实时价（买一）">
+                            <option value="1" selected>昨收价（1）</option>
+                            <option value="2">实时价 / 买一（2）</option>
+                        </select>
+                    </label>
+                    <label class="field">
                         <span>价格间隔（%）</span>
                         <input id="qo-pct" type="number" min="0.01" step="0.1" value="20" inputmode="decimal">
                     </label>
                     <label class="field">
                         <span>总档数（含1档，1～50）</span>
-                        <input id="qo-levels" type="number" min="1" max="50" step="1" value="10" inputmode="numeric">
+                        <input id="qo-levels" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
                     </label>
                     <label class="field">
                         <span>每档金额（元，非总金额）</span>
@@ -3232,10 +3239,10 @@
                     </label>
                 </div>
                 <label class="check" style="margin-top:7px">
-                    <input type="checkbox" id="qo-include-first"> 包含第1档（当前实时价，默认不包含）
+                    <input type="checkbox" id="qo-include-first"> 包含第1档（基准价，默认不包含）
                 </label>
                 <div class="hint" style="margin-top:5px">
-                    默认：每日开盘挂低价买单，第1档（当前价）不提交。总档数含第1档；默认实际提交档数 = 总档数 - 1。
+                    默认基准价为昨收价；第1档为基准价，默认不提交。总档数含第1档；默认实际提交档数 = 总档数 - 1。
                 </div>
                 <div class="hint" id="qo-quote-info" style="margin-top:8px">选择合约后可看到买一 / 卖一 / 最新价。</div>
                 <div class="btn-row">
@@ -3251,7 +3258,8 @@
                     </div>
                 </div>
                 <div class="risk-list">
-                    <b>当前口径：</b>起始价固定取 <code class="mono">fivequote.buy1</code>；仅 SELL_CLOSE 使用正向阶梯，
+                    <b>当前口径：</b>起始价由 <code class="mono">basePriceType</code> 决定（1-昨收价；2-实时价[买一]）；仅
+                    SELL_CLOSE 使用正向阶梯，
                     其余交易类型反向阶梯；每档数量按「金额 ÷ 价格 ÷ 合约单位」向下取整为张数，合约单位优先取持仓
                     <code class="mono">hydw</code>，未取到按 <b>10000</b>；不足 1 张的档位跳过，不提交 0 张委托。
                     接口返回 <code class="mono">Void</code>，无法确认逐档受理结果；执行后必须刷新委托核对，超时不得重发整组请求。
@@ -6150,7 +6158,10 @@
             host.textContent = `标的 ${etfLabel} · 合约 ${contract.id} · 交易类型 ${type.label} · 价格阶梯方向：${dir} · 行情未加载`;
             return;
         }
-        host.textContent = `标的 ${etfLabel} · 买一 ${fmt.price(q.buy[0] ? q.buy[0].price : null)} · 卖一 ${fmt.price(q.sale && q.sale[0] ? q.sale[0].price : null)} · 最新 ${fmt.price(q.current)} · 交易类型 ${type.label} · 价格阶梯方向：${dir}`;
+        const baseType = Number($('#qo-base-price-type') ? $('#qo-base-price-type').value : 1) === 2 ? 2 : 1;
+        const baseLabel = baseType === 1 ? '昨收价' : '实时价买一';
+        const baseVal = baseType === 1 ? q.prevClose : (q.buy[0] ? q.buy[0].price : null);
+        host.textContent = `标的 ${etfLabel} · 买一 ${fmt.price(q.buy[0] ? q.buy[0].price : null)} · 卖一 ${fmt.price(q.sale && q.sale[0] ? q.sale[0].price : null)} · 最新 ${fmt.price(q.current)} · 基准 ${baseLabel} ${fmt.price(baseVal)} · 交易类型 ${type.label} · 价格阶梯方向：${dir}`;
     }
 
     /* ------------------------------------------------------------------ 18. 渲染：日志 / 静态文档 */
@@ -6223,9 +6234,9 @@
         ['P0-04', '阻断', 'quickClearPosition / quickSellPosition / equalRatio_sellPosition',
             '固定使用 SELL_CLOSE，未按持仓 Ccfx 区分权利仓/义务仓。',
             '义务仓平仓方向可能错误（会变成卖出开仓）。前端保护：存在义务仓时禁用一键清仓；等比卖出仅允许权利仓。'],
-        ['P0-05', '阻断', 'quickOption()',
-            '起始价固定取 fivequote.buy1；仅 SELL_CLOSE 正向阶梯，其余三种类型反向阶梯。',
-            '价格阶梯方向可能与交易意图不一致。前端展示方向但不改写后端逻辑。'],
+        ['P0-05', '部分修复', 'quickOption()',
+            '基准价已支持 basePriceType（1-昨收价；2-实时价买一）；方向仍仅 SELL_CLOSE 正向，其余三种类型反向阶梯。',
+            '价格阶梯方向仍可能与交易意图不一致。前端展示基准价类型与方向，不改写后端逻辑。'],
         ['P0-06', '已修复', 'quickOption()',
             '金额换算未显式处理合约单位（hydw），amount 口径需后端核验。',
             '后端已按金额 ÷ 价格 ÷ 10000 计算张数；前端同口径，并默认合约单位 10000；不足 1 张档位跳过。'],
@@ -7915,7 +7926,7 @@
     /* ------------------------------------------------------------------ 27. 快捷分档下单 */
     function quickPlanSignature(plan) {
         if (!plan) return '';
-        return [plan.hybm, plan.type, plan.levels, plan.pct, plan.amount, plan.includeFirstLevel, plan.stockCode].join('|');
+        return [plan.hybm, plan.type, plan.basePriceType, plan.levels, plan.pct, plan.amount, plan.includeFirstLevel, plan.stockCode].join('|');
     }
 
     async function previewQuickOption() {
@@ -7936,6 +7947,7 @@
         const pct = toNum($('#qo-pct') ? $('#qo-pct').value : '');
         const levels = toNum($('#qo-levels') ? $('#qo-levels').value : '');
         const amount = toNum($('#qo-amount') ? $('#qo-amount').value : '');
+        const basePriceType = Number($('#qo-base-price-type') ? $('#qo-base-price-type').value : 1) === 2 ? 2 : 1;
         const includeFirstLevel = $('#qo-include-first') ? $('#qo-include-first').checked : false;
         if (pct === null || !(pct > 0)) {
             toast('warn', '价格间隔百分比必须大于 0');
@@ -7959,15 +7971,20 @@
                 toast('error', `行情获取失败，无法生成预览：${describeError(err)}`, 8000);
                 return;
             }
+            renderQuickOptionInfo();
             const buy1 = quote && quote.buy && quote.buy[0] ? quote.buy[0].price : null;
-            if (buy1 === null || !(buy1 > 0)) {
-                toast('error', '行情买一价不可用，无法按后端逻辑生成价格阶梯', 8000);
+            const prevClose = quote ? quote.prevClose : null;
+            const basePrice = basePriceType === 1 ? prevClose : buy1;
+            if (basePrice === null || !(basePrice > 0)) {
+                toast('error', basePriceType === 1
+                    ? '昨收价不可用，无法按后端逻辑生成价格阶梯'
+                    : '行情买一价不可用，无法按后端逻辑生成价格阶梯', 8000);
                 return;
             }
             const sign = type.value === 'SELL_CLOSE' ? 1 : -1;
             const unit = currentContractUnit() || CONFIG.DEFAULT_OPTION_UNIT;
             const rows = [];
-            let price = buy1;
+            let price = basePrice;
             for (let i = 0; i < levels; i += 1) {
                 if (i > 0) price *= (1 + sign * pct * 0.01);
                 const displayPrice = roundHalfUp(price, CONFIG.PRICE_SCALE);
@@ -7989,7 +8006,7 @@
                 type: type.value,
                 typeLabel: type.label,
                 sign,
-                pct, levels, amount, buy1, unit, includeFirstLevel,
+                pct, levels, amount, basePriceType, basePrice, buy1, prevClose, unit, includeFirstLevel,
                 rows,
                 at: new Date(),
             };
@@ -8018,7 +8035,7 @@
             el('th', {class: 'num', text: '预估金额'}),
             el('th', {text: '说明'})));
         const rows = plan.rows.map((r) => {
-            const rel = (r.price / plan.buy1 - 1) * 100;
+            const rel = (r.price / plan.basePrice - 1) * 100;
             return el('tr', {},
                 el('td', {class: 'num', text: String(r.level)}),
                 el('td', {class: 'num cell-strong', text: fmt.price(r.price)}),
@@ -8041,7 +8058,7 @@
         replaceNode(wrap,
             el('table', {class: 'data'}, head, el('tbody', {}, rows)),
             el('div', {class: 'hint', style: 'padding:8px 9px'},
-                `起始价 = fivequote.buy1 = ${fmt.price(plan.buy1)}；方向：${plan.sign > 0 ? '正向加价' : '反向降价'}（仅 SELL_CLOSE 正向）；` +
+                `起始价 = ${plan.basePriceType === 1 ? "昨收价" : "实时价买一"} ${fmt.price(plan.basePrice)}；方向：${plan.sign > 0 ? '正向加价' : '反向降价'}（仅 SELL_CLOSE 正向）；` +
                 `间隔 ${plan.pct}%、${plan.levels} 档（含1档）、每档 ${fmt.num(plan.amount, 2)} 元；合约单位 ${fmt.qty(plan.unit || CONFIG.DEFAULT_OPTION_UNIT)}；` +
                 `第1档：${plan.includeFirstLevel ? '包含' : '默认不包含'}；预估总金额 ${fmt.num(totalAmount, 2)} 元。` +
                 ' 以上为前端推算，后端会重新取行情并按「金额 ÷ 价格 ÷ 合约单位」向下取整为张数；不足 1 张的档位不提交，实际以委托单为准。'),
@@ -8049,7 +8066,7 @@
                 ? el('div', {class: 'risk-list'},
                     (plan.includeFirstLevel ? '' : '第1档为当前实时价，按默认设置跳过；') +
                     `${plan.rows.filter((r) => !r.skippedFirstLevel && r.qty === 0).length} 个非首档不足 1 张，后端将跳过这些档位；` +
-                    `当前每档金额 ${fmt.num(plan.amount, 2)} 元，至少需要约 ${fmt.num(plan.buy1 * (plan.unit || CONFIG.DEFAULT_OPTION_UNIT), 2)} 元/档（按首档价格估算）。`)
+                    `当前每档金额 ${fmt.num(plan.amount, 2)} 元，至少需要约 ${fmt.num(plan.basePrice * (plan.unit || CONFIG.DEFAULT_OPTION_UNIT), 2)} 元/档（按首档价格估算）。`)
                 : null);
     }
 
@@ -8071,8 +8088,10 @@
         const pct = toNum($('#qo-pct').value);
         const levels = toNum($('#qo-levels').value);
         const amount = toNum($('#qo-amount').value);
+        const basePriceType = Number($('#qo-base-price-type').value) === 2 ? 2 : 1;
         const includeFirstLevel = $('#qo-include-first') ? $('#qo-include-first').checked : false;
-        if (plan.type !== type.value || plan.pct !== pct || plan.levels !== levels || plan.amount !== amount
+        if (plan.type !== type.value || plan.basePriceType !== basePriceType || plan.pct !== pct
+            || plan.levels !== levels || plan.amount !== amount
             || plan.includeFirstLevel !== includeFirstLevel) {
             toast('warn', '参数已变化，请重新生成档位预览');
             return;
@@ -8092,13 +8111,14 @@
                 ['标的 ETF', plan.stockCode || '—'],
                 ['期权合约', `${plan.name || '—'}（${plan.hybm}）`],
                 ['交易类型', `${type.label}（${type.code}）`],
+                ['基准价格', `${basePriceType === 1 ? '昨收价' : '实时价买一'}（basePriceType=${basePriceType}）`],
                 ['价格间隔', `${pct}%`],
                 ['总档数', `${levels} 档`],
                 ['每档金额', `${fmt.num(amount, 2)} 元`],
                 ['合约单位', `${fmt.qty(plan.unit || CONFIG.DEFAULT_OPTION_UNIT)}`],
                 ['包含第1档', plan.includeFirstLevel ? '是（当前实时价）' : '否（默认跳过）'],
                 ['有效档位 / 跳过', `${validRows.length} / ${skippedRows}`],
-                ['价格方向', `${plan.sign > 0 ? '正向（逐档加价）' : '反向（逐档降价）'}，起始价 ${fmt.price(plan.buy1)}`],
+                ['价格方向', `${plan.sign > 0 ? '正向（逐档加价）' : '反向（逐档降价）'}，起始价 ${fmt.price(plan.basePrice)}`],
             ],
             warnings: [
                 '该接口会按档位<b>连续提交多个真实委托</b>（LMT 限价，档间随机等待约 500ms），返回 <b>Void</b>，不提供逐档委托号或错误明细。',
@@ -8121,6 +8141,7 @@
             await api.tradeGet(ENDPOINTS.quickOption.path, {
                 stockCode: plan.stockCode,
                 hybm: plan.hybm,
+                basePriceType: plan.basePriceType,
                 priceRangePct: pct,
                 rangeTotal: levels,
                 amount,
@@ -8636,6 +8657,11 @@
         on('inp-curr-min', 'input', renderRatioPreviews);
 
         on('qo-type', 'change', () => {
+            state.quickPlan = null;
+            renderQuickOptionInfo();
+            renderQuickPlan();
+        });
+        on('qo-base-price-type', 'change', () => {
             state.quickPlan = null;
             renderQuickOptionInfo();
             renderQuickPlan();
