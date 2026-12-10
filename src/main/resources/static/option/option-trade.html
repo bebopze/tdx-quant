@@ -1189,6 +1189,21 @@
             font-weight: 400
         }
 
+        /* 持仓列表：表头 + 合计行固定，数据行滚动 */
+        #position-table-wrap {
+            --pos-head-height: 33px
+        }
+
+        #position-table-wrap table.data tbody tr.total-row {
+            position: sticky;
+            top: var(--pos-head-height);
+            z-index: 3
+        }
+
+        #position-table-wrap table.data tbody tr.total-row td {
+            background: var(--row-selected-bg)
+        }
+
         /* 委托列表：表头 + 合计行固定，数据行滚动 */
         #orders-table-wrap {
             --orders-head-height: 32px
