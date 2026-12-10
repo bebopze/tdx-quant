@@ -2976,9 +2976,8 @@
             <div class="hint" style="margin-top:6px">
                 持仓数据每次均来自本次 API 返回；可用数量为 0 的合约不可卖出/平仓。成本价 / 现价按后端
                 <code class="mono">buyPrice</code>、<code class="mono">currentPrice</code> ÷ 合约单位
-                <code class="mono">hydw</code> 换算为权利金（元/张原值见单元格悬停提示）。后端等比减仓以
-                <code class="mono">Hysjcc</code> 作为可卖数量，而 DTO 注释中 <code class="mono">Hysjcc</code> 为持仓数量、
-                <code class="mono">Hykysl</code> 为可用数量，口径差异已登记为风险项。
+                <code class="mono">hydw</code> 换算为权利金（元/张 原值见单元格悬停提示）。后端等比卖出/减仓已改为以
+                <code class="mono">Hykysl</code>（可用数量）作为可卖数量，与前端可用口径一致。
             </div>
 
             <div class="quick-sell" id="quick-sell">
@@ -6279,7 +6278,7 @@
             '固定使用 SELL_CLOSE，未按持仓 Ccfx 区分权利仓/义务仓。',
             '义务仓平仓方向可能错误（会变成卖出开仓）。前端保护：存在义务仓时禁用一键清仓；等比卖出仅允许权利仓。'],
         ['P0-05', '部分修复', 'quickOption()',
-            '基准价已支持 basePriceType（1-昨收价；2-实时价买一）；方向仍仅 SELL_CLOSE 正向，其余三种类型反向阶梯。',
+            '基准价已支持 basePriceType（1-昨收价；2-实时价[买一]）；方向仍仅 SELL_CLOSE 正向，其余三种类型反向阶梯。',
             '价格阶梯方向仍可能与交易意图不一致。前端展示基准价类型与方向，不改写后端逻辑。'],
         ['P0-06', '已修复', 'quickOption()',
             '金额换算未显式处理合约单位（hydw），amount 口径需后端核验。',
@@ -6308,9 +6307,9 @@
         ['P2-02', '中', 'SHSZQuoteSnapshot',
             '当前为快照查询，不是推送行情。',
             '前端展示快照时间与“新鲜 / 过期”状态，默认 3 秒轮询，页面不可见时暂停。'],
-        ['新发现', '高', '持仓数量口径',
-            '服务层等比卖出/减仓以 Hysjcc 作为可卖数量；DTO 注释中 Hysjcc=持仓数量、Hykysl=可用数量。',
-            '两者不一致时可能卖出超过可用数量。前端同时展示持仓/可用，可用为 0 时禁止卖出，但无法修正后端口径。'],
+        ['新发现', '已修复', '持仓数量口径',
+            '服务层等比卖出/减仓原先以 Hysjcc 作为可卖数量；DTO 注释中 Hysjcc=持仓数量、Hykysl=可用数量。',
+            '后端 quick__sellPosition / equalRatio_sellPosition 已改为以 Hykysl（可用数量）作为可卖数量；前端按同一口径预估并继续校验可用上限。'],
     ];
 
     function renderDocs() {
@@ -7266,8 +7265,8 @@
                 } catch (err) {
                     quoteError = describeError(err);
                 }
-                // 后端 quick__sellPosition 以 Hysjcc 作为可卖数量（DTO 注释称其为持仓数量），此处按其口径估算。
-                const backendBase = p.qty === null ? 0 : p.qty;
+                // 后端 quick__sellPosition 已改为以 Hykysl（可用数量）作为可卖数量，此处按同一口径估算。
+                const backendBase = p.avail === null ? 0 : p.avail;
                 const usedQty = Math.max(0, Math.trunc(backendBase * params.pct / 100));
                 let basePrice = null;
                 if (q) basePrice = params.mode === 'curr' ? q.current : q.prevClose;
@@ -7296,7 +7295,7 @@
                     note = `预估卖出 ${fmt.qty(qty)} 张 > 可用 ${fmt.qty(p.avail)} 张；后端可能超卖/废单`;
                 }
                 if (p.qty !== null && p.avail !== null && p.qty !== p.avail) {
-                    const mismatch = `Hysjcc=${fmt.qty(p.qty)} 与 Hykysl=${fmt.qty(p.avail)} 不一致；后端按 Hysjcc 计算`;
+                    const mismatch = `Hysjcc=${fmt.qty(p.qty)} 与 Hykysl=${fmt.qty(p.avail)} 不一致；后端按 Hykysl 计算`;
                     note = blocked ? `${note}；${mismatch}` : mismatch;
                 }
                 const unit = p.unit;

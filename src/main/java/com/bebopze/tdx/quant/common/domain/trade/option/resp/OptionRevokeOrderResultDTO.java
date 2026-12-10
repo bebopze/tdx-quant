@@ -152,11 +152,11 @@ public class OptionRevokeOrderResultDTO {
 
             } else {
 
-                // 15-9000018752
+                // 9000018752-15
                 String[] arr = wtbh_arr[i].split("-");
 
-                dto.setJybk(arr[0]);
-                dto.setHtxh(arr[1]);
+                dto.setHtxh(arr[0]);
+                dto.setJybk(arr[1]);
             }
 
 
