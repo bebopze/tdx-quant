@@ -1647,6 +1647,15 @@
             color: var(--muted)
         }
 
+        #quick-option-panel input:disabled {
+            background: var(--panel-3);
+            color: var(--muted);
+            border-color: var(--border);
+            cursor: not-allowed;
+            opacity: 1;
+            -webkit-text-fill-color: var(--muted);
+        }
+
         .quote-blocked {
             padding: 26px 10px;
             text-align: center;
@@ -3222,12 +3231,14 @@
                 </div>
                 <div class="field-grid">
                     <label class="field">
-                        <span>标的 ETF 代码</span>
-                        <input id="qo-stock" placeholder="510050" autocomplete="off" readonly>
+                        <span>标的 ETF（代码 / 名称）</span>
+                        <input id="qo-stock" placeholder="未选择合约" autocomplete="off" disabled
+                               title="由当前选中合约自动带出，只读">
                     </label>
                     <label class="field">
-                        <span>期权合约（来自当前选中合约）</span>
-                        <input id="qo-hybm" placeholder="10011427" autocomplete="off" readonly>
+                        <span>期权合约（代码 / 名称）</span>
+                        <input id="qo-hybm" placeholder="选中合约后自动同步" autocomplete="off" disabled
+                               title="由当前选中合约自动带出，只读">
                     </label>
                     <label class="field">
                         <span>交易类型</span>
@@ -5108,7 +5119,25 @@
     }
 
     /* ------------------------------------------------------------------ 12. 渲染：选中合约 / 最大数量 */
+    function renderQuickOptionIdentity() {
+        const stock = $('#qo-stock');
+        const hybm = $('#qo-hybm');
+        if (!stock || !hybm) return;
+        const c = state.selectedContract;
+        if (!c) {
+            stock.value = '';
+            hybm.value = '';
+            return;
+        }
+        const etfName = c.etfName || state.etfNames.get(c.etfCode) || '—';
+        stock.value = `${c.etfCode || '—'} · ${etfName}`;
+        stock.title = `标的 ETF：${c.etfCode || '—'} ${etfName}（由选中合约自动带出，只读）`;
+        hybm.value = `${c.id || '—'} · ${c.name || '—'}`;
+        hybm.title = `期权合约：${c.id || '—'} / ${c.code || '—'} / ${c.name || '—'}（由选中合约自动带出，只读）`;
+    }
+
     function renderOrderContract() {
+        renderQuickOptionIdentity();
         const host = $('#order-contract');
         if (!host) return;
         const c = state.selectedContract;
@@ -6926,10 +6955,7 @@
         if (contract.etfName) state.etfNames.set(contract.etfCode, contract.etfName);
         const priceInput = $('#order-price');
         if (priceInput) priceInput.value = '';
-        const qoStock = $('#qo-stock');
-        const qoHybm = $('#qo-hybm');
-        if (qoStock) qoStock.value = contract.etfCode || '';
-        if (qoHybm) qoHybm.value = contract.id;
+        renderQuickOptionIdentity();
 
         renderOrderContract();
         renderMaxTrade();
