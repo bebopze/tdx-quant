@@ -1537,7 +1537,7 @@ public class KlineServiceImpl implements KlineService {
 
         // stockCode 是否   ->   期权/期权标的
         boolean is__option__optionUnderlying__flag = is__option__optionUnderlying(stockCode);
-        // 期权  ->  合约类型
+        // 期权类型
         StockTypeEnum stockTypeEnum = StockTypeEnum.getByStockCode(stockCode);
 
 
@@ -1609,13 +1609,13 @@ public class KlineServiceImpl implements KlineService {
     /**
      * 期权合约乘数（ETF期权：10000；指数期权：100；）
      *
-     * @param stockTypeEnum
+     * @param stockTypeEnum 期权类型/期权标的类型
      * @return
      */
-    private int getMultiplier(StockTypeEnum stockTypeEnum) {
+    public static int getMultiplier(StockTypeEnum stockTypeEnum) {
         // 期权合约乘数（ETF期权：10000；指数期权：100；）
-        return stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
-                stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_0000;
+        return stockTypeEnum == StockTypeEnum.ETF_OPTION || stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
+                stockTypeEnum == StockTypeEnum.INDEX_OPTION || stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_0000;
     }
 
 
@@ -1929,6 +1929,5 @@ public class KlineServiceImpl implements KlineService {
     private void errInfoList(Map<String, List<String>> code_errInfoList__Map, String code, String errInfo) {
         code_errInfoList__Map.computeIfAbsent(code, k -> Lists.newArrayList()).add(errInfo);
     }
-
 
 }

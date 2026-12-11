@@ -229,6 +229,8 @@
                       OR name LIKE CONCAT('%', #{keyword}, '%')
                   )
 
+
+        ORDER BY contract_month DESC
         LIMIT 10
     </select>
 

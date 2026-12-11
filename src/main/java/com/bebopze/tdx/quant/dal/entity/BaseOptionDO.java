@@ -84,10 +84,10 @@ public class BaseOptionDO implements Serializable {
     private BigDecimal strikePrice;
 
     /**
-     * 合约乘数（ETF期权：10000）
+     * 合约乘数（ETF期权：10000；指数期权：100；）
      */
     @TableField("multiplier")
-    @Schema(description = "合约乘数（ETF期权：10000）")
+    @Schema(description = "合约乘数（ETF期权：10000；指数期权：100；）")
     private Integer multiplier;
 
     /**

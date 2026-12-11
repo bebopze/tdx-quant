@@ -321,4 +321,11 @@ public enum StockTypeEnum {
     }
 
 
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    public static void main(String[] args) {
+        System.out.println(getByStockCode("MO2701-C-7800"));
+    }
+
 }

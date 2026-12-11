@@ -63,10 +63,10 @@ public class BaseOptionUnderlyingDO implements Serializable {
     private String name;
 
     /**
-     * 期权合约乘数（ETF期权：10000；指数期权：100）
+     * 期权合约乘数（ETF期权：10000；指数期权：100；）
      */
     @TableField("multiplier")
-    @Schema(description = "期权合约乘数（ETF期权：10000；指数期权：100）")
+    @Schema(description = "期权合约乘数（ETF期权：10000；指数期权：100；）")
     private Integer multiplier;
 
     /**

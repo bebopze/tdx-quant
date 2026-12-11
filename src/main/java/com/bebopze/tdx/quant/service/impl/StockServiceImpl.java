@@ -81,6 +81,11 @@ public class StockServiceImpl implements StockService {
         });
 
         optionDOList.forEach(e -> {
+            // 期权 name   ->   name + 年月
+            String yyMM = String.valueOf(e.getContractMonth()).length() == 6 ? e.getContractMonth().toString().substring(2, 6) : Objects.toString(e.getContractMonth(), "");
+            e.setName(e.getName() + " - " + yyMM);
+
+
             SimpleStockDTO dto = new SimpleStockDTO();
             BeanUtils.copyProperties(e, dto);
             dtoList.add(dto);

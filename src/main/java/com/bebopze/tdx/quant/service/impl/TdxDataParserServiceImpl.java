@@ -32,6 +32,8 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.bebopze.tdx.quant.service.impl.KlineServiceImpl.getMultiplier;
+
 
 /**
  * 通达信 - 数据初始化（个股-板块-大盘   关联关系 / 行情）   ->   解析入库
@@ -1178,10 +1180,8 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
             }
 
 
-            // 期权合约乘数（ETF期权：10000；指数期权：100）
-            int multiplier = stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
-                    stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_000;
-            entity.setMultiplier(multiplier);
+            // 期权合约乘数（ETF期权：10000；指数期权：100；）
+            entity.setMultiplier(getMultiplier(stockTypeEnum));
 
 
             entity.setId(db__codeIdMap.get(code));
