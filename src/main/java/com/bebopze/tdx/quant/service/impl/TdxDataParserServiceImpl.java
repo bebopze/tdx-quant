@@ -1189,6 +1189,10 @@ public class TdxDataParserServiceImpl implements TdxDataParserService {
         });
 
 
+        // 按 code 有序（仅 9+3个 期权标的）
+        entityList.sort(Comparator.comparing(BaseOptionUnderlyingDO::getCode));
+
+
         // save
         baseOptionUnderlyingService.saveOrUpdateBatch(entityList);
     }

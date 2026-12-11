@@ -6,7 +6,6 @@ import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.*;
 import com.bebopze.tdx.quant.common.config.OptionDailyUpdateProperties;
-import com.bebopze.tdx.quant.common.constant.option.UnderlyingCodeConst;
 import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
 import com.bebopze.tdx.quant.common.convert.ConvertStockKline;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataDTO;
@@ -35,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +52,12 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class KlineServiceImpl implements KlineService {
+
+
+    /**
+     * 期权K线写入 - 分布式锁key
+     */
+    public static final String OPTION_KLINE_WRITE__LOCK_KEY = "optionKlineWrite";
 
 
     @Autowired
@@ -85,6 +91,7 @@ public class KlineServiceImpl implements KlineService {
      */
     @TotalTime
     @SneakyThrows
+    @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void refreshKlineAll(UpdateTypeEnum updateTypeEnum) {
 
@@ -110,6 +117,7 @@ public class KlineServiceImpl implements KlineService {
 
     @TotalTime
     @SneakyThrows
+    @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void refreshKlineAll__lastDay() {
 
@@ -673,6 +681,7 @@ public class KlineServiceImpl implements KlineService {
     }
 
 
+    @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void fillOptionKline(String optionCode) {
 //        if (skipTdxOptionKline()) {
@@ -753,9 +762,9 @@ public class KlineServiceImpl implements KlineService {
 
 
     @TotalTime
+    @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void fillOptionKlineAll() {
-
 //        if (skipTdxOptionKline()) {
 //            return;
 //        }
@@ -821,8 +830,14 @@ public class KlineServiceImpl implements KlineService {
 
 
     @TotalTime
+    @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void fillOptionKlineAll__lastDay() {
+//        if (skipTdxOptionKline()) {
+//            return;
+//        }
+
+
         long[] start = {System.currentTimeMillis()};
 
         AtomicInteger count = new AtomicInteger(0);
@@ -1522,8 +1537,22 @@ public class KlineServiceImpl implements KlineService {
         List<LdayParser.LdayDTO> ldayDTOList = LdayParser.parseByStockCode(stockCode, updateTypeEnum.days, dividendTypeEnum, startDate);
 
 
+        // stockCode 是否   ->   期权/期权标的
+        boolean is__option__optionUnderlying__flag = is__option__optionUnderlying(stockCode);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
         List<String> klines = Lists.newArrayList();
         ldayDTOList.forEach(e -> {
+
+
+            // 期权/期权标的 [TDX 无AMO]   ->   AMO 计算
+            option__optionUnderlying__AMO(e, is__option__optionUnderlying__flag);
+
+
+            // -------------------------------------------------------------
 
 
             // 2025-05-13,21.06,21.97,20.89,21.45,8455131,18181107751.03,5.18,2.98,0.62,6.33
@@ -1541,6 +1570,30 @@ public class KlineServiceImpl implements KlineService {
 
 
         return klines;
+    }
+
+
+    /**
+     * stockCode 是否   ->   期权/期权标的
+     *
+     * @param stockCode
+     * @return
+     */
+    private boolean is__option__optionUnderlying(String stockCode) {
+        return StockTypeEnum.isOption(stockCode) || StockTypeEnum.isOptionUnderlying(stockCode);
+    }
+
+    private void option__optionUnderlying__AMO(LdayParser.LdayDTO e, boolean is__option__optionUnderlying__flag) {
+
+        // 期权/期权标的 [TDX 无AMO]   ->   AMO 计算
+        if (is__option__optionUnderlying__flag) {
+
+            // 计算 AMO   =   AVG_PRICE  *  VOL
+            BigDecimal avgPrice = e.getOpen().add(e.getHigh()).add(e.getLow()).add(e.getClose()).divide(BigDecimal.valueOf(4), 4, RoundingMode.HALF_UP);
+            BigDecimal amount = avgPrice.multiply(BigDecimal.valueOf(e.getVol()));
+
+            e.setAmount(amount);
+        }
     }
 
 

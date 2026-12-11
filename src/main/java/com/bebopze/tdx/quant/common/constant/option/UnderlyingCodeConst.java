@@ -44,7 +44,7 @@ public class UnderlyingCodeConst {
     /**
      * 期权标的（ETF期权标的 + 指数期权标的）
      */
-    public static final Map<String, String> OPTION_UNDERLYING__CODE_NAME__MAP = Maps.newTreeMap();
+    public static final Map<String, String> OPTION_UNDERLYING__CODE_NAME__MAP = Maps.newHashMap();
 
 
     /**
