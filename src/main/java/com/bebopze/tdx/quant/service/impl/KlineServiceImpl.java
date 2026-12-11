@@ -1295,10 +1295,8 @@ public class KlineServiceImpl implements KlineService {
         }
 
 
-        // 期权合约乘数（ETF期权：10000；指数期权：100）
-        int multiplier = stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
-                stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_000;
-        entity.setMultiplier(multiplier);
+        // 期权合约乘数（ETF期权：10000；指数期权：100；）
+        entity.setMultiplier(getMultiplier(stockTypeEnum));
 
 
         // --------------------------------------------------------------------------------
@@ -1539,6 +1537,8 @@ public class KlineServiceImpl implements KlineService {
 
         // stockCode 是否   ->   期权/期权标的
         boolean is__option__optionUnderlying__flag = is__option__optionUnderlying(stockCode);
+        // 期权  ->  合约类型
+        StockTypeEnum stockTypeEnum = StockTypeEnum.getByStockCode(stockCode);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -1549,7 +1549,7 @@ public class KlineServiceImpl implements KlineService {
 
 
             // 期权/期权标的 [TDX 无AMO]   ->   AMO 计算
-            option__optionUnderlying__AMO(e, is__option__optionUnderlying__flag);
+            option__optionUnderlying__AMO(e, is__option__optionUnderlying__flag, stockTypeEnum);
 
 
             // -------------------------------------------------------------
@@ -1583,17 +1583,39 @@ public class KlineServiceImpl implements KlineService {
         return StockTypeEnum.isOption(stockCode) || StockTypeEnum.isOptionUnderlying(stockCode);
     }
 
-    private void option__optionUnderlying__AMO(LdayParser.LdayDTO e, boolean is__option__optionUnderlying__flag) {
+    private void option__optionUnderlying__AMO(LdayParser.LdayDTO e,
+                                               boolean is__option__optionUnderlying__flag,
+                                               StockTypeEnum stockTypeEnum) {
+
 
         // 期权/期权标的 [TDX 无AMO]   ->   AMO 计算
         if (is__option__optionUnderlying__flag) {
 
-            // 计算 AMO   =   AVG_PRICE  *  VOL
-            BigDecimal avgPrice = e.getOpen().add(e.getHigh()).add(e.getLow()).add(e.getClose()).divide(BigDecimal.valueOf(4), 4, RoundingMode.HALF_UP);
-            BigDecimal amount = avgPrice.multiply(BigDecimal.valueOf(e.getVol()));
 
+            // 期权合约乘数（ETF期权：10000；指数期权：100；）
+            int multiplier = getMultiplier(stockTypeEnum);
+
+            // AVG_PRICE  =  (O + H + L + C) / 4
+            BigDecimal avgPrice = e.getOpen().add(e.getHigh()).add(e.getLow()).add(e.getClose()).divide(BigDecimal.valueOf(4), 4, RoundingMode.HALF_UP);
+
+
+            // AMO   =   AVG_PRICE x 合约乘数  x  VOL
+            BigDecimal amount = avgPrice.multiply(BigDecimal.valueOf(multiplier)).multiply(BigDecimal.valueOf(e.getVol()));
             e.setAmount(amount);
         }
+    }
+
+
+    /**
+     * 期权合约乘数（ETF期权：10000；指数期权：100；）
+     *
+     * @param stockTypeEnum
+     * @return
+     */
+    private int getMultiplier(StockTypeEnum stockTypeEnum) {
+        // 期权合约乘数（ETF期权：10000；指数期权：100；）
+        return stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
+                stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_0000;
     }
 
 

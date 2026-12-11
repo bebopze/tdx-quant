@@ -62,6 +62,7 @@ public class StockServiceImpl implements StockService {
         List<BaseStockDO> stockDOList = baseStockService.listSimpleByKeyword(keyword);
         List<BaseBlockDO> blockDOList = baseBlockService.listSimpleByKeyword(keyword);
         List<BaseOptionDO> optionDOList = baseOptionService.listSimpleByKeyword(keyword);
+        List<BaseOptionUnderlyingDO> optionUnderlyingDOList = baseOptionUnderlyingService.listSimpleByKeyword(keyword);
 
 
         List<SimpleStockDTO> dtoList = Lists.newArrayList();
@@ -80,6 +81,12 @@ public class StockServiceImpl implements StockService {
         });
 
         optionDOList.forEach(e -> {
+            SimpleStockDTO dto = new SimpleStockDTO();
+            BeanUtils.copyProperties(e, dto);
+            dtoList.add(dto);
+        });
+
+        optionUnderlyingDOList.forEach(e -> {
             SimpleStockDTO dto = new SimpleStockDTO();
             BeanUtils.copyProperties(e, dto);
             dtoList.add(dto);
