@@ -249,6 +249,10 @@
                 title="导入 - 自定义板块（美股）">
             📈 导入美股🇺🇸
         </button>
+        <button class="btn-primary" onclick="callApi('/api/parser/tdxdata/import/optionUnderlying', '导入期权标的')"
+                title="导入 - 期权标的">
+            📈 导入期权标的
+        </button>
         <button class="btn-primary" onclick="callApi('/api/parser/tdxdata/import/option', '导入期权')"
                 title="导入 - 期权">
             📈 导入期权
@@ -270,11 +274,18 @@
             </select>
         </div>
         <div style="margin: 10px 0;">
-            <button class="btn-success" onclick="refreshKlineAll()">🔄 行情数据一键刷新（个股/板块）</button>
-            <button class="btn-success" onclick="callApi('/api/parser/tdxdata/fill/blockKlineAll', '全部板块行情更新')">
-                📊 全部板块行情更新
+            <button class="btn-success" onclick="refreshKlineAll()">🔄 行情数据一键刷新（个股/ETF/板块/期权标的/期权）
             </button>
-            <button class="btn-success" onclick="fillStockKlineAll()">📈 全部个股行情更新</button>
+            <button class="btn-success" onclick="fillStockKlineAll()">📈 全部[个股]行情更新</button>
+            <button class="btn-success" onclick="fillBlockKlineAll()">📊 全部[板块]行情更新</button>
+            <button class="btn-success"
+                    onclick="callApi('/api/parser/tdxdata/fill/fillOptionUnderlyingKlineAll', '全部[期权标的]行情更新')">
+                📊 全部[期权标的]行情更新
+            </button>
+            <button class="btn-success"
+                    onclick="callApi('/api/parser/tdxdata/fill/fillOptionKlineAll', '全部[期权]行情更新')">
+                📊 全部[期权]行情更新
+            </button>
         </div>
 
         <!-- 分隔线 -->
@@ -284,7 +295,14 @@
         <h3>指定板块</h3>
         <div class="form-group">
             <label>板块代码:</label>
-            <input type="text" id="blockCode" placeholder="输入板块代码">
+            <input type="text" id="blockCode" value="880515" placeholder="输入板块代码">
+        </div>
+        <div class="form-group">
+            <label>更新类型:</label>
+            <select id="blockUpdateType">
+                <option value="1">近N日更新（默认 近500日）</option>
+                <option value="2" selected>历史更新（更新 his -> 会附带更新 nd）</option>
+            </select>
         </div>
         <div style="margin: 10px 0;">
             <button class="btn-success" onclick="fillBlockKline()">📊 指定板块行情更新</button>
@@ -298,16 +316,6 @@
         <div class="form-group">
             <label>股票代码:</label>
             <input type="text" id="stockCode" value="300059" placeholder="输入股票代码">
-        </div>
-        <div class="form-group">
-            <label>API类型:</label>
-            <select id="apiType">
-                <option value="1">通达信</option>
-                <option value="2">东方财富</option>
-                <option value="3">同花顺</option>
-                <option value="4">雪球</option>
-                <option value="5">腾讯</option>
-            </select>
         </div>
         <div class="form-group">
             <label>更新类型:</label>
@@ -531,25 +539,28 @@
         callApi(apiPath, taskName);
     }
 
+
     function refreshKlineAll() {
         const updateType = document.getElementById('updateType').value;
         callApi(`/api/parser/tdxdata/refresh/klineAll?updateType=${updateType}`,
-            `行情数据刷新(${updateType === '1' ? '近N日（默认 近500日）' : '历史（更新 his -> 会附带更新 nd）'})`);
+            `全部 [个股/ETF/板块/期权标的/期权] 行情更新(${updateType === '1' ? '近N日（默认 近500日）' : '历史（更新 his -> 会附带更新 nd）'})`);
     }
 
-    function fillBlockKline() {
-        const blockCode = document.getElementById('blockCode').value;
-        if (!blockCode) {
-            showResult('❌ 请输入板块代码', 'error');
-            return;
-        }
-        callApi(`/api/parser/tdxdata/fill/blockKline?blockCode=${blockCode}`,
-            `板块行情更新(${blockCode})`);
+    function fillStockKlineAll() {
+        const updateType = document.getElementById('updateType').value;
+        callApi(`/api/parser/tdxdata/fill/stockKlineAll?updateType=${updateType}`,
+            `全部 [个股] 行情更新(${updateType === '1' ? '近N日（默认 近500日）' : '历史（更新 his -> 会附带更新 nd）'})`);
     }
+
+    function fillBlockKlineAll() {
+        const updateType = document.getElementById('updateType').value;
+        callApi(`/api/parser/tdxdata/fill/blockKlineAll?updateType=${updateType}`,
+            `全部 [板块] 行情更新(${updateType === '1' ? '近N日（默认 近500日）' : '历史（更新 his -> 会附带更新 nd）'})`);
+    }
+
 
     function fillStockKline() {
         const stockCode = document.getElementById('stockCode').value;
-        const apiType = document.getElementById('apiType').value;
         const updateType = document.getElementById('stockUpdateType').value;
 
         if (!stockCode) {
@@ -557,15 +568,23 @@
             return;
         }
 
-        callApi(`/api/parser/tdxdata/fill/stockKline?stockCode=${stockCode}&apiType=${apiType}&updateType=${updateType}`,
+        callApi(`/api/parser/tdxdata/fill/stockKline?stockCode=${stockCode}&updateType=${updateType}`,
             `个股行情更新(${stockCode})`);
     }
 
-    function fillStockKlineAll() {
-        const updateType = document.getElementById('updateType').value;
-        callApi(`/api/parser/tdxdata/fill/stockKlineAll?updateType=${updateType}`,
-            `全部个股行情更新(${updateType === '1' ? '近N日（默认 近500日）' : '历史（更新 his -> 会附带更新 nd）'})`);
+    function fillBlockKline() {
+        const blockCode = document.getElementById('blockCode').value;
+        const updateType = document.getElementById('blockUpdateType').value;
+
+        if (!blockCode) {
+            showResult('❌ 请输入板块代码', 'error');
+            return;
+        }
+
+        callApi(`/api/parser/tdxdata/fill/blockKline?blockCode=${blockCode}&updateType=${updateType}`,
+            `板块行情更新(${blockCode})`);
     }
+
 
     // 主线板块相关函数
     function nDayHighTask() {
