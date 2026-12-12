@@ -104,7 +104,7 @@ public class DataServiceImpl implements DataService {
             entity.setId(1L);
             entity.setValidatekey(validatekey);
             entity.setCookie(cookie);
-            confAccountService.updateById(entity);
+            confAccountService.saveOrUpdate(entity);
         }
     }
 
