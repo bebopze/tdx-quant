@@ -38,72 +38,72 @@ public class ObtSignalEventDO implements Serializable {
     private Long id;
 
     /**
-     * 任务ID
+     * 回测任务ID（obt_task.id）
      */
-    @Schema(description = "任务ID")
+    @Schema(description = "回测任务ID（obt_task.id）")
     @TableField("task_id")
     private Long taskId;
 
     /**
-     * 信号日
+     * 信号日期
      */
-    @Schema(description = "信号日")
+    @Schema(description = "信号日期")
     @TableField("signal_date")
     private LocalDate signalDate;
 
     /**
-     * 执行日
+     * 信号执行日期
      */
-    @Schema(description = "执行日")
+    @Schema(description = "信号执行日期")
     @TableField("exec_date")
     private LocalDate execDate;
 
     /**
-     * 前状态
+     * 信号前状态
      */
-    @Schema(description = "前状态")
+    @Schema(description = "信号前状态")
     @TableField("prev_status")
     private Integer prevStatus;
 
     /**
-     * 1底 3顶
+     * 信号类型：1-底部；3-顶部
      */
-    @Schema(description = "1底 3顶")
+    @Schema(description = "信号类型：1-底部；3-顶部")
     @TableField("signal_type")
     private Integer signalType;
 
     /**
-     * 周期ID
+     * 信号周期ID
      */
-    @Schema(description = "周期ID")
+    @Schema(description = "信号周期ID")
     @TableField("cycle_id")
     private Integer cycleId;
 
     /**
-     * 参考标的
+     * 参考标的代码
      */
-    @Schema(description = "参考标的")
+    @Schema(description = "参考标的代码")
     @TableField("ref_underlying")
     private String refUnderlying;
 
     /**
-     * 参考收盘
+     * 参考标收盘价
      */
-    @Schema(description = "参考收盘")
+    @Schema(description = "参考标收盘价")
     @TableField("ref_close")
     private BigDecimal refClose;
 
     /**
-     * 底_DAY
+     * 大盘底部距今天数
      */
-    @Schema(description = "底_DAY")
+    @Schema(description = "大盘底部距今天数")
     @TableField("market_low_day")
     private Integer marketLowDay;
 
     /**
-     * 顶_DAY
+     * 大盘顶部距今天数
      */
-    @Schema(description = "顶_DAY")
+    @Schema(description = "大盘顶部距今天数")
     @TableField("market_high_day")
     private Integer marketHighDay;
 
@@ -115,16 +115,16 @@ public class ObtSignalEventDO implements Serializable {
     private BigDecimal ma50Pct;
 
     /**
-     * 仓位占比（%）
+     * 建议仓位占比（%）
      */
-    @Schema(description = "仓位占比（%）")
+    @Schema(description = "建议仓位占比（%）")
     @TableField("position_pct")
     private BigDecimal positionPct;
 
     /**
-     * 是否处理
+     * 是否已处理：0-否；1-是
      */
-    @Schema(description = "是否处理")
+    @Schema(description = "是否已处理：0-否；1-是")
     @TableField("processed_flag")
     private Integer processedFlag;
 

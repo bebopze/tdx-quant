@@ -38,51 +38,51 @@ public class ObtDailyPositionDO implements Serializable {
     private Long id;
 
     /**
-     * 任务ID
+     * 回测任务ID（obt_task.id）
      */
-    @Schema(description = "任务ID")
+    @Schema(description = "回测任务ID（obt_task.id）")
     @TableField("task_id")
     private Long taskId;
 
     /**
-     * 交易日
+     * 持仓日期
      */
-    @Schema(description = "交易日")
+    @Schema(description = "持仓日期")
     @TableField("trade_date")
     private LocalDate tradeDate;
 
     /**
-     * 标的code
+     * 标的代码
      */
-    @Schema(description = "标的code")
+    @Schema(description = "标的代码")
     @TableField("underlying_code")
     private String underlyingCode;
 
     /**
-     * 标的name
+     * 标的名称
      */
-    @Schema(description = "标的name")
+    @Schema(description = "标的名称")
     @TableField("underlying_name")
     private String underlyingName;
 
     /**
-     * 合约code
+     * 期权合约代码
      */
-    @Schema(description = "合约code")
+    @Schema(description = "期权合约代码")
     @TableField("option_code")
     private String optionCode;
 
     /**
-     * 合约name
+     * 期权合约名称
      */
-    @Schema(description = "合约name")
+    @Schema(description = "期权合约名称")
     @TableField("option_name")
     private String optionName;
 
     /**
-     * C/P
+     * 合约类型：C-认购；P-认沽
      */
-    @Schema(description = "C/P")
+    @Schema(description = "合约类型：C-认购；P-认沽")
     @TableField("call_put_type")
     private String callPutType;
 
@@ -94,16 +94,16 @@ public class ObtDailyPositionDO implements Serializable {
     private BigDecimal strikePrice;
 
     /**
-     * 合约月份
+     * 合约月份（yyyyMM）
      */
-    @Schema(description = "合约月份")
+    @Schema(description = "合约月份（yyyyMM）")
     @TableField("contract_month")
     private Integer contractMonth;
 
     /**
-     * 到期日
+     * 合约到期日
      */
-    @Schema(description = "到期日")
+    @Schema(description = "合约到期日")
     @TableField("expiry_date")
     private LocalDate expiryDate;
 
@@ -115,86 +115,86 @@ public class ObtDailyPositionDO implements Serializable {
     private Integer multiplier;
 
     /**
-     * 数量
+     * 持仓数量（张）
      */
-    @Schema(description = "数量")
+    @Schema(description = "持仓数量（张）")
     @TableField("qty")
     private Integer qty;
 
     /**
-     * 成本价
+     * 持仓均价
      */
-    @Schema(description = "成本价")
+    @Schema(description = "持仓均价")
     @TableField("avg_cost")
     private BigDecimal avgCost;
 
     /**
-     * 收盘价
+     * 当日收盘价
      */
-    @Schema(description = "收盘价")
+    @Schema(description = "当日收盘价")
     @TableField("close_price")
     private BigDecimal closePrice;
 
     /**
-     * 成本金额
+     * 持仓成本金额（元）
      */
-    @Schema(description = "成本金额")
+    @Schema(description = "持仓成本金额（元）")
     @TableField("cost_amount")
     private BigDecimal costAmount;
 
     /**
-     * 市值
+     * 持仓市值（元）
      */
-    @Schema(description = "市值")
+    @Schema(description = "持仓市值（元）")
     @TableField("market_value")
     private BigDecimal marketValue;
 
     /**
-     * 浮动盈亏
+     * 浮动盈亏（元）
      */
-    @Schema(description = "浮动盈亏")
+    @Schema(description = "浮动盈亏（元）")
     @TableField("unrealized_pnl")
     private BigDecimal unrealizedPnl;
 
     /**
-     * 收益率（%）
+     * 持仓收益率（%）
      */
-    @Schema(description = "收益率（%）")
+    @Schema(description = "持仓收益率（%）")
     @TableField("pnl_pct")
     private BigDecimal pnlPct;
 
     /**
-     * 权重（%）
+     * 组合权重（%）
      */
-    @Schema(description = "权重（%）")
+    @Schema(description = "组合权重（%）")
     @TableField("weight_pct")
     private BigDecimal weightPct;
 
     /**
-     * 持仓天数
+     * 持有交易日数
      */
-    @Schema(description = "持仓天数")
+    @Schema(description = "持有交易日数")
     @TableField("hold_days")
     private Integer holdDays;
 
     /**
-     * 建仓来源
+     * 建仓原因
      */
-    @Schema(description = "建仓来源")
+    @Schema(description = "建仓原因")
     @TableField("open_reason")
     private String openReason;
 
     /**
-     * 虚实值
+     * 虚实值：ITM-实值；ATM-平值；OTM-虚值
      */
-    @Schema(description = "虚实值")
+    @Schema(description = "虚实值：ITM-实值；ATM-平值；OTM-虚值")
     @TableField("moneyness")
     private String moneyness;
 
     /**
-     * 是否有缺失行情
+     * 是否使用缺失行情：0-否；1-是
      */
-    @Schema(description = "是否有缺失行情")
+    @Schema(description = "是否使用缺失行情：0-否；1-是")
     @TableField("stale_flag")
     private Integer staleFlag;
 

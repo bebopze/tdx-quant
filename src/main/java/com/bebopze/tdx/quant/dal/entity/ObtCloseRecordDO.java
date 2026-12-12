@@ -38,121 +38,121 @@ public class ObtCloseRecordDO implements Serializable {
     private Long id;
 
     /**
-     * 任务ID
+     * 回测任务ID（obt_task.id）
      */
-    @Schema(description = "任务ID")
+    @Schema(description = "回测任务ID（obt_task.id）")
     @TableField("task_id")
     private Long taskId;
 
     /**
-     * 周期ID
+     * 信号周期ID
      */
-    @Schema(description = "周期ID")
+    @Schema(description = "信号周期ID")
     @TableField("cycle_id")
     private Integer cycleId;
 
     /**
-     * 标的code
+     * 标的代码
      */
-    @Schema(description = "标的code")
+    @Schema(description = "标的代码")
     @TableField("underlying_code")
     private String underlyingCode;
 
     /**
-     * 合约code
+     * 期权合约代码
      */
-    @Schema(description = "合约code")
+    @Schema(description = "期权合约代码")
     @TableField("option_code")
     private String optionCode;
 
     /**
-     * 合约name
+     * 期权合约名称
      */
-    @Schema(description = "合约name")
+    @Schema(description = "期权合约名称")
     @TableField("option_name")
     private String optionName;
 
     /**
-     * C/P
+     * 合约类型：C-认购；P-认沽
      */
-    @Schema(description = "C/P")
+    @Schema(description = "合约类型：C-认购；P-认沽")
     @TableField("call_put_type")
     private String callPutType;
 
     /**
-     * 开仓日
+     * 开仓日期
      */
-    @Schema(description = "开仓日")
+    @Schema(description = "开仓日期")
     @TableField("open_date")
     private LocalDate openDate;
 
     /**
-     * 平仓日
+     * 平仓日期
      */
-    @Schema(description = "平仓日")
+    @Schema(description = "平仓日期")
     @TableField("close_date")
     private LocalDate closeDate;
 
     /**
-     * 平仓数量
+     * 平仓数量（张）
      */
-    @Schema(description = "平仓数量")
+    @Schema(description = "平仓数量（张）")
     @TableField("qty")
     private Integer qty;
 
     /**
-     * 均价成本
+     * 开仓均价
      */
-    @Schema(description = "均价成本")
+    @Schema(description = "开仓均价")
     @TableField("avg_cost")
     private BigDecimal avgCost;
 
     /**
-     * 均价卖出
+     * 平仓均价
      */
-    @Schema(description = "均价卖出")
+    @Schema(description = "平仓均价")
     @TableField("avg_sell_price")
     private BigDecimal avgSellPrice;
 
     /**
-     * 已实现盈亏
+     * 已实现盈亏（元）
      */
-    @Schema(description = "已实现盈亏")
+    @Schema(description = "已实现盈亏（元）")
     @TableField("realized_pnl")
     private BigDecimal realizedPnl;
 
     /**
-     * 收益率（%）
+     * 平仓收益率（%）
      */
-    @Schema(description = "收益率（%）")
+    @Schema(description = "平仓收益率（%）")
     @TableField("pnl_pct")
     private BigDecimal pnlPct;
 
     /**
-     * 持有天数
+     * 持有交易日数
      */
-    @Schema(description = "持有天数")
+    @Schema(description = "持有交易日数")
     @TableField("hold_days")
     private Integer holdDays;
 
     /**
-     * 最大浮盈（%）
+     * 持仓期间最大浮盈（%）
      */
-    @Schema(description = "最大浮盈（%）")
+    @Schema(description = "持仓期间最大浮盈（%）")
     @TableField("max_pnl_pct")
     private BigDecimal maxPnlPct;
 
     /**
-     * 最大浮亏（%）
+     * 持仓期间最大浮亏（%）
      */
-    @Schema(description = "最大浮亏（%）")
+    @Schema(description = "持仓期间最大浮亏（%）")
     @TableField("min_pnl_pct")
     private BigDecimal minPnlPct;
 
     /**
-     * 平仓原因
+     * 平仓原因编码
      */
-    @Schema(description = "平仓原因")
+    @Schema(description = "平仓原因编码")
     @TableField("close_reason")
     private String closeReason;
 

@@ -38,9 +38,9 @@ public class ObtDailyEquityDO implements Serializable {
     private Long id;
 
     /**
-     * 任务ID
+     * 回测任务ID（obt_task.id）
      */
-    @Schema(description = "任务ID")
+    @Schema(description = "回测任务ID（obt_task.id）")
     @TableField("task_id")
     private Long taskId;
 
@@ -59,58 +59,58 @@ public class ObtDailyEquityDO implements Serializable {
     private BigDecimal nav;
 
     /**
-     * 总权益
+     * 总权益（元）
      */
-    @Schema(description = "总权益")
+    @Schema(description = "总权益（元）")
     @TableField("equity")
     private BigDecimal equity;
 
     /**
-     * 现金
+     * 现金（元）
      */
-    @Schema(description = "现金")
+    @Schema(description = "现金（元）")
     @TableField("cash")
     private BigDecimal cash;
 
     /**
-     * 持仓市值
+     * 持仓市值（元）
      */
-    @Schema(description = "持仓市值")
+    @Schema(description = "持仓市值（元）")
     @TableField("market_value")
     private BigDecimal marketValue;
 
     /**
-     * 仓位（%）
+     * 仓位占比（%）
      */
-    @Schema(description = "仓位（%）")
+    @Schema(description = "仓位占比（%）")
     @TableField("position_pct")
     private BigDecimal positionPct;
 
     /**
-     * 当日收益（%）
+     * 当日收益率（%）
      */
-    @Schema(description = "当日收益（%）")
+    @Schema(description = "当日收益率（%）")
     @TableField("daily_return_pct")
     private BigDecimal dailyReturnPct;
 
     /**
-     * 累计收益（%）
+     * 累计收益率（%）
      */
-    @Schema(description = "累计收益（%）")
+    @Schema(description = "累计收益率（%）")
     @TableField("cum_return_pct")
     private BigDecimal cumReturnPct;
 
     /**
-     * 回撤（%）
+     * 当前回撤（%）
      */
-    @Schema(description = "回撤（%）")
+    @Schema(description = "当前回撤（%）")
     @TableField("drawdown_pct")
     private BigDecimal drawdownPct;
 
     /**
-     * 基准收盘
+     * 基准收盘价
      */
-    @Schema(description = "基准收盘")
+    @Schema(description = "基准收盘价")
     @TableField("benchmark_close")
     private BigDecimal benchmarkClose;
 
@@ -122,16 +122,16 @@ public class ObtDailyEquityDO implements Serializable {
     private BigDecimal benchmarkNav;
 
     /**
-     * 基准收益（%）
+     * 基准收益率（%）
      */
-    @Schema(description = "基准收益（%）")
+    @Schema(description = "基准收益率（%）")
     @TableField("benchmark_return_pct")
     private BigDecimal benchmarkReturnPct;
 
     /**
-     * 信号类型：1底 3顶
+     * 信号类型：1-底部；3-顶部
      */
-    @Schema(description = "信号类型：1底 3顶")
+    @Schema(description = "信号类型：1-底部；3-顶部")
     @TableField("signal_type")
     private Integer signalType;
 
@@ -143,23 +143,23 @@ public class ObtDailyEquityDO implements Serializable {
     private String signalStatus;
 
     /**
-     * 持仓数
+     * 持仓合约数
      */
-    @Schema(description = "持仓数")
+    @Schema(description = "持仓合约数")
     @TableField("position_count")
     private Integer positionCount;
 
     /**
-     * 费用
+     * 当日交易费用（元）
      */
-    @Schema(description = "费用")
+    @Schema(description = "当日交易费用（元）")
     @TableField("fee")
     private BigDecimal fee;
 
     /**
-     * 是否有缺失行情
+     * 是否使用缺失行情：0-否；1-是
      */
-    @Schema(description = "是否有缺失行情")
+    @Schema(description = "是否使用缺失行情：0-否；1-是")
     @TableField("stale_flag")
     private Integer staleFlag;
 

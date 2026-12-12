@@ -45,23 +45,23 @@ public class ObtTemplateDO implements Serializable {
     private String templateNo;
 
     /**
-     * 名称
+     * 模板名称
      */
-    @Schema(description = "名称")
+    @Schema(description = "模板名称")
     @TableField("name")
     private String name;
 
     /**
-     * 描述
+     * 模板描述
      */
-    @Schema(description = "描述")
+    @Schema(description = "模板描述")
     @TableField("description")
     private String description;
 
     /**
-     * 参数JSON
+     * 参数快照（JSON）
      */
-    @Schema(description = "参数JSON")
+    @Schema(description = "参数快照（JSON）")
     @TableField("params_json")
     private String paramsJson;
 
@@ -73,9 +73,9 @@ public class ObtTemplateDO implements Serializable {
     private String creator;
 
     /**
-     * 公开：0否 1是
+     * 是否公开：0-否；1-是
      */
-    @Schema(description = "公开：0否 1是")
+    @Schema(description = "是否公开：0-否；1-是")
     @TableField("public_flag")
     private Integer publicFlag;
 
@@ -87,9 +87,9 @@ public class ObtTemplateDO implements Serializable {
     private Integer useCount;
 
     /**
-     * 逻辑删除
+     * 是否逻辑删除：0-否；1-是
      */
-    @Schema(description = "逻辑删除")
+    @Schema(description = "是否逻辑删除：0-否；1-是")
     @TableField("deleted_flag")
     private Integer deletedFlag;
 
@@ -108,5 +108,6 @@ public class ObtTemplateDO implements Serializable {
     @TableField("gmt_modify")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime gmtModify;
+
 
 }

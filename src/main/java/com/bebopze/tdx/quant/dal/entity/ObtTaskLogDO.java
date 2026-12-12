@@ -38,9 +38,9 @@ public class ObtTaskLogDO implements Serializable {
     private Long id;
 
     /**
-     * 任务ID
+     * 回测任务ID（obt_task.id）
      */
-    @Schema(description = "任务ID")
+    @Schema(description = "回测任务ID（obt_task.id）")
     @TableField("task_id")
     private Long taskId;
 
@@ -53,24 +53,23 @@ public class ObtTaskLogDO implements Serializable {
     private LocalDateTime logTime;
 
     /**
-     * 级别
+     * 日志级别
      */
-    @Schema(description = "级别")
+    @Schema(description = "日志级别")
     @TableField("level")
     private String level;
 
     /**
-     * logger
+     * 日志记录器
      */
-    @Schema(description = "logger")
+    @Schema(description = "日志记录器")
     @TableField("logger")
     private String logger;
 
     /**
-     * 消息
+     * 日志内容
      */
-    @Schema(description = "消息")
+    @Schema(description = "日志内容")
     @TableField("message")
     private String message;
-
 }

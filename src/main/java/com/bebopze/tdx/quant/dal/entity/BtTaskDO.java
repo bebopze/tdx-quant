@@ -338,9 +338,15 @@ public class BtTaskDO implements Serializable {
     // -----------------------------------------------------------------------------------------------------------------
 
 
+    /**
+     * 查询扩展字段：开始日期（非表字段）
+     */
     @TableField(exist = false)
     private LocalDate startDate2;
 
+    /**
+     * 查询扩展字段：结束日期（非表字段）
+     */
     @TableField(exist = false)
     private LocalDate endDate2;
 

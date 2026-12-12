@@ -40,9 +40,9 @@ public class ObtTaskDO implements Serializable {
     private Long id;
 
     /**
-     * 任务号
+     * 任务号（OBTyyyyMMdd-0001）
      */
-    @Schema(description = "任务号")
+    @Schema(description = "任务号（OBTyyyyMMdd-0001）")
     @TableField("task_no")
     private String taskNo;
 
@@ -54,100 +54,100 @@ public class ObtTaskDO implements Serializable {
     private String taskName;
 
     /**
-     * 状态：0排队 1运行 2成功 3失败 4取消
+     * 任务状态：0-排队；1-运行；2-成功；3-失败；4-取消
      */
-    @Schema(description = "状态：0排队 1运行 2成功 3失败 4取消")
+    @Schema(description = "任务状态：0-排队；1-运行；2-成功；3-失败；4-取消")
     @TableField("status")
     private Integer status;
 
     /**
-     * 进度 0-100
+     * 执行进度（0-100）
      */
-    @Schema(description = "进度 0-100")
+    @Schema(description = "执行进度（0-100）")
     @TableField("progress")
     private Integer progress;
 
     /**
-     * 回测起始日
+     * 回测起始日期
      */
-    @Schema(description = "回测起始日")
+    @Schema(description = "回测起始日期")
     @TableField("start_date")
     private LocalDate startDate;
 
     /**
-     * 回测结束日
+     * 回测结束日期
      */
-    @Schema(description = "回测结束日")
+    @Schema(description = "回测结束日期")
     @TableField("end_date")
     private LocalDate endDate;
 
     /**
-     * 实际首个建仓日
+     * 实际首个有信号/有合约的交易日
      */
-    @Schema(description = "实际首个建仓日")
+    @Schema(description = "实际首个有信号/有合约的交易日")
     @TableField("actual_start_date")
     private LocalDate actualStartDate;
 
     /**
-     * 初始本金
+     * 初始本金（元）
      */
-    @Schema(description = "初始本金")
+    @Schema(description = "初始本金（元）")
     @TableField("initial_capital")
     private BigDecimal initialCapital;
 
     /**
-     * 标的code（逗号分隔）
+     * 期权标的代码（逗号分隔）
      */
-    @Schema(description = "标的code（逗号分隔）")
+    @Schema(description = "期权标的代码（逗号分隔）")
     @TableField("underlying_codes")
     private String underlyingCodes;
 
     /**
-     * 信号模式
+     * 信号模式：BOTTOM-底部；TOP-顶部；BOTH-底部+顶部
      */
-    @Schema(description = "信号模式")
+    @Schema(description = "信号模式：BOTTOM-底部；TOP-顶部；BOTH-底部+顶部")
     @TableField("signal_mode")
     private String signalMode;
 
     /**
-     * 月份模式
+     * 合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月
      */
-    @Schema(description = "月份模式")
+    @Schema(description = "合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月")
     @TableField("month_mode")
     private String monthMode;
 
     /**
-     * 行权价模式
+     * 行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3
      */
-    @Schema(description = "行权价模式")
+    @Schema(description = "行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3")
     @TableField("strike_mode")
     private String strikeMode;
 
     /**
-     * 参数JSON
+     * 全部回测参数快照（JSON）
      */
-    @Schema(description = "参数JSON")
+    @Schema(description = "全部回测参数快照（JSON）")
     @TableField("params_json")
     private String paramsJson;
 
     /**
-     * 引擎版本
+     * 回测引擎版本
      */
-    @Schema(description = "引擎版本")
+    @Schema(description = "回测引擎版本")
     @TableField("engine_version")
     private String engineVersion;
 
     /**
-     * 数据版本
+     * 数据快照日期/批次
      */
-    @Schema(description = "数据版本")
+    @Schema(description = "数据快照日期/批次")
     @TableField("data_version")
     private String dataVersion;
 
     /**
-     * 期末权益
+     * 期末总权益（元）
      */
-    @Schema(description = "期末权益")
+    @Schema(description = "期末总权益（元）")
     @TableField("final_equity")
     private BigDecimal finalEquity;
 
@@ -173,23 +173,23 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal maxDrawdownPct;
 
     /**
-     * 最大回撤开始日
+     * 最大回撤开始日期
      */
-    @Schema(description = "最大回撤开始日")
+    @Schema(description = "最大回撤开始日期")
     @TableField("max_drawdown_start")
     private LocalDate maxDrawdownStart;
 
     /**
-     * 最大回撤结束日
+     * 最大回撤结束日期
      */
-    @Schema(description = "最大回撤结束日")
+    @Schema(description = "最大回撤结束日期")
     @TableField("max_drawdown_end")
     private LocalDate maxDrawdownEnd;
 
     /**
-     * 最大回撤天数
+     * 最大回撤持续天数
      */
-    @Schema(description = "最大回撤天数")
+    @Schema(description = "最大回撤持续天数")
     @TableField("max_drawdown_days")
     private Integer maxDrawdownDays;
 
@@ -236,30 +236,30 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal profitFactor;
 
     /**
-     * 交易笔数
+     * 总成交笔数
      */
-    @Schema(description = "交易笔数")
+    @Schema(description = "总成交笔数")
     @TableField("total_trades")
     private Integer totalTrades;
 
     /**
-     * 买入笔数
+     * 买入成交笔数
      */
-    @Schema(description = "买入笔数")
+    @Schema(description = "买入成交笔数")
     @TableField("buy_trades")
     private Integer buyTrades;
 
     /**
-     * 卖出笔数
+     * 卖出成交笔数
      */
-    @Schema(description = "卖出笔数")
+    @Schema(description = "卖出成交笔数")
     @TableField("sell_trades")
     private Integer sellTrades;
 
     /**
-     * 交易日数
+     * 回测交易日数
      */
-    @Schema(description = "交易日数")
+    @Schema(description = "回测交易日数")
     @TableField("total_days")
     private Integer totalDays;
 
@@ -271,9 +271,9 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal avgPositionPct;
 
     /**
-     * 交易成本
+     * 总交易费用（元）
      */
-    @Schema(description = "交易成本")
+    @Schema(description = "总交易费用（元）")
     @TableField("total_fee")
     private BigDecimal totalFee;
 
@@ -285,32 +285,32 @@ public class ObtTaskDO implements Serializable {
     private Integer signalCount;
 
     /**
-     * 开始时间
+     * 任务开始时间
      */
-    @Schema(description = "开始时间")
+    @Schema(description = "任务开始时间")
     @TableField("started_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startedAt;
 
     /**
-     * 结束时间
+     * 任务结束时间
      */
-    @Schema(description = "结束时间")
+    @Schema(description = "任务结束时间")
     @TableField("finished_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime finishedAt;
 
     /**
-     * 耗时（ms）
+     * 任务耗时（毫秒）
      */
-    @Schema(description = "耗时（ms）")
+    @Schema(description = "任务耗时（毫秒）")
     @TableField("duration_ms")
     private Long durationMs;
 
     /**
-     * 错误信息
+     * 失败错误信息
      */
-    @Schema(description = "错误信息")
+    @Schema(description = "失败错误信息")
     @TableField("error_msg")
     private String errorMsg;
 
@@ -322,16 +322,16 @@ public class ObtTaskDO implements Serializable {
     private String creator;
 
     /**
-     * 收藏：0否 1是
+     * 是否收藏：0-否；1-是
      */
-    @Schema(description = "收藏：0否 1是")
+    @Schema(description = "是否收藏：0-否；1-是")
     @TableField("favorite_flag")
     private Integer favoriteFlag;
 
     /**
-     * 逻辑删除：0否 1是
+     * 是否逻辑删除：0-否；1-是
      */
-    @Schema(description = "逻辑删除：0否 1是")
+    @Schema(description = "是否逻辑删除：0-否；1-是")
     @TableField("deleted_flag")
     private Integer deletedFlag;
 
