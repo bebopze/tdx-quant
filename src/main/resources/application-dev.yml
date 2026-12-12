@@ -50,3 +50,61 @@ logging:
     com.bebopze.tdx.quant.parser: INFO
     # 批量回测
     com.bebopze.tdx.quant.strategy: ERROR
+
+
+
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# 期权数据日更（行情来源：客户 C237 行情 API · 小枢数据）
+# 识别码建议用环境变量 OPTION_DATA_KEY 注入；定时任务见 OptionDailyUpdateTask（16:10 日更 / 23:10 补跑）
+# ----------------------------------------------------------------------------------------------------------------------
+option:
+  daily-update:
+    enabled: true
+    base-url: "http://110.40.210.249:8088"
+    key: "${OPTION_DATA_KEY:}"
+    # 更新范围（base_option 仅含 沪深 ETF 期权 + 中金所股指期权）
+    exchanges: [ "上交所", "深交所", "中金所" ]
+    # 取数窗口上限（实际按「日期+槽位」在 2~20 之间轮换，规避同参数 7 天最多成功 3 次的限制）
+    days: 20
+    # 取数并发（服务端有并发/额度限制，默认 6）
+    concurrency: 6
+    timeout-seconds: 10
+    max-retry: 2
+    retry-sleep-ms: 3000
+    # 缺失合约自动补录（元数据：newlist -> 取数代码 -> 期权简称）
+    insert-new-contracts: true
+    # 默认：C237 与 TDX 可相互覆盖（最后写入者生效）
+    db-write-enabled: true
+    tdx-priority: false
+    # 是否禁止 TDX fillOptionKline/fillOptionKlineAll 写入
+    disable-tdx-overwrite: false
+
+    # 推荐：使用 /v1/pack 标准 ZIP 包（一次请求全市场）
+    pack:
+      enabled: true
+      cat: "期权"
+      freq: "1d"
+      # 2 个交易日：覆盖 ETF 日线 T+1 + 中金所当日
+      lookback-trading-days: 2
+      timeout-seconds: 600
+      max-zip-mb: 200
+      archive-dir: "docs/期权数据/期权数据包"
+      fallback-to-bars: true
+      require-manifest: true
+    new-list-lookback-days: 30
+    # base_option 中「近期已到期」合约仍参与更新（补最后几根K线）
+    recent-expired-days: 7
+    # CSV 增量归档：docs/期权数据/期权日线/<交易所>/<品种(代码)>/更新/<合约>.csv
+    # 按日期合并（同日覆盖/新日追加），编码/换行沿用目录既有风格
+    csv-archive:
+      enabled: true
+      base-dir: "docs/期权数据/期权日线"
+      exchanges: [ "上交所", "深交所", "中金所" ]
+    # 运行报告落盘（相对工作目录）
+    report-dir: "logs/option-daily-update"
+    report-keep-days: 60
+    # 定时（收盘后日更 / 夜间补跑；周末不跑，节假日空跑不报错）
+    cron: "0 40 16 * * 1-5"
+    repair-cron: "0 10 23 * * 1-5"
