@@ -37,12 +37,19 @@ public class MacUtil {
      * 关闭 Chrome浏览器的 指定URL
      *
      * @param appName
-     * @param url
+     * @param url                  指定URL
+     * @param url__session_expired 会话过期的 URL
      */
-    public static void closeChrome(String appName, String url) {
+    public static void closeChrome(String appName, String url, String url__session_expired) {
+
+        // 关闭 指定URL
         closeMacApp(appName, url);
+        // 关闭 会话过期的URL
+        closeMacApp(appName, url__session_expired);
+
+
+        // 如果 全部tab已关闭（关闭 url 和 url__session_expired  tab后，不存在 其他的 tab）    ->     关闭 Chrome App
         closeChromeIfNoNonEmptyTabs(appName);
-//        closeChromeIfNoUrl(appName, url);
     }
 
 
