@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.common.util;
 
 import com.google.common.collect.Lists;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -42,14 +43,210 @@ public class MacUtil {
      */
     public static void closeChrome(String appName, String url, String url__session_expired) {
 
-        // 关闭 指定URL
-        closeMacApp(appName, url);
-        // 关闭 会话过期的URL
-        closeMacApp(appName, url__session_expired);
+
+        // 创建包含两个目标 URL 的列表
+        List<String> targets = Lists.newArrayList(url, url__session_expired);
+
+
+        // 两个目标 URL 必须在同一次 AppleScript 中关闭：
+        // 1) 避免关闭第一个 tab 后 windows/tabs 引用失效
+        // 2) 避免两次独立扫描之间窗口集合变化
+        ChromeTabCloseResult result = closeChromeTabs(appName, targets);
+        if (result == null || !result.chromeRunning) {
+            return;
+        }
+
+
+        log.info("closeChrome - beforeWindows={} beforeTabs={} closedTabs={} afterWindows={} afterTabs={} remainingNonEmpty={}",
+                 result.beforeWindows, result.beforeTabs, result.closedTabs,
+                 result.afterWindows, result.afterTabs, result.remainingNonEmpty);
+
+        log.info("closeChrome - remainingUrls={}", result.remainingUrls);
+
+
+        if (result.targetStillExists) {
+            log.warn("closeChrome - 目标 URL 关闭后仍然存在，请检查 macOS 自动化权限/Chrome 窗口状态；targets={}", targets);
+        }
 
 
         // 如果 全部tab已关闭（关闭 url 和 url__session_expired  tab后，不存在 其他的 tab）    ->     关闭 Chrome App
-        closeChromeIfNoNonEmptyTabs(appName);
+        if (result.remainingNonEmpty == 0) {
+            try {
+                execOsascript("tell application \"" + escapeForAppleScript(appName) + "\" to quit");
+                log.info("closeChrome - 未发现任何地址栏非空的标签页，已关闭应用 [{}]", appName);
+            } catch (Exception e) {
+                log.error("closeChrome - quit app fail, appName={}, errMsg={}", appName, e.getMessage(), e);
+            }
+        } else {
+            log.info("closeChrome - Chrome 存在地址栏非空的标签页: {} 个，保持运行", result.remainingNonEmpty);
+        }
+    }
+
+
+    /**
+     * 使用一次 AppleScript 关闭所有目标 tab，并返回关闭前后的窗口/tab 统计。
+     */
+    private static ChromeTabCloseResult closeChromeTabs(String appName, List<String> targets) {
+
+        if (StringUtils.isBlank(appName)) {
+            log.warn("closeChromeTabs - appName is empty, skip");
+            return null;
+        }
+
+
+        try {
+            String escapedAppName = escapeForAppleScript(appName);
+
+            StringBuilder targetList = new StringBuilder("{");
+            for (int i = 0; i < targets.size(); i++) {
+                if (i > 0) targetList.append(", ");
+                targetList.append("\"").append(escapeForAppleScript(targets.get(i))).append("\"");
+            }
+            targetList.append("}");
+
+            String script =
+                    "tell application \"" + escapedAppName + "\"\n" +
+                            "  if not running then return \"RUNNING|0\"\n" +
+                            "  set targetList to " + targetList + "\n" +
+                            "  set beforeWindows to count of windows\n" +
+                            "  set beforeTabs to 0\n" +
+                            "  repeat with w in windows\n" +
+                            "    set beforeTabs to beforeTabs + (count of tabs of w)\n" +
+                            "  end repeat\n" +
+                            "  set closedTabs to 0\n" +
+                            // 窗口倒序：关闭窗口的最后一个 tab 时，不会影响后续窗口索引
+                            "  repeat with wi from beforeWindows to 1 by -1\n" +
+                            "    set w to window wi\n" +
+                            "    set tabCount to count of tabs of w\n" +
+                            "    set closeIndexes to {}\n" +
+                            "    repeat with ti from 1 to tabCount\n" +
+                            "      set u to \"\"\n" +
+                            "      try\n" +
+                            "        set u to (URL of tab ti of w) as string\n" +
+                            "      end try\n" +
+                            "      repeat with target in targetList\n" +
+                            "        if u contains (target as string) then\n" +
+                            "          set end of closeIndexes to ti\n" +
+                            "          exit repeat\n" +
+                            "        end if\n" +
+                            "      end repeat\n" +
+                            "    end repeat\n" +
+                            // tab 倒序关闭：避免 close 后索引前移导致跳过的 tab
+                            "    repeat with k from (count of closeIndexes) to 1 by -1\n" +
+                            "      set ti to item k of closeIndexes\n" +
+                            "      close (tab ti of w)\n" +
+                            "      set closedTabs to closedTabs + 1\n" +
+                            "    end repeat\n" +
+                            "  end repeat\n" +
+                            "  set afterWindows to count of windows\n" +
+                            "  set afterTabs to 0\n" +
+                            "  set outStr to \"\"\n" +
+                            "  set nonEmpty to 0\n" +
+                            "  repeat with w in windows\n" +
+                            "    repeat with t in tabs of w\n" +
+                            "      set u to \"\"\n" +
+                            "      try\n" +
+                            "        set u to (URL of t) as string\n" +
+                            "      end try\n" +
+                            "      set afterTabs to afterTabs + 1\n" +
+                            "      set outStr to outStr & u & \"||SEP||\"\n" +
+                            "    end repeat\n" +
+                            "  end repeat\n" +
+                            "  return \"RUNNING|1|BEFORE_WINDOWS|\" & beforeWindows & \"|BEFORE_TABS|\" & beforeTabs & \"|CLOSED|\" & closedTabs & \"|AFTER_WINDOWS|\" & afterWindows & \"|AFTER_TABS|\" & afterTabs & \"|URLS|\" & outStr\n" +
+                            "end tell";
+
+
+            String raw = execOsascriptWithResult(script);
+            if (StringUtils.isBlank(raw)) {
+                log.warn("closeChromeTabs - empty AppleScript result, appName={}, targets={}", appName, targets);
+                return null;
+            }
+
+
+            ChromeTabCloseResult result = new ChromeTabCloseResult();
+            String[] lines = raw.trim().split("\n", 2);
+            String summary = lines[0].trim();
+            if ("RUNNING|0".equals(summary)) {
+                result.chromeRunning = false;
+                log.info("closeChromeTabs - Chrome 未运行，appName={}", appName);
+                return result;
+            }
+
+
+            result.chromeRunning = true;
+            result.beforeWindows = extractLong(summary, "BEFORE_WINDOWS");
+            result.beforeTabs = extractLong(summary, "BEFORE_TABS");
+            result.closedTabs = extractLong(summary, "CLOSED");
+            result.afterWindows = extractLong(summary, "AFTER_WINDOWS");
+            result.afterTabs = extractLong(summary, "AFTER_TABS");
+
+
+            String urls = lines.length > 1 ? lines[1] : "";
+            if (urls.startsWith("URLS|")) {
+                urls = urls.substring("URLS|".length());
+            }
+            String[] parts = urls.split("\\|\\|SEP\\|\\|", -1);
+            for (String part : parts) {
+                if (part == null) continue;
+                String u = part.trim();
+                if (u.isEmpty()) continue;
+                result.remainingUrls.add(u);
+                if (!isEmptyTabUrl(u)) {
+                    result.remainingNonEmpty++;
+                }
+                for (String target : targets) {
+                    if (u.contains(target)) {
+                        result.targetStillExists = true;
+                    }
+                }
+            }
+
+
+            // 空 tab 也需要计入 afterTabs（脚本已返回），但不加入 remainingUrls
+            result.afterTabs = Math.max(result.afterTabs, result.remainingUrls.size());
+
+            return result;
+
+
+        } catch (Exception e) {
+            log.error("closeChromeTabs - fail, appName={}, targets={}, errMsg={}", appName, targets, e.getMessage(), e);
+            return null;
+        }
+    }
+
+
+    private static int extractLong(String summary, String key) {
+        String token = key + "|";
+
+
+        int start = summary.indexOf(token);
+        if (start < 0) return 0;
+        start += token.length();
+
+        int end = summary.indexOf('|', start);
+        if (end < 0) {
+            end = summary.length();
+        }
+
+
+        try {
+            return Integer.parseInt(summary.substring(start, end).trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+
+    private static class ChromeTabCloseResult {
+        boolean chromeRunning = true;
+        int beforeWindows;
+        int beforeTabs;
+        int closedTabs;
+        int afterWindows;
+        int afterTabs;
+        int remainingNonEmpty;
+        boolean targetStillExists;
+        List<String> remainingUrls = Lists.newArrayList();
     }
 
 
@@ -502,9 +699,10 @@ public class MacUtil {
     }
 
 
-    // ======================================================================
+    // =================================================================================================================
     // 工具方法
-    // ======================================================================
+    // =================================================================================================================
+
 
     private static void execOsascript(String script) throws Exception {
         List<String> cmd = Lists.newArrayList("osascript", "-e", script);

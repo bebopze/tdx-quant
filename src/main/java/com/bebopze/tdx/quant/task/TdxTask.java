@@ -201,7 +201,7 @@ public class TdxTask {
     @Async
     @TotalTime
     public void refreshEastmoneyCookie(int loginType) {
-        log.info("---------------------------- 任务 [refresh cookie - 交易账户 Cookie Expires]   执行 start     >>>     loginType : {}", loginType);
+        log.info("---------------------------- 任务 [refresh Cookie - 东方财富 交易账户 API Cookie]   执行 start     >>>     loginType : {}", loginType);
 
 
         // 登录方案（1-API登录；2-Chrome登录；）
@@ -212,7 +212,7 @@ public class TdxTask {
         }
 
 
-        log.info("---------------------------- 任务 [refresh cookie - 交易账户 Cookie Expires]   执行 end");
+        log.info("---------------------------- 任务 [refresh Cookie - 东方财富 交易账户 API Cookie]   执行 end");
     }
 
 

@@ -154,6 +154,18 @@ public class TaskController {
 
 
     /**
+     * refreshEastmoneyCookie__chrome
+     *
+     * @return
+     */
+    @GetMapping(value = "/refreshEastmoneyCookie__chrome")
+    public Result<Void> refreshEastmoneyCookie__chrome() {
+        tdxTask.refreshEastmoneyCookie__chrome();
+        return Result.SUC();
+    }
+
+
+    /**
      * refreshEastmoneyCookie
      *
      * @return
