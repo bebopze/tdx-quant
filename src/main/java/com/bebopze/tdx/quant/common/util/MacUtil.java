@@ -31,6 +31,58 @@ public class MacUtil {
      */
     public static void openChrome(String appName, String url) {
         openMacApp(appName, url);
+
+
+        // open 命令返回时 Chrome 往往还没完成窗口/标签初始化；
+        // 立即执行 AppleScript 会得到 windows=0，后续会误判“无标签”甚至退出 Chrome。
+        waitForChromeWindow(appName, 15);
+    }
+
+
+    /**
+     * 等待 Chrome 至少暴露一个窗口（最多 timeoutSeconds 秒）。
+     * AppleScript 在 Chrome 刚启动/切换 profile 时可能短暂返回 0 个窗口。
+     */
+    private static boolean waitForChromeWindow(String appName, int timeoutSeconds) {
+        if (StringUtils.isBlank(appName)) {
+            return false;
+        }
+
+
+        String escapedAppName = escapeForAppleScript(appName);
+        String script = "tell application \"" + escapedAppName + "\"\n" +
+                "  if not running then return \"0\"\n" +
+                "  return (count of windows) as string\n" +
+                "end tell";
+
+        long deadline = System.currentTimeMillis() + timeoutSeconds * 1000L;
+
+
+        while (System.currentTimeMillis() < deadline) {
+
+            try {
+                String out = execOsascriptWithResult(script).trim();
+                int windows = parseIntSafe(out, 0);
+                if (windows > 0) {
+                    log.info("waitForChromeWindow - Chrome 窗口已就绪: {} 个，appName={}", windows, appName);
+                    return true;
+                }
+            } catch (Exception e) {
+                log.warn("waitForChromeWindow - 查询窗口失败，appName={}, errMsg={}", appName, e.getMessage());
+            }
+
+
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+
+
+        log.warn("waitForChromeWindow - 等待超时，仍未枚举到窗口，appName={}，timeout={}s", appName, timeoutSeconds);
+        return false;
     }
 
 
@@ -51,7 +103,27 @@ public class MacUtil {
         // 两个目标 URL 必须在同一次 AppleScript 中关闭：
         // 1) 避免关闭第一个 tab 后 windows/tabs 引用失效
         // 2) 避免两次独立扫描之间窗口集合变化
-        ChromeTabCloseResult result = closeChromeTabs(appName, targets);
+        ChromeTabCloseResult result = null;
+
+        // Chrome 启动/窗口切换时可能短暂返回 0 个窗口；重试，避免误判为空并退出整个浏览器。
+        for (int attempt = 1; attempt <= 3; attempt++) {
+
+            result = closeChromeTabs(appName, targets);
+            if (result == null || !result.chromeRunning || result.beforeWindows > 0) {
+                break;
+            }
+            log.warn("closeChrome - 第 {} 次扫描到 beforeWindows=0，等待 Chrome 窗口就绪后重试", attempt);
+
+
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+
+
         if (result == null || !result.chromeRunning) {
             return;
         }
@@ -64,13 +136,29 @@ public class MacUtil {
         log.info("closeChrome - remainingUrls={}", result.remainingUrls);
 
 
+        // 0 个窗口无法区分“Chrome 真的没有窗口”与“AppleScript 尚未就绪/权限异常”。
+        // 此时绝不能 quit，否则会误关用户所有 Chrome 标签。
+        if (result.beforeWindows == 0) {
+            log.warn("closeChrome - 无法枚举到 Chrome 窗口，跳过 quit 与标签统计，避免误关用户标签");
+            return;
+        }
+
+
         if (result.targetStillExists) {
             log.warn("closeChrome - 目标 URL 关闭后仍然存在，请检查 macOS 自动化权限/Chrome 窗口状态；targets={}", targets);
         }
 
 
+        // afterTabs>0 但 URL 列表为空，说明关闭后 AppleScript 读取 URL 失败/尚未刷新；
+        // 这是“状态未知”，绝不能据此 quit，否则会误关用户剩余标签。
+        if (result.afterTabs > 0 && result.remainingUrls.isEmpty()) {
+            log.warn("closeChrome - afterTabs={} 但剩余 URL 为空，视为状态未知，保持 Chrome 运行", result.afterTabs);
+            return;
+        }
+
+
         // 如果 全部tab已关闭（关闭 url 和 url__session_expired  tab后，不存在 其他的 tab）    ->     关闭 Chrome App
-        if (result.remainingNonEmpty == 0) {
+        if (result.remainingNonEmpty == 0 && result.afterTabs == 0) {
             try {
                 execOsascript("tell application \"" + escapeForAppleScript(appName) + "\" to quit");
                 log.info("closeChrome - 未发现任何地址栏非空的标签页，已关闭应用 [{}]", appName);
@@ -734,7 +822,11 @@ public class MacUtil {
         int exit = p.exitValue();
         if (exit != 0) {
             String err = readStream(p.getErrorStream());
-            log.warn("execOsascriptWithResult - osascript exit {} , stderr: {}", exit, err);
+            if (err != null && (err.contains("-10004") || err.contains("权限违例") || err.contains("not authorized"))) {
+                log.error("execOsascriptWithResult - macOS 自动化权限被拒绝（{}）。请在 系统设置 -> 隐私与安全性 -> 自动化 中允许当前启动 Java 的终端/应用控制 Google Chrome，然后重启应用", err.trim());
+            } else {
+                log.warn("execOsascriptWithResult - osascript exit {} , stderr: {}", exit, err);
+            }
             // 仍尝试读取标准输出 (可能为空)
         }
         return readStream(p.getInputStream());

@@ -169,7 +169,7 @@ public class TdxTask {
 //    @Scheduled(fixedRateString = "PT1H", zone = "Asia/Shanghai")
 //    @Scheduled(cron = "0/15 * * * * ? ", zone = "Asia/Shanghai")
     public void refreshEastmoneyCookie__chrome() {
-        log.info("---------------------------- 任务 [refresh cookie - 交易账户 Cookie Expires]   执行 start");
+        log.info("---------------------------- 任务 [refresh Cookie - 东方财富 交易账户 Chrome Cookie]   执行 start");
 
 
         String chromeAppName = "Google Chrome";
@@ -183,7 +183,7 @@ public class TdxTask {
         MacUtil.closeChrome(chromeAppName, url, url__session_expired);
 
 
-        log.info("---------------------------- 任务 [refresh cookie - 交易账户 Cookie Expires]   执行 end");
+        log.info("---------------------------- 任务 [refresh Cookie - 东方财富 交易账户 Chrome Cookie]   执行 end");
     }
 
 
