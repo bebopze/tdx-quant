@@ -174,12 +174,13 @@ public class TdxTask {
 
         String chromeAppName = "Google Chrome";
         String url = "https://jywg.18.cn/MarginTrade/Buy";
+        String url__session_expired = "https://jywg.18.cn/Login";
 
 
         MacUtil.openChrome(chromeAppName, url);
 
 
-        MacUtil.closeChrome(chromeAppName, url);
+        MacUtil.closeChrome(chromeAppName, url, url__session_expired);
 
 
         log.info("---------------------------- 任务 [refresh cookie - 交易账户 Cookie Expires]   执行 end");
