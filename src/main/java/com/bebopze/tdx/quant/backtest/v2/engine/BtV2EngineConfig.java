@@ -25,9 +25,9 @@ public class BtV2EngineConfig {
     public int maxHoldings = 10;
 
     /**
-     * 单票最大仓位（%）
+     * 单一个股总持仓上限（占账户总资金比例，%）
      */
-    public double singleStockMaxPosPct = 20.0;
+    public double singleStockMaxPosPct = 5.0;
 
     /**
      * 涨停不买（v1 的 ztFlag 语义：true=只买涨停；这里简化为 false=买，true=涨停不买）
@@ -40,7 +40,7 @@ public class BtV2EngineConfig {
     public boolean skipLimitDownSell = true;
 
     /**
-     * 卖出条件：收盘价 &lt; MA20（下MA20）
+     * 卖出条件：收盘价 < MA20（下MA20）
      */
     public boolean sellOnBelowMa20 = true;
 
@@ -85,12 +85,12 @@ public class BtV2EngineConfig {
     public int scoreSortN = 100;
 
     /**
-     * 单票单次买入下限（% of capital，v1 singleStockMinBuyPosPct）
+     * 单一个股单次买入下限（占账户总资金比例，%，v1 singleStockMinBuyPosPct）
      */
     public double singleStockMinBuyPosPct = 0.0;
 
     /**
-     * 单票单次买入上限（% of 可用资金，v1 singleStockMaxBuyAvlPct）
+     * 单一个股单次买入上限（占剩余可用资金比例，%，v1 singleStockMaxBuyAvlPct）
      */
     public double singleStockMaxBuyAvlPct = 100.0;
 
@@ -145,5 +145,6 @@ public class BtV2EngineConfig {
                 + amount * stampRate
                 + amount * transferRate;
     }
+
 
 }

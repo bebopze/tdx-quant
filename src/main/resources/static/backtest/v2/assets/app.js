@@ -146,18 +146,18 @@
           <div class="section-title" style="margin-top:12px">S 条件</div>
           <input id="sellConSet" class="mono" style="width:100%;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:7px;border-radius:6px" value="个股S,板块S,主线S">
         </div></div>
-        <div class="card" style="margin-top:12px"><div class="card-hd"><span>03 · 执行参数</span><span class="muted small">全部写入 config_json</span></div><div class="card-bd">
+        <div class="card" style="margin-top:12px"><div class="card-hd"><span>03 · 执行参数</span><span class="muted small">全部写入 config_json</span></div><div class="card-bd"><div class="alert" style="margin-bottom:10px">仓位口径：总持仓上限、单次买入下限按「账户总资金」比例；单次买入上限按「剩余可用资金」比例；B策略持仓占比按「账户总资金」比例（0~100%）。</div>
           <div class="grid3">
             <label class="field"><span>买入前 N 支</span><input id="scoreSortN" type="number" min="1" max="10000" step="1" value="100"></label>
-            <label class="field"><span>单票最大仓位%</span><input id="singleStockMaxPosPct" type="number" min="0.01" max="100" step="0.01" value="20"></label>
-            <label class="field"><span>单票单次买入下限%</span><input id="singleStockMinBuyPosPct" type="number" min="0" max="100" step="0.01" value="0.5"></label>
-            <label class="field"><span>单票单次买入上限%</span><input id="singleStockMaxBuyAvlPct" type="number" min="0.01" max="100" step="0.01" value="100"></label>
-            <label class="field"><span>B 策略仓位占比</span><input id="strategyPosRatio" type="number" min="0" max="1" step="0.01" value="1.0"></label>
-            <label class="field"><span>C_SSF 偏离率</span><input id="cSsfDeviationPct" type="number" min="0" max="100" step="0.1" value="5.0"></label>
-            <label class="field"><span>涨停口径</span><select id="ztFlag"><option value="false">false · 只买非涨停</option><option value="">null · 不限</option><option value="true">true · 只买涨停</option></select></label>
+            <label class="field"><span>单一个股总持仓上限%（占账户总资金比例）</span><input id="singleStockMaxPosPct" type="number" min="0.01" max="100" step="0.01" value="5"></label>
+            <label class="field"><span>单一个股单次买入下限%（占账户总资金比例）</span><input id="singleStockMinBuyPosPct" type="number" min="0" max="100" step="0.01" value="0.5"></label>
+            <label class="field"><span>单一个股单次买入上限%（占剩余资金比例）</span><input id="singleStockMaxBuyAvlPct" type="number" min="0.01" max="100" step="0.01" value="100"></label>
+            <label class="field"><span>B 策略持仓占比（占账户总资金比例，0~100%）</span><input id="strategyPosRatio" type="number" min="0" max="100" step="0.01" value="1"></label>
+            <label class="field"><span>C_SSF 偏离率%</span><input id="cSsfDeviationPct" type="number" min="0" max="100" step="0.1" value="5.0"></label>
+            <label class="field"><span>涨停口径</span><select id="ztFlag"><option value="">null · 不限</option><option value="false">false · 只买非涨停</option><option value="true">true · 只买涨停</option></select></label>
             <label class="field"><span>大盘仓位限制</span><select id="marketPosLimitFlag"><option value="true">true</option><option value="false">false</option></select></label>
             <label class="field"><span>TOP1 主线板块</span><select id="top1TopBlockFlag"><option value="false">false</option><option value="true">true</option></select></label>
-            <label class="field"><span>快速失败</span><select id="failFastFlag"><option value="true">true</option><option value="false">false</option></select></label>
+            <label class="field"><span>快速失败</span><select id="failFastFlag"><option value="false">false</option><option value="true">true</option></select></label>
             <label class="field"><span>逐日交易检查</span><select id="checkTradeFlag"><option value="false">false</option><option value="true">true</option></select></label>
             <label class="field"><span>参数扫描</span><select id="taskListFlag"><option value="false">false · 单任务</option><option value="true">true · 展开</option></select></label>
           </div>
@@ -249,10 +249,10 @@
         };
         const rules = [
             ['买入前 N 支', req.scoreSortN, 1, 10000],
-            ['单票最大仓位%', req.singleStockMaxPosPct, 0.01, 100],
-            ['单票单次买入下限%', req.singleStockMinBuyPosPct, 0, 100],
-            ['单票单次买入上限%', req.singleStockMaxBuyAvlPct, 0.01, 100],
-            ['B 策略仓位占比', req.strategyPosRatio, 0, 1],
+            ['单一个股总持仓上限（占账户总资金比例）', req.singleStockMaxPosPct, 0.01, 100],
+            ['单一个股单次买入下限（占账户总资金比例）', req.singleStockMinBuyPosPct, 0, 100],
+            ['单一个股单次买入上限（占剩余资金比例）', req.singleStockMaxBuyAvlPct, 0.01, 100],
+            ['B 策略持仓占比（占账户总资金比例，0~100%）', req.strategyPosRatio, 0, 100],
             ['C_SSF 偏离率', req.cSsfDeviationPct, 0, 100],
             ['初始资金', req.initialCapital, 10000, 1000000000000],
             ['TOP N 明细', req.topN, 1, 100]
@@ -262,9 +262,6 @@
             if (bad) throw new Error(`${bad[0]} 必须在 ${bad[2]} ~ ${bad[3]} 之间`);
             if (req.endDate > today()) throw new Error('结束日期不能晚于今日 ' + today());
             if (req.startDate > today()) throw new Error('开始日期不能晚于今日 ' + today());
-            if (req.singleStockMinBuyPosPct > req.singleStockMaxBuyAvlPct) {
-                throw new Error('单票单次买入下限不能大于单次买入上限');
-            }
             const job = await call('/task/create', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -525,96 +522,528 @@
     async function renderDetail() {
         const id = new URLSearchParams(location.search).get('id');
         if (!id) {
-            $('#screen').innerHTML = '<div class="alert bad">缺少 taskId</div>';
+            $('#screen').innerHTML = hero('结果详情', '缺少 taskId', '<a class="btn" href="list.html">返回列表</a>');
             return;
         }
-        $('#screen').innerHTML = hero('结果详情', `任务 #${esc(id)} · 加载中…`, '<button class="btn" id="btnStock">刷新个股K线</button><a class="btn" href="list.html">返回列表</a>') + '<div id="detailBody" class="card"><div class="card-bd muted">加载中…</div></div>';
+        $('#screen').innerHTML = hero('结果详情', `任务 #${esc(id)} · 加载中…`, '<a class="btn" href="list.html">返回列表</a>') + '<div id="detailBody" class="card"><div class="card-bd muted">加载中…</div></div>';
         try {
             const d = await call(`/task/page?page=1&size=1&taskId=${id}`);
             const task = (d.list || [])[0];
             if (!task) throw new Error('任务不存在');
-            $('#screen').querySelector('.hero').outerHTML = hero(`任务详情 #${task.id}`, `batch ${task.batchNo} · ${esc(task.buyStrategy)}`, '<button class="btn" id="btnStock">个股 K 线</button><a class="btn" href="list.html">返回列表</a>');
             const a = await call(`/api/backtest/analysis?taskId=${id}&startDate=${task.startDate}&endDate=${task.endDate}`);
+            const daily = (a.dailyReturnList || []).filter(x => Number(x.nav) > 0)
+                .sort((x, y) => String(x.tradeDate).localeCompare(String(y.tradeDate)));
             window.__detail = {task, analysis: a};
             window.__detailStock = null;
-            renderDetailBody(task, a);
+            renderDetailBody(task, a, daily);
+            loadDetailJob(task);
             await loadStockDefault(id);
         } catch (e) {
-            $('#detailBody').innerHTML = `<div class="alert bad">加载详情失败：${esc(e.message)}</div>`;
+            $('#detailBody').innerHTML = `<div class="alert bad">加载详情失败：${esc(e.message || e)}</div>`;
         }
     }
 
-    function renderDetailBody(t, a) {
-        const daily = a.dailyReturnList || [];
-        const positionsAll = a.positionRecordList || [];
-        const clearsAll = a.clearPositionRecordList || [];
-        const tradesAll = a.tradeRecordList || [];
-        const dt = x => String(x.tradeDate || x.closeDate || '');
-        const latest = arr => arr.reduce((m, x) => dt(x) > m ? dt(x) : m, '');
-        const latestDate = [latest(positionsAll), latest(clearsAll), latest(tradesAll)].sort().pop();
-        const positions = positionsAll.filter(x => !latestDate || dt(x) === latestDate);
-        const clears = clearsAll.filter(x => !latestDate || dt(x) === latestDate);
-        const trades = tradesAll.filter(x => !latestDate || dt(x) === latestDate);
-        $('#detailBody').innerHTML = `<div class="card-bd"><div class="grid4"><div class="kv"><span>B 策略</span><b>${esc(t.buyStrategy)}</b></div><div class="kv"><span>S / 主线</span><b>${esc(t.sellStrategy)} / ${esc(t.topBlockStrategy)}</b></div><div class="kv"><span>区间</span><b>${date(t.startDate)} ~ ${date(t.endDate)}</b></div><div class="kv"><span>资金</span><b>¥${Number(t.initialCapital || 0).toLocaleString()} → ¥${Number(t.finalCapital || 0).toLocaleString()}</b></div></div>
-      <div class="kpis" style="margin-top:12px">${[['期末净值', fmt(t.finalNav, 4), ''], ['总收益', fmt(t.totalReturnPct, 2) + '%', cls(t.totalReturnPct)], ['年化', fmt(t.annualReturnPct, 2) + '%', cls(t.annualReturnPct)], ['最大回撤', '-' + fmt(Math.abs(Number(t.maxDrawdownPct || 0)), 2) + '%', 'neg'], ['夏普', fmt(t.sharpeRatio, 3), cls(t.sharpeRatio)], ['盈亏比', fmt(t.profitFactor, 3), cls(t.profitFactor)]].map(([k, v, c]) => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('')}</div>
-      </div><div class="card-bd" style="border-top:1px solid var(--border)"><div class="charts"><div><div class="card-hd" style="padding:0 0 8px;border:0">净值 / 回撤</div><div id="navChart" class="chart"></div></div><div><div class="card-hd" style="padding:0 0 8px;border:0">日收益率</div><div id="retChart" class="chart"></div></div></div></div>
-      <div class="card-bd" style="border-top:1px solid var(--border)"><div class="tabs" id="detailTabs"><button data-tab="positions" class="on">当日持仓</button><button data-tab="clears">当日清仓</button><button data-tab="trades">当日交易</button><button data-tab="stock">个股 K 线 / B/S</button></div><div id="detailTable" style="margin-top:8px"></div></div>`;
-        const renderTab = (tab) => {
-            if (tab === 'stock') {
-                renderStockTab();
-                return;
-            }
-            const rows = tab === 'positions' ? positions : tab === 'clears' ? clears : trades;
-            const cols = tab === 'positions' ? [['tradeDate', '日期'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '现价'], ['marketValue', '市值'], ['capTotalPnl', '浮动盈亏'], ['capTotalPnlPct', '收益率%'], ['positionPct', '仓位%'], ['topBlockSet', '主线']] :
-                tab === 'clears' ? [['tradeDate', '平仓日'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '卖价'], ['capTotalPnl', '盈亏'], ['capTotalPnlPct', '收益率%'], ['holdingDays', '持有天']] :
-                    [['tradeDate', '日期'], ['tradeType', 'B/S'], ['stockCode', '代码'], ['stockName', '名称'], ['price', '价格'], ['quantity', '数量'], ['amount', '金额'], ['positionPct', '仓位%'], ['tradeSignalDesc', '信号']];
-            $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr>${cols.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 200).map(r => `<tr>${cols.map(([k]) => {
-                let v = r[k];
-                if (k === 'tradeType') v = v === 1 ? '<b class="pos">B</b>' : v === 2 ? '<b class="neg">S</b>' : v;
-                if (typeof v === 'number' && ['quantity', 'price', 'amount', 'marketValue', 'capTotalPnl', 'capTotalPnlPct', 'positionPct', 'holdingDays'].includes(k)) v = fmt(v, k === 'quantity' || k === 'holdingDays' ? 0 : 2);
-                return `<td>${v === null || v === undefined ? '—' : v}</td>`;
-            }).join('')}</tr>`).join('') || '<tr><td colspan="' + cols.length + '" class="muted">暂无数据</td></tr>'}</tbody></table></div>`;
-            $$('#detailTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-        };
-        $$('#detailTabs button').forEach(b => b.onclick = () => {
-            if (b.dataset.tab === 'stock') {
-                renderStockTab();
+    function dstr(v) {
+        return v ? String(v).slice(0, 10) : '';
+    }
+
+    function buildPhases(daily, thresholdPct) {
+        const n = daily.length;
+        if (n < 3) return [];
+        const th = Math.max(0.01, thresholdPct / 100);
+        const nav = daily.map(x => Number(x.nav));
+        let dir = 1, ext = 0;
+        const piv = [];
+        for (let i = 1; i < n; i++) {
+            if (dir === 1) {
+                if (nav[i] >= nav[ext]) ext = i;
+                else if (nav[i] <= nav[ext] * (1 - th)) {
+                    piv.push({idx: ext, type: 'HIGH'});
+                    ext = i;
+                    dir = -1;
+                }
             } else {
-                b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
-                b.classList.add('on');
-                renderTableTab(b.dataset.tab);
+                if (nav[i] <= nav[ext]) ext = i;
+                else if (nav[i] >= nav[ext] * (1 + th)) {
+                    piv.push({idx: ext, type: 'LOW'});
+                    ext = i;
+                    dir = 1;
+                }
+            }
+        }
+        if (ext > 0 && ext < n - 1) piv.push({idx: ext, type: dir === 1 ? 'HIGH' : 'LOW'});
+        const pts = [{idx: 0, type: 'START'}];
+        piv.forEach(p => {
+            if (p.idx > 0 && (!pts.length || p.idx > pts[pts.length - 1].idx)) pts.push(p);
+        });
+        if (pts[pts.length - 1].idx !== n - 1) pts.push({idx: n - 1, type: 'END'});
+        const phases = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            let type = b.type === 'HIGH' ? 'UP' : b.type === 'LOW' ? 'DOWN'
+                : (a.type === 'HIGH' ? 'DOWN' : 'UP');
+            phases.push({
+                key: `${a.idx}-${b.idx}`,
+                startIdx: a.idx,
+                endIdx: b.idx,
+                start: dstr(daily[a.idx].tradeDate),
+                end: dstr(daily[b.idx].tradeDate),
+                type,
+                label: type === 'UP' ? '底 → 顶' : '顶 → 底',
+                startNav: Number(daily[a.idx].nav),
+                endNav: Number(daily[b.idx].nav)
+            });
+        }
+        return phases;
+    }
+
+    function phaseMetrics(rows, start, end) {
+        const list = rows.filter(x => dstr(x.tradeDate) >= start && dstr(x.tradeDate) <= end);
+        if (!list.length) return null;
+        let peak = Number(list[0].nav), maxDd = 0, ddDays = 0, maxDdDays = 0;
+        list.forEach(x => {
+            const v = Number(x.nav);
+            if (v > peak) {
+                peak = v;
+                ddDays = 0;
+            } else {
+                maxDd = Math.max(maxDd, 1 - v / peak);
+                ddDays++;
+                maxDdDays = Math.max(maxDdDays, ddDays);
             }
         });
-        // bind via named fresh render
-        $('#detailTabs').querySelectorAll('button').forEach(b => b.onclick = () => {
-            $$('#detailTabs button').forEach(x => x.classList.remove('on'));
-            b.classList.add('on');
-            if (b.dataset.tab === 'stock') renderStockTab(); else renderTableTab(b.dataset.tab);
-        });
-
-        function renderTableTab(tab) {
-            renderTabFor(tab);
-        }
-
-        function renderTabFor(tab) {
-            const rows = tab === 'positions' ? positions : tab === 'clears' ? clears : trades;
-            const cols = tab === 'positions' ? [['tradeDate', '日期'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '现价'], ['marketValue', '市值'], ['capTotalPnl', '浮动盈亏'], ['capTotalPnlPct', '收益率%'], ['positionPct', '仓位%'], ['topBlockSet', '主线']] : tab === 'clears' ? [['tradeDate', '平仓日'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '卖价'], ['capTotalPnl', '盈亏'], ['capTotalPnlPct', '收益率%'], ['holdingDays', '持有天']] : [['tradeDate', '日期'], ['tradeType', 'B/S'], ['stockCode', '代码'], ['stockName', '名称'], ['price', '价格'], ['quantity', '数量'], ['amount', '金额'], ['positionPct', '仓位%'], ['tradeSignalDesc', '信号']];
-            $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr>${cols.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 200).map(r => `<tr>${cols.map(([k]) => {
-                let v = r[k];
-                if (k === 'tradeType') v = v === 1 ? '<b class="pos">B</b>' : v === 2 ? '<b class="neg">S</b>' : v;
-                if (typeof v === 'number' && ['quantity', 'price', 'amount', 'marketValue', 'capTotalPnl', 'capTotalPnlPct', 'positionPct', 'holdingDays'].includes(k)) v = fmt(v, k === 'quantity' || k === 'holdingDays' ? 0 : 2);
-                return `<td>${v === null || v === undefined ? '—' : v}</td>`;
-            }).join('')}</tr>`).join('') || '<tr><td colspan="' + cols.length + '" class="muted">暂无数据</td></tr>'}</tbody></table></div>`;
-        }
-
-        renderTableTab('positions');
-        window.__renderDetailCharts = () => initDetailCharts(daily);
-        setTimeout(() => initDetailCharts(daily), 60);
-        $('#btnStock').onclick = () => {
-            renderStockTab();
+        const rr = list.map(x => Number(x.dailyReturn) || 0);
+        const mean = rr.reduce((a, b) => a + b, 0) / Math.max(1, rr.length);
+        const variance = rr.reduce((a, b) => a + (b - mean) * (b - mean), 0) / Math.max(1, rr.length - 1);
+        const std = Math.sqrt(Math.max(0, variance));
+        const first = Number(list[0].nav), last = Number(list[list.length - 1].nav);
+        const days = Math.max(1, list.length);
+        const ret = last / first - 1;
+        const annual = Math.pow(1 + ret, 252 / days) - 1;
+        const wins = rr.filter(x => x > 0).length;
+        const gains = rr.filter(x => x > 0).reduce((a, b) => a + b, 0);
+        const losses = rr.filter(x => x < 0).reduce((a, b) => a + b, 0);
+        const sorted = rr.slice().sort((a, b) => a - b);
+        const var95 = sorted[Math.max(0, Math.floor(sorted.length * 0.05) - 1)] || 0;
+        const result = {
+            start, end, days,
+            startNav: first, endNav: last,
+            ret: ret * 100,
+            annual: annual * 100,
+            maxDd: maxDd * 100,
+            maxDdDays,
+            vol: std * Math.sqrt(252) * 100,
+            sharpe: std > 0 ? mean / std * Math.sqrt(252) : 0,
+            calmar: maxDd > 0 ? annual / maxDd : 0,
+            win: wins / Math.max(1, rr.length) * 100,
+            profitFactor: Math.abs(losses) > 1e-12 ? gains / Math.abs(losses) : (gains > 0 ? 99.99 : 0),
+            var95: var95 * 100,
+            avgPos: list.reduce((a, x) => a + (Number(x.positionPct) || 0), 0) / list.length
         };
-        // stock default will be loaded separately
-        window.__renderStockTab = renderStockTab;
+        return result;
+    }
+
+    function renderDetailBody(t, a, daily) {
+        const phases = buildPhases(daily, 8);
+        const detail = {
+            task: t,
+            analysis: a,
+            daily,
+            phases,
+            rows: {
+                positions: a.positionRecordList || [],
+                clears: a.clearPositionRecordList || [],
+                trades: a.tradeRecordList || [],
+                equity: daily,
+                signals: phases
+            },
+            active: null,
+            range: {
+                start: daily.length ? dstr(daily[0].tradeDate) : dstr(t.startDate),
+                end: daily.length ? dstr(daily[daily.length - 1].tradeDate) : dstr(t.endDate)
+            },
+            chartMode: 'equity',
+            tab: 'positions',
+            page: 1,
+            pageSize: 50,
+            search: '',
+            date: '',
+            job: null,
+            logs: []
+        };
+        window.__detailPage = detail;
+        window.__renderDetailTable = renderDetailTable;
+        $('#screen').innerHTML = hero(`任务详情 #${t.id}`, `batch ${t.batchNo || '—'} · ${esc(t.buyStrategy)}`, '<button class="btn" id="btnStock">个股 K 线</button><a class="btn" href="list.html">返回列表</a>')
+            + `<div id="detailBody">
+              <div class="card"><div class="card-bd"><div class="grid4">
+                <div class="kv"><span>B 策略</span><b>${esc(t.buyStrategy)}</b></div>
+                <div class="kv"><span>S / 主线</span><b>${esc(t.sellStrategy)} / ${esc(t.topBlockStrategy)}</b></div>
+                <div class="kv"><span>回测区间</span><b>${date(t.startDate)} ~ ${date(t.endDate)}</b></div>
+                <div class="kv"><span>资金</span><b>¥${Number(t.initialCapital || 0).toLocaleString()} → ¥${Number(t.finalCapital || 0).toLocaleString()}</b></div>
+              </div>
+              <div class="kpis" style="margin-top:12px">${[
+                ['期末净值', fmt(t.finalNav, 4), ''],
+                ['总收益', fmt(t.totalReturnPct, 2) + '%', cls(t.totalReturnPct)],
+                ['年化收益', fmt(t.annualReturnPct, 2) + '%', cls(t.annualReturnPct)],
+                ['最大回撤', '-' + fmt(Math.abs(Number(t.maxDrawdownPct || 0)), 2) + '%', 'neg'],
+                ['夏普', fmt(t.sharpeRatio, 3), cls(t.sharpeRatio)],
+                ['盈亏比', fmt(t.profitFactor, 3), cls(t.profitFactor)]
+            ].map(([k, v, c]) => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('')}</div></div></div>
+              <div class="layout" style="margin-top:12px">
+                <div class="card"><div class="card-hd"><span>净值、回撤与日收益</span><div class="tabs" id="chartTabs" style="border:0"><button data-mode="equity" class="on">净值</button><button data-mode="drawdown">回撤</button><button data-mode="daily">日收益</button></div></div>
+                  <div class="card-bd"><div id="phaseBar" class="phase-strip">全区间 · ${detail.range.start} ~ ${detail.range.end}</div><div id="detailChart" class="chart" style="height:330px"></div><div class="muted small" style="margin-top:6px">点击图上任意日期，自动定位所属「底→顶 / 顶→底」区间</div></div>
+                </div>
+                <div class="card"><div class="card-hd"><span>核心风险指标</span><span class="muted small" id="riskRangeLabel">全区间</span></div><div class="card-bd" id="riskGrid"></div></div>
+              </div>
+              <div class="card" style="margin-top:12px"><div class="card-hd"><span>区间统计</span><span class="muted small">底→顶 / 顶→底 · 任意区间</span></div><div class="card-bd">
+                <div class="grid4" style="align-items:end"><label class="field"><span>开始日期</span><input id="rangeStart" type="date" value="${detail.range.start}"></label><label class="field"><span>结束日期</span><input id="rangeEnd" type="date" value="${detail.range.end}"></label><div style="display:flex;gap:6px;align-items:flex-end"><button class="btn primary" id="btnRange">统计区间</button><button class="btn" id="btnRangeFull">全区间</button></div><div class="muted small" id="rangeType">FULL</div></div>
+                <div class="kpis" id="rangeKpis" style="margin-top:10px;grid-template-columns:repeat(7,minmax(0,1fr))"></div>
+              </div></div>
+              <div class="card" style="margin-top:12px"><div class="card-hd"><span>信号事件</span><span class="muted small">净值顶底确认 · ${phases.length} 段</span></div><div class="card-bd"><div id="signalList" class="signal-list"></div></div></div>
+              <section class="card table-card" style="margin-top:12px"><div class="tabs" id="detailTabs" style="padding:0 12px;flex-wrap:wrap"><button data-tab="positions" class="on">每日持仓 <span class="badge">${detail.rows.positions.length}</span></button><button data-tab="clears">每日清仓 <span class="badge">${detail.rows.clears.length}</span></button><button data-tab="trades">每日交易 <span class="badge">${detail.rows.trades.length}</span></button><button data-tab="equity">每日净值 <span class="badge">${detail.rows.equity.length}</span></button><button data-tab="signals">信号事件 <span class="badge">${phases.length}</span></button><button data-tab="params">参数与日志</button><button data-tab="stock">个股 K 线 / B/S</button></div>
+                <div class="card-bd"><div id="tableTools" class="table-tools"><input id="dSearch" placeholder="筛选当前表…"><input id="dDate" type="date"><button class="btn" id="dClear">清除</button><button class="btn" id="dExport">导出当前</button><span class="sp"></span><span class="muted small" id="dCount"></span></div><div id="detailTable"></div><div id="dPager" class="pager"></div></div>
+              </section>
+            </div>`;
+        setRange(detail.range.start, detail.range.end, 'FULL');
+        bindDetailTabs();
+        bindRangeControls();
+        renderDetailTable();
+        renderSignals();
+        renderChart();
+        $('#btnStock').onclick = () => switchDetailTab('stock');
+    }
+
+    function bindDetailTabs() {
+        $$('#detailTabs button').forEach(b => b.onclick = () => switchDetailTab(b.dataset.tab));
+        $$('#chartTabs button').forEach(b => b.onclick = () => {
+            $$('#chartTabs button').forEach(x => x.classList.remove('on'));
+            b.classList.add('on');
+            window.__detailPage.chartMode = b.dataset.mode;
+            renderChart();
+        });
+    }
+
+    function switchDetailTab(tab) {
+        const d = window.__detailPage;
+        d.tab = tab;
+        d.page = 1;
+        $$('#detailTabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+        $('#tableTools').style.display = (tab === 'params' || tab === 'stock') ? 'none' : 'flex';
+        if (tab === 'stock') {
+            renderStockTab();
+            return;
+        }
+        if (tab === 'params') {
+            renderParams();
+            return;
+        }
+        renderDetailTable();
+    }
+
+    function setRange(start, end, kind) {
+        const d = window.__detailPage;
+        if (!d) return;
+        if (!start || !end) return;
+        if (start > end) {
+            const x = start;
+            start = end;
+            end = x;
+        }
+        const rows = d.daily.filter(x => dstr(x.tradeDate) >= start && dstr(x.tradeDate) <= end);
+        if (!rows.length) {
+            toast('区间内没有净值数据', true);
+            return;
+        }
+        d.range = {start, end, kind};
+        const m = phaseMetrics(d.daily, start, end);
+        d.metrics = m;
+        $('#rangeStart').value = start;
+        $('#rangeEnd').value = end;
+        const phase = d.phases.find(p => p.start === start && p.end === end);
+        $('#rangeType').textContent = kind === 'FULL' ? '全区间' : kind === 'MANUAL' ? '自定义区间' : (phase ? phase.label : '区间');
+        $('#phaseBar').innerHTML = `<b>${start} ~ ${end}</b><span>${kind === 'FULL' ? '全区间' : (phase ? phase.label : '自定义区间')}</span>${kind === 'FULL' ? '' : '<button class="btn" id="phaseClear" style="padding:2px 7px;margin-left:auto">清除联动 ×</button>'}`;
+        const clear = $('#phaseClear');
+        if (clear) clear.onclick = () => setRange(d.daily[0] ? dstr(d.daily[0].tradeDate) : d.range.start, d.daily[d.daily.length - 1] ? dstr(d.daily[d.daily.length - 1].tradeDate) : d.range.end, 'FULL');
+        renderRangeKpis(d);
+        renderRisk(d);
+        renderChart();
+    }
+
+    function bindRangeControls() {
+        $('#btnRange').onclick = () => setRange($('#rangeStart').value, $('#rangeEnd').value, 'MANUAL');
+        $('#btnRangeFull').onclick = () => {
+            const d = window.__detailPage;
+            setRange(dstr(d.daily[0]?.tradeDate || d.task.startDate), dstr(d.daily[d.daily.length - 1]?.tradeDate || d.task.endDate), 'FULL');
+        };
+        $('#dSearch').oninput = e => {
+            const d = window.__detailPage;
+            d.search = e.target.value;
+            d.page = 1;
+            renderDetailTable();
+        };
+        $('#dDate').onchange = e => {
+            const d = window.__detailPage;
+            d.date = e.target.value;
+            d.page = 1;
+            renderDetailTable();
+        };
+        $('#dClear').onclick = () => {
+            const d = window.__detailPage;
+            d.search = '';
+            d.date = '';
+            $('#dSearch').value = '';
+            $('#dDate').value = '';
+            d.page = 1;
+            renderDetailTable();
+        };
+        $('#dExport').onclick = exportDetailTable;
+    }
+
+    function renderRangeKpis(d) {
+        const m = d.metrics;
+        if (!m) return;
+        $('#rangeKpis').innerHTML = [
+            ['区间收益', fmt(m.ret, 2) + '%', cls(m.ret)],
+            ['年化', fmt(m.annual, 2) + '%', cls(m.annual)],
+            ['最大回撤', '-' + fmt(Math.abs(m.maxDd), 2) + '%', 'neg'],
+            ['波动率', fmt(m.vol, 2) + '%', ''],
+            ['夏普', fmt(m.sharpe, 3), cls(m.sharpe)],
+            ['胜率', fmt(m.win, 2) + '%', ''],
+            ['区间天数', m.days + ' 天', '']
+        ].map(([k, v, c]) => `<div class="range-kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('');
+    }
+
+    function renderRisk(d) {
+        const m = d.metrics;
+        if (!m) return;
+        $('#riskRangeLabel').textContent = d.range.start + ' ~ ' + d.range.end;
+        $('#riskGrid').innerHTML = [
+            ['最大回撤', '-' + fmt(Math.abs(m.maxDd), 2) + '%', 'neg'],
+            ['最长回撤天数', m.maxDdDays + ' 天', ''],
+            ['年化波动率', fmt(m.vol, 2) + '%', ''],
+            ['夏普比率', fmt(m.sharpe, 3), cls(m.sharpe)],
+            ['Calmar', fmt(m.calmar, 3), cls(m.calmar)],
+            ['日胜率', fmt(m.win, 2) + '%', ''],
+            ['盈亏比', fmt(m.profitFactor, 3), ''],
+            ['95% VaR', fmt(m.var95, 2) + '%', 'neg'],
+            ['平均仓位', fmt(m.avgPos, 2) + '%', ''],
+            ['区间天数', m.days + ' 天', '']
+        ].map(([k, v, c]) => `<div class="risk-item"><span>${k}</span><b class="${c}">${v}</b></div>`).join('');
+    }
+
+    function renderSignals() {
+        const d = window.__detailPage;
+        const events = d.phases.filter(p => p.startIdx > 0).slice().reverse().slice(0, 12);
+        $('#signalList').innerHTML = events.map(p => `<div class="signal-item" data-phase="${p.key}"><span class="sig-date">${p.start}</span><span class="badge ${p.type === 'UP' ? 'warn' : 'ok'}">${p.type === 'UP' ? '顶部确认' : '底部确认'}</span><span class="muted small">${p.start} → ${p.end}</span><b class="${Number(p.endNav) >= Number(p.startNav) ? 'pos' : 'neg'}">${fmt((Number(p.endNav) / Number(p.startNav) - 1) * 100, 2)}%</b></div>`).join('') || '<div class="muted">暂无顶底信号</div>';
+        $$('#signalList .signal-item').forEach(el => el.onclick = () => {
+            const p = d.phases.find(x => x.key === el.dataset.phase);
+            if (p) setRange(p.start, p.end, 'PHASE');
+        });
+    }
+
+    const DETAIL_TABLE = {
+        positions: {
+            rows: d => d.rows.positions,
+            cols: [['tradeDate', '日期'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '现价'], ['marketValue', '市值'], ['capTotalPnl', '浮动盈亏'], ['capTotalPnlPct', '收益率%'], ['positionPct', '仓位%'], ['holdingDays', '持有天'], ['topBlockSet', '主线']]
+        },
+        clears: {
+            rows: d => d.rows.clears,
+            cols: [['tradeDate', '平仓日'], ['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '卖价'], ['capTotalPnl', '盈亏'], ['capTotalPnlPct', '收益率%'], ['holdingDays', '持有天']]
+        },
+        trades: {
+            rows: d => d.rows.trades,
+            cols: [['tradeDate', '日期'], ['tradeType', 'B/S'], ['stockCode', '代码'], ['stockName', '名称'], ['price', '价格'], ['quantity', '数量'], ['amount', '金额'], ['positionPct', '仓位%'], ['tradeSignalDesc', '信号']]
+        },
+        equity: {
+            rows: d => d.rows.equity,
+            cols: [['tradeDate', '日期'], ['nav', '单位净值'], ['dailyReturn', '日收益率'], ['capital', '资金'], ['marketValue', '持仓市值'], ['positionPct', '仓位%'], ['posCount', '持仓数']]
+        },
+        signals: {
+            rows: d => d.rows.signals,
+            cols: [['start', '起始日'], ['end', '结束日'], ['label', '类型'], ['startNav', '起始净值'], ['endNav', '结束净值']]
+        }
+    };
+
+    function renderDetailTable() {
+        const d = window.__detailPage;
+        if (!d || d.tab === 'params') {
+            renderParams();
+            return;
+        }
+        if (d.tab === 'stock') {
+            renderStockTab();
+            return;
+        }
+        const cfg = DETAIL_TABLE[d.tab];
+        if (!cfg) return;
+        let rows = cfg.rows(d).slice();
+        if (d.date) rows = rows.filter(x => dstr(x.tradeDate || x.start) === d.date);
+        if (d.search) {
+            const q = d.search.toLowerCase();
+            rows = rows.filter(x => JSON.stringify(x).toLowerCase().includes(q));
+        }
+        const pages = Math.max(1, Math.ceil(rows.length / d.pageSize));
+        if (d.page > pages) d.page = pages;
+        const from = (d.page - 1) * d.pageSize, pageRows = rows.slice(from, from + d.pageSize);
+        $('#dCount').textContent = `共 ${rows.length} 条`;
+        $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr>${cfg.cols.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${pageRows.map(r => `<tr>${cfg.cols.map(([k]) => {
+            let v = r[k];
+            if (k === 'tradeType') v = v === 1 ? '<b class="pos">B</b>' : v === 2 ? '<b class="neg">S</b>' : v;
+            if (k === 'dailyReturn' && v !== null && v !== undefined) v = fmt(Number(v) * 100, 2) + '%';
+            if (k === 'label') v = v === 'UP' ? '底 → 顶' : v === 'DOWN' ? '顶 → 底' : v;
+            if (typeof v === 'number' && ['quantity', 'price', 'amount', 'marketValue', 'capTotalPnl', 'capTotalPnlPct', 'positionPct', 'holdingDays', 'nav', 'capital', 'posCount'].includes(k)) v = fmt(v, ['quantity', 'holdingDays', 'posCount'].includes(k) ? 0 : (k === 'nav' ? 4 : 2));
+            if (['nav', 'capital', 'marketValue', 'startNav', 'endNav'].includes(k) && v !== null && v !== undefined) v = fmt(v, 4);
+            return `<td>${v === null || v === undefined ? '—' : v}</td>`;
+        }).join('')}</tr>`).join('') || `<tr><td colspan="${cfg.cols.length}" class="muted">暂无数据</td></tr>`}</tbody></table></div>`;
+        $('#dPager').innerHTML = `<button class="btn" id="dPrev">‹</button><span class="muted small">${d.page} / ${pages}</span><button class="btn" id="dNext">›</button>`;
+        $('#dPrev').onclick = () => {
+            if (d.page > 1) {
+                d.page--;
+                renderDetailTable();
+            }
+        };
+        $('#dNext').onclick = () => {
+            if (d.page < pages) {
+                d.page++;
+                renderDetailTable();
+            }
+        };
+    }
+
+    function exportDetailTable() {
+        const d = window.__detailPage;
+        if (!d || !DETAIL_TABLE[d.tab]) {
+            toast('当前页不支持导出', true);
+            return;
+        }
+        const cfg = DETAIL_TABLE[d.tab];
+        let rows = cfg.rows(d).slice();
+        if (d.date) rows = rows.filter(x => dstr(x.tradeDate || x.start) === d.date);
+        if (d.search) rows = rows.filter(x => JSON.stringify(x).toLowerCase().includes(d.search.toLowerCase()));
+        const esc = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+        const lines = [cfg.cols.map(x => esc(x[1])).join(',')].concat(rows.map(r => cfg.cols.map(([k]) => esc(r[k])).join(',')));
+        const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `bt-v2-${d.tab}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('已导出当前表');
+    }
+
+    function renderParams() {
+        const d = window.__detailPage;
+        const t = d.task;
+        const base = [
+            ['任务ID', t.id], ['批次', t.batchNo], ['股票类型', t.stockType], ['状态', t.status],
+            ['开始日期', t.startDate], ['结束日期', t.endDate], ['初始资金', t.initialCapital],
+            ['B策略', t.buyStrategy], ['S策略', t.sellStrategy], ['主线策略', t.topBlockStrategy],
+            ['淘汰', t.failFastFlag], ['收藏', t.favoriteFlag], ['成交笔数', t.totalTrades]
+        ];
+        let ext = t.extData;
+        if (typeof ext === 'string') {
+            try {
+                ext = JSON.parse(ext);
+            } catch (e) {
+                ext = {raw: ext};
+            }
+        }
+        const extLabels = {
+            singleStockMaxPosPct: '单一个股总持仓上限（占账户总资金比例，%）',
+            singleStockMinBuyPosPct: '单一个股单次买入下限（占账户总资金比例，%）',
+            singleStockMaxBuyAvlPct: '单一个股单次买入上限（占剩余资金比例，%）',
+            strategyPosRatio: 'B 策略持仓占比（占账户总资金比例，0~100%）',
+            cSsfDeviationPct: 'C_SSF 偏离率%'
+        };
+        const extRows = ext && typeof ext === 'object' ? Object.entries(ext).map(([k, v]) => [extLabels[k] || k, typeof v === 'object' ? JSON.stringify(v) : v]) : [];
+        $('#detailTable').innerHTML = `<div class="param-grid">${base.concat(extRows).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+          <div class="card-hd" style="border-bottom:0;padding:12px 0 6px"><span>运行日志</span><span class="muted small">${d.job ? 'Job #' + d.job.id : '无关联 Job'}</span></div>
+          <div class="log" id="detailLog">${d.logs.length ? d.logs.map(x => `<div><span class="muted">${esc(x.logTime)}</span> <b>${esc(x.level)}</b> ${esc(x.message)}</div>`).join('') : '暂无日志'}</div>`;
+        $('#dCount').textContent = '';
+        $('#dPager').innerHTML = '';
+    }
+
+    async function loadDetailJob(task) {
+        const d = window.__detailPage;
+        if (!d || !task.batchNo) return;
+        try {
+            const job = await call(`/job/by-batch/${task.batchNo}`);
+            if (!job) return;
+            d.job = job;
+            d.logs = await call(`/job/${job.id}/logs?limit=200`);
+            if (d.tab === 'params') renderParams();
+        } catch (e) {
+            console.warn('加载 Job 日志失败', e);
+        }
+    }
+
+    function renderChart() {
+        const d = window.__detailPage;
+        const el = document.getElementById('detailChart');
+        if (!el || !window.echarts || !d.daily.length) return;
+        charts.forEach(c => {
+            try {
+                c.dispose();
+            } catch (e) {
+            }
+        });
+        charts = [];
+        const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue('--muted').trim(),
+            border = css.getPropertyValue('--border').trim(), accent = css.getPropertyValue('--accent').trim(),
+            up = css.getPropertyValue('--up').trim(), down = css.getPropertyValue('--down').trim();
+        const dates = d.daily.map(x => dstr(x.tradeDate).slice(5));
+        const navs = d.daily.map(x => Number(x.nav));
+        const dd = [];
+        let peak = -Infinity;
+        navs.forEach(v => {
+            peak = Math.max(peak, v);
+            dd.push(-(1 - v / peak) * 100);
+        });
+        const rr = d.daily.map(x => (Number(x.dailyReturn) || 0) * 100);
+        const mode = d.chartMode;
+        const data = mode === 'equity' ? navs : mode === 'drawdown' ? dd : rr;
+        const series = {
+            name: mode === 'equity' ? '净值' : mode === 'drawdown' ? '回撤%' : '日收益%',
+            type: mode === 'daily' ? 'bar' : 'line',
+            data, symbol: mode === 'daily' ? undefined : 'circle', symbolSize: mode === 'daily' ? undefined : 2,
+            showSymbol: false, triggerLineEvent: mode !== 'daily',
+            lineStyle: {color: mode === 'drawdown' ? down : accent, width: 1.6},
+            areaStyle: mode === 'equity' ? {color: accent, opacity: .07} : undefined,
+            itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : undefined
+        };
+        if (d.range.kind !== 'FULL') {
+            const s = d.range.start.slice(5), e = d.range.end.slice(5);
+            series.markArea = {
+                silent: true,
+                itemStyle: {color: accent, opacity: .10},
+                data: [[{xAxis: s}, {xAxis: e}]]
+            };
+        }
+        const c = echarts.init(el);
+        c.setOption({
+            grid: {left: 48, right: 16, top: 18, bottom: 28}, tooltip: {trigger: 'axis'},
+            xAxis: {
+                type: 'category',
+                data: dates,
+                axisLabel: {color: muted, fontSize: 9},
+                axisLine: {lineStyle: {color: border}}
+            },
+            yAxis: {
+                scale: true,
+                axisLabel: {color: muted, fontSize: 9},
+                splitLine: {lineStyle: {color: border, opacity: .5}}
+            },
+            series: [series]
+        });
+        c.on('click', p => {
+            if (p.dataIndex === undefined || p.dataIndex === null) return;
+            const day = d.daily[p.dataIndex];
+            if (!day) return;
+            const ds = dstr(day.tradeDate);
+            const phase = d.phases.find(x => ds >= x.start && ds <= x.end);
+            if (phase) setRange(phase.start, phase.end, 'PHASE');
+        });
+        charts.push(c);
     }
 
     async function loadStockDefault(taskId) {

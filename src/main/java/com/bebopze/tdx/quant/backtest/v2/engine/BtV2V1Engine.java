@@ -636,7 +636,7 @@ public class BtV2V1Engine {
                 return;
             }
 
-            // 单票最大仓位
+            // 单一个股总持仓上限（占账户总资金比例）
             double perMax = capitalNow * cfg.singleStockMaxPosPct / 100.0;
             // 等权 + 单次买入下限
             double avg = cash / buyNow;

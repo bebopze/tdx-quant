@@ -9,6 +9,7 @@ import com.bebopze.tdx.quant.backtest.v2.persist.BtV2PersistService;
 import com.bebopze.tdx.quant.common.domain.Result;
 import com.bebopze.tdx.quant.service.DataService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -140,7 +141,8 @@ public class BtV2EngineController {
 
                                                      @RequestParam(required = false, defaultValue = "3") int minConditionCount,
                                                      @RequestParam(required = false, defaultValue = "10") int maxHoldings,
-                                                     @RequestParam(required = false, defaultValue = "20") double singleStockMaxPosPct,
+                                                     @Parameter(description = "单一个股总持仓上限（占账户总资金比例，%）")
+                                                     @RequestParam(required = false, defaultValue = "5") double singleStockMaxPosPct,
                                                      @RequestParam(required = false, defaultValue = "true") boolean compat,
                                                      @RequestParam(required = false, defaultValue = "false") boolean signalOnly)
             throws IOException {
@@ -207,7 +209,8 @@ public class BtV2EngineController {
                                                     @RequestParam(required = false) LocalDate endDate,
                                                     @RequestParam(required = false, defaultValue = "1,2") String types,
                                                     @RequestParam(required = false, defaultValue = "10") int maxHoldings,
-                                                    @RequestParam(required = false, defaultValue = "20") double singleStockMaxPosPct,
+                                                    @Parameter(description = "单一个股总持仓上限（占账户总资金比例，%）")
+                                                    @RequestParam(required = false, defaultValue = "5") double singleStockMaxPosPct,
                                                     @RequestParam(required = false, defaultValue = "true") boolean compat,
                                                     @RequestParam(required = false, defaultValue = "true") boolean marketPosLimit)
             throws IOException {
@@ -241,7 +244,8 @@ public class BtV2EngineController {
                                                               @RequestParam(required = false, defaultValue = "10") int topN,
                                                               @RequestParam(required = false) Integer batchNo,
                                                               @RequestParam(required = false, defaultValue = "10") int maxHoldings,
-                                                              @RequestParam(required = false, defaultValue = "20") double singleStockMaxPosPct,
+                                                              @Parameter(description = "单一个股总持仓上限（占账户总资金比例，%）")
+                                                              @RequestParam(required = false, defaultValue = "5") double singleStockMaxPosPct,
                                                               @RequestParam(required = false, defaultValue = "true") boolean compat,
                                                               @RequestParam(required = false, defaultValue = "true") boolean marketPosLimit)
             throws Exception {

@@ -472,7 +472,7 @@ public class BtV2DatasetCli {
         cfg.signalOnly = Boolean.parseBoolean(p.getOrDefault("signalOnly", "false"));
         cfg.maxHoldings = Integer.parseInt(p.getOrDefault("maxHoldings", "10"));
         cfg.marketPositionLimit = Boolean.parseBoolean(p.getOrDefault("marketPosLimit", "true"));
-        cfg.singleStockMaxPosPct = Double.parseDouble(p.getOrDefault("singleStockMaxPosPct", "20"));
+        cfg.singleStockMaxPosPct = Double.parseDouble(p.getOrDefault("singleStockMaxPosPct", "5"));
         cfg.scoreSortN = Integer.parseInt(p.getOrDefault("scoreSortN", "100"));
         cfg.failFast = Boolean.parseBoolean(p.getOrDefault("failFast", "false"));
         if (p.containsKey("failFastMinDiff")) {
