@@ -3,19 +3,20 @@
 > 新增：`GET /api/option/listOptionInDate`（指定日期 → 合约分组）+ 期权T型报价单页
 > 页面：`/option/option-tquote.html`（`http://localhost:7001/option/option-tquote.html`）
 > 参考 UI：通达信「期权T型报价」
-> 代码：`OptionController` / `OptionService(+Impl)` / `ConvertOptionTQuote` / `BaseOptionMapper(+XML)` / `OptionQuoteDTO` 等
+> 代码：`OptionController` / `OptionService(+Impl)` / `ConvertOptionTQuote` / `BaseOptionMapper(+XML)` / `OptionQuoteDTO`
+> 等
 
 ---
 
 ## 1. 需求与实现映射
 
-| 需求 | 实现 |
-|---|---|
+| 需求                                                                          | 实现                                                                                                                                                      |
+|-----------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ① `GET /api/option/listOptionInDate?date=2026-10-01` → 合约分组列表（合约月份 - 认购/认沽） | `OptionController#listOptionInDate`，返回 `List<MonthOptionDTO>`；每个月份含 `callDtoList` / `putDtoList` / `strikeList` / 月度统计 / 派生指标。另支持可选 `underlyingCode` 过滤 |
-| ② 新增「期权T型报价」HTML 单页面（UI 参考通达信截图） | `static/option/option-tquote.html`（原生 HTML+CSS+JS 单文件，无外部 CDN）；深色终端风格；认购/认沽 双向镜像 + 中间行权价对齐；顶栏/状态条/月份Tab/统计条 |
-| ③ 筛选月份 → 替换成 筛选日期 | 顶栏「日期」选择器（+ 上一/下一交易日、最新）；月份改为 **Tab 自动分组**（由所选日期推导），选中月份仅做展示切换，不重新请求 |
-| ④ 右上角显示 标的ETF 对应日期（前后3个月）行情K线 | 右侧卡片「标的K线」：`GET /api/option/underlyingKline?underlyingCode=&date=&months=3` → 蜡烛图 + MA5/MA20 + 成交量 + **所选日期竖线**；可切「成交量分布」 |
-| ⑤ 完善未提到的功能 | 合约K线弹窗（点击合约代码）、派生指标（内在价值/时间价值/盈亏平衡/杠杆/实平虚/距平值档数）、月度 PCR、平值附近过滤、隐藏零成交、排序、CSV 导出、URL 状态同步、键盘快捷键、深浅主题、自动刷新、加载/空/错误态、数据缺口提示 |
+| ② 新增「期权T型报价」HTML 单页面（UI 参考通达信截图）                                            | `static/option/option-tquote.html`（原生 HTML+CSS+JS 单文件，无外部 CDN）；深色终端风格；认购/认沽 双向镜像 + 中间行权价对齐；顶栏/状态条/月份Tab/统计条                                             |
+| ③ 筛选月份 → 替换成 筛选日期                                                           | 顶栏「日期」选择器（+ 上一/下一交易日、最新）；月份改为 **Tab 自动分组**（由所选日期推导），选中月份仅做展示切换，不重新请求                                                                                    |
+| ④ 右上角显示 标的ETF 对应日期（前后3个月）行情K线                                               | 右侧卡片「标的K线」：`GET /api/option/underlyingKline?underlyingCode=&date=&months=3` → 蜡烛图 + MA5/MA20 + 成交量 + **所选日期竖线**；可切「成交量分布」                               |
+| ⑤ 完善未提到的功能                                                                  | 合约K线弹窗（点击合约代码）、派生指标（内在价值/时间价值/盈亏平衡/杠杆/实平虚/距平值档数）、月度 PCR、平值附近过滤、隐藏零成交、排序、CSV 导出、URL 状态同步、键盘快捷键、深浅主题、自动刷新、加载/空/错误态、数据缺口提示                                 |
 
 ---
 
@@ -25,10 +26,10 @@
 
 ### 2.1 `GET /api/option/listOptionInDate` ★ 需求①
 
-| 参数 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `date` | `yyyy-MM-dd` | 否 | 指定日期；不传 = 今天 |
-| `underlyingCode` | String | 否 | 标的 code（如 `510300`）；不传 = 全部标的 |
+| 参数               | 类型           | 必填 | 说明                            |
+|------------------|--------------|----|-------------------------------|
+| `date`           | `yyyy-MM-dd` | 否  | 指定日期；不传 = 今天                  |
+| `underlyingCode` | String       | 否  | 标的 code（如 `510300`）；不传 = 全部标的 |
 
 响应 `List<MonthOptionDTO>`（按 标的 + 合约月份 升序）：
 
@@ -103,17 +104,32 @@
 ]
 ```
 
-> `callDtoList` / `putDtoList` 保留原 `MonthOptionDTO` 的字段名，但元素由 `BaseOptionDO` 改为**纯报价 DTO** `OptionQuoteDTO`：实体里的 `klineHis(blob)` / `getKlineHisStr()` 会导致响应体被整段K线 JSON 撑爆（数十 MB），因此 API 一律不返回实体。
+> `callDtoList` / `putDtoList` 保留原 `MonthOptionDTO` 的字段名，但元素由 `BaseOptionDO` 改为**纯报价 DTO**
+`OptionQuoteDTO`：实体里的 `klineHis(blob)` / `getKlineHisStr()` 会导致响应体被整段K线 JSON 撑爆（数十 MB），因此 API
+> 一律不返回实体。
 
 ### 2.2 `GET /api/option/underlyingList?date=`
 
 指定日期 存续合约的标的概况（含标的ETF 行情），用于顶栏「标的」下拉与状态条：
 
 ```json
-[{"underlyingCode":"510300","underlyingName":"300ETF","etfName":"沪深300ETF华泰柏瑞",
-  "contractCount":124,"monthCount":4,"startDate":"2026-04-23","endDate":"2027-06-23",
-  "tradeDate":"2026-11-23","close":4.0230,"prevClose":3.9970,"changePrice":0.0260,"changePct":0.65,
-  "missingEtfKline":false}]
+[
+  {
+    "underlyingCode": "510300",
+    "underlyingName": "300ETF",
+    "etfName": "沪深300ETF华泰柏瑞",
+    "contractCount": 124,
+    "monthCount": 4,
+    "startDate": "2026-04-23",
+    "endDate": "2027-06-23",
+    "tradeDate": "2026-11-23",
+    "close": 4.0230,
+    "prevClose": 3.9970,
+    "changePrice": 0.0260,
+    "changePct": 0.65,
+    "missingEtfKline": false
+  }
+]
 ```
 
 ### 2.3 `GET /api/option/underlyingKline?underlyingCode=&date=&months=3`
@@ -121,15 +137,41 @@
 标的ETF K线（默认前后 3 个月），供右上角图表：
 
 ```json
-{"underlyingCode":"510300","underlyingName":"300ETF","etfName":"沪深300ETF华泰柏瑞",
- "date":"2026-10-01","from":"2026-07-01","to":"2027-01-01","months":3,
- "quoteDate":"2026-09-30","close":4.4320,"prevClose":4.4160,"changePrice":0.0160,"changePct":0.36,
- "barCount":98,"klineList":[{"date":"2026-07-01","open":4.55,"high":4.60,"low":4.52,"close":4.58,"vol":12345678,"amo":5.6E7,"rangePct":1.77,"changePct":0.66,"changePrice":0.03}]}
+{
+  "underlyingCode": "510300",
+  "underlyingName": "300ETF",
+  "etfName": "沪深300ETF华泰柏瑞",
+  "date": "2026-10-01",
+  "from": "2026-07-01",
+  "to": "2027-01-01",
+  "months": 3,
+  "quoteDate": "2026-09-30",
+  "close": 4.4320,
+  "prevClose": 4.4160,
+  "changePrice": 0.0160,
+  "changePct": 0.36,
+  "barCount": 98,
+  "klineList": [
+    {
+      "date": "2026-07-01",
+      "open": 4.55,
+      "high": 4.60,
+      "low": 4.52,
+      "close": 4.58,
+      "vol": 12345678,
+      "amo": 5.6E7,
+      "rangePct": 1.77,
+      "changePct": 0.66,
+      "changePrice": 0.03
+    }
+  ]
+}
 ```
 
 ### 2.4 `GET /api/option/kline?code=`
 
-单合约 K线（详情抽屉 / 合约K线跳转）：`{code,name,callPutType,strikePrice,contractMonth,startDate,endDate,multiplier,underlyingCode,underlyingName,barCount,klineList}`
+单合约 K线（详情抽屉 / 合约K线跳转）：
+`{code,name,callPutType,strikePrice,contractMonth,startDate,endDate,multiplier,underlyingCode,underlyingName,barCount,klineList}`
 
 ### 2.5 `GET /api/option/tradeDates?underlyingCode=&from=&to=`
 
@@ -141,14 +183,14 @@
 
 ### 3.1 分层与类清单
 
-| 层 | 类 | 说明 |
-|---|---|---|
-| Controller | `OptionController` | 5 个新接口（+ 保留 `/info`、`/blockInfo`） |
-| Service | `OptionService(+Impl)` | T型报价组装、标的列表、合约/标的K线、交易日历；**Caffeine 缓存** |
-| Convert | `ConvertOptionTQuote`（新） | 纯函数：`kline_his` 解析、二分定位「≤日期的最近一根」、按标的+月份分组、行权价对齐、月度统计、派生指标；含 `main()` 自测 |
-| DAL | `IBaseOptionService(+Impl)` | `listOptionInDate(date, underlyingCode)`、`klineHisMapInDate`、`getUnderlyingName` |
-| Mapper | `BaseOptionMapper(+XML)` | `listSimpleInDate(date, underlyingCode)`、`listKlineHisInDate(date, underlyingCode)`、`getUnderlyingName` |
-| DTO | `MonthOptionDTO`（扩展）、`OptionQuoteDTO`（新）、`OptionUnderlyingDTO`（新）、`OptionKlineDTO`（新）、`OptionUnderlyingKlineDTO`（新） | API 输出，均不含 blob |
+| 层          | 类                                                                                                                   | 说明                                                                                                      |
+|------------|---------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| Controller | `OptionController`                                                                                                  | 5 个新接口（+ 保留 `/info`、`/blockInfo`）                                                                       |
+| Service    | `OptionService(+Impl)`                                                                                              | T型报价组装、标的列表、合约/标的K线、交易日历；**Caffeine 缓存**                                                                |
+| Convert    | `ConvertOptionTQuote`（新）                                                                                            | 纯函数：`kline_his` 解析、二分定位「≤日期的最近一根」、按标的+月份分组、行权价对齐、月度统计、派生指标；含 `main()` 自测                                |
+| DAL        | `IBaseOptionService(+Impl)`                                                                                         | `listOptionInDate(date, underlyingCode)`、`klineHisMapInDate`、`getUnderlyingName`                        |
+| Mapper     | `BaseOptionMapper(+XML)`                                                                                            | `listSimpleInDate(date, underlyingCode)`、`listKlineHisInDate(date, underlyingCode)`、`getUnderlyingName` |
+| DTO        | `MonthOptionDTO`（扩展）、`OptionQuoteDTO`（新）、`OptionUnderlyingDTO`（新）、`OptionKlineDTO`（新）、`OptionUnderlyingKlineDTO`（新） | API 输出，均不含 blob                                                                                         |
 
 ### 3.2 请求链路（T型报价）
 
@@ -162,30 +204,31 @@ GET /api/option/listOptionInDate?date&underlyingCode
   └─ ⑤ ConvertOptionTQuote.build(...)  → List<MonthOptionDTO>
 ```
 
-**性能**：单标的（如 300ETF 124 个合约）首次约 0.3~0.6s（含 124 个 blob 解压 + 组装 20ms），之后命中缓存；`date+underlyingCode` 维度 60s TTL，历史日期基本恒定。索引：`idx_stock_code(underlying_code)`，8842 行全表扫描也仅数十毫秒。
+**性能**：单标的（如 300ETF 124 个合约）首次约 0.3~0.6s（含 124 个 blob 解压 + 组装 20ms），之后命中缓存；`date+underlyingCode`
+维度 60s TTL，历史日期基本恒定。索引：`idx_stock_code(underlying_code)`，8842 行全表扫描也仅数十毫秒。
 
 ### 3.3 关键口径（踩坑与处理）
 
-| 问题 | 现象 | 处理 |
-|---|---|---|
-| **合约「存续」判定** | 现网 `KlineServiceImpl#convertOptionDO` 曾把存续合约的 `end_date` 覆写成「最后一根K线日期」（全部 = 2026-11-23），导致 `date <= end_date` 在今天漏掉全部存续合约 | ① SQL 判定放宽为 `date <= max(end_date, 合约月份月末)`；② Java 侧用 **有效到期日 = max(end_date, 合约月份第4个星期三 遇节假日顺延)** 精确过滤；③ 顺手修复 `KlineServiceImpl`（不再覆写 `end_date`），**未改动任何存量数据** |
-| **涨跌幅/涨跌额/振幅恒为 0** | 通达信导出的 `kline_his` 这三项全部是 `0.00000`（历史 Excel 导入的有真实值） | 组装时统一用「上一根收盘」重算 `涨跌额/涨跌幅`、用 `H/L` 重算 `振幅`，两类数据口径一致 |
-| **成交额缺失** | 通达信导出的存续合约 kline 不含成交额（`amo=0`） | 保留原值（0），前端在 `vol>0 && amount=0` 时显示 `—` 并提示「数据源未提供成交额」；PCR(额) 自动为 `—` |
-| **数据缺口** | 2026-01-01 ~ 2026-04-22 无期权行情 | 日期落入该区间时页面顶部黄色横幅提示，并展示「最近行情日」快照 |
-| **首根 K 线无昨收** | — | 用 kline 内的 `涨跌额` 反推 `prevClose`；`kline_his` 首根即上市首日（`pre_settle_price` 口径） |
-| **标的ETF 日K 自 2017-01-03 起** | 更早日期无标的价 | `intrinsicValue/timeValue/atmStrike/leverage` 为 `null`，前端显示 `—`，其余列正常 |
+| 问题                          | 现象                                                                                                                        | 处理                                                                                                                                                               |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **合约「存续」判定**                | 现网 `KlineServiceImpl#convertOptionDO` 曾把存续合约的 `end_date` 覆写成「最后一根K线日期」（全部 = 2026-11-23），导致 `date <= end_date` 在今天漏掉全部存续合约 | ① SQL 判定放宽为 `date <= max(end_date, 合约月份月末)`；② Java 侧用 **有效到期日 = max(end_date, 合约月份第4个星期三 遇节假日顺延)** 精确过滤；③ 顺手修复 `KlineServiceImpl`（不再覆写 `end_date`），**未改动任何存量数据** |
+| **涨跌幅/涨跌额/振幅恒为 0**          | 通达信导出的 `kline_his` 这三项全部是 `0.00000`（历史 Excel 导入的有真实值）                                                                     | 组装时统一用「上一根收盘」重算 `涨跌额/涨跌幅`、用 `H/L` 重算 `振幅`，两类数据口径一致                                                                                                               |
+| **成交额缺失**                   | 通达信导出的存续合约 kline 不含成交额（`amo=0`）                                                                                           | 保留原值（0），前端在 `vol>0 && amount=0` 时显示 `—` 并提示「数据源未提供成交额」；PCR(额) 自动为 `—`                                                                                            |
+| **数据缺口**                    | 2026-01-01 ~ 2026-04-22 无期权行情                                                                                             | 日期落入该区间时页面顶部黄色横幅提示，并展示「最近行情日」快照                                                                                                                                  |
+| **首根 K 线无昨收**               | —                                                                                                                         | 用 kline 内的 `涨跌额` 反推 `prevClose`；`kline_his` 首根即上市首日（`pre_settle_price` 口径）                                                                                       |
+| **标的ETF 日K 自 2017-01-03 起** | 更早日期无标的价                                                                                                                  | `intrinsicValue/timeValue/atmStrike/leverage` 为 `null`，前端显示 `—`，其余列正常                                                                                            |
 
 ### 3.4 派生指标公式
 
-| 指标 | 公式 |
-|---|---|
-| 内在价值 | 认购 `max(0, S-K)`；认沽 `max(0, K-S)`（S = 标的ETF 当日收盘） |
-| 时间价值 | `close - intrinsicValue`（按原始数据计算，不做钳制，出现负值即数据套利/失真信号） |
-| 盈亏平衡 | 认购 `K + close`；认沽 `K - close` |
-| 杠杆 | `S / close` |
-| 实/平/虚 | 平值 = 最接近 S 的行权价；认购 `S>K` 实值、`S<K` 虚值；认沽相反 |
+| 指标    | 公式                                                               |
+|-------|------------------------------------------------------------------|
+| 内在价值  | 认购 `max(0, S-K)`；认沽 `max(0, K-S)`（S = 标的ETF 当日收盘）                |
+| 时间价值  | `close - intrinsicValue`（按原始数据计算，不做钳制，出现负值即数据套利/失真信号）            |
+| 盈亏平衡  | 认购 `K + close`；认沽 `K - close`                                    |
+| 杠杆    | `S / close`                                                      |
+| 实/平/虚 | 平值 = 最接近 S 的行权价；认购 `S>K` 实值、`S<K` 虚值；认沽相反                        |
 | 距平值档数 | `otmLevel` = 行权价在升序 `strikeList` 中与平值行权价的下标差（认购取正/认沽取负）→ 正数=虚值档数 |
-| PCR | `认沽成交量合计 / 认购成交量合计`（额同理，缺额时为空） |
+| PCR   | `认沽成交量合计 / 认购成交量合计`（额同理，缺额时为空）                                   |
 
 ---
 
@@ -213,13 +256,13 @@ GET /api/option/listOptionInDate?date&underlyingCode
 
 截图列（买量/买价/现价/持仓量/卖价/卖量…）依赖**五档盘口 + 持仓量**，而 `base_option` 仅存日K（无盘口、无持仓量，持仓量在历史导入时已确认丢弃）。因此：
 
-| 通达信列 | 本页 | 原因 |
-|---|---|---|
-| 现价 / 涨跌幅 / 涨跌 | ✅ 最新价 / 涨跌幅 / 涨跌 | 日K 收盘 + 重算 |
-| 持仓量 | ❌ → 用「成交量 + 成交额」 | 表内无 `open_interest` |
-| 买量 / 买价 / 卖价 / 卖量 | ❌ | 无盘口数据 |
-| 购/沽分区 + 行权价居中 | ✅ 完全对齐（含实/平/虚、平值高亮） | |
-| 月份下拉筛选 | ✅ 改为**日期筛选 + 月份Tab** | 需求③ |
+| 通达信列              | 本页                   | 原因                  |
+|-------------------|----------------------|---------------------|
+| 现价 / 涨跌幅 / 涨跌     | ✅ 最新价 / 涨跌幅 / 涨跌     | 日K 收盘 + 重算          |
+| 持仓量               | ❌ → 用「成交量 + 成交额」     | 表内无 `open_interest` |
+| 买量 / 买价 / 卖价 / 卖量 | ❌                    | 无盘口数据               |
+| 购/沽分区 + 行权价居中     | ✅ 完全对齐（含实/平/虚、平值高亮）  |                     |
+| 月份下拉筛选            | ✅ 改为**日期筛选 + 月份Tab** | 需求③                 |
 
 > 若后续接入实时行情（含五档/持仓量），只需在 `OptionQuoteDTO` 增列 + 表头加列，前端表格已按「认购/中间/认沽」三段渲染，扩展成本极低。
 
@@ -239,7 +282,7 @@ GET /api/option/listOptionInDate?date&underlyingCode
 
 ### 4.4 前端技术约束
 
-- 纯原生（与项目其他页面一致）：`../js/config.js`（环境/API）+ `../js/echarts.min.js`（本地，无 CDN）；
+- 纯原生（与项目其他页面一致）：`../js/config.js`（环境/API）+ `../vendor/echarts/5.4.0/echarts.min.js`（本地，无 CDN）；
 - **后端调用统一走 `window.ApiUtils`（强制约定）**：
 
   ```js
@@ -255,7 +298,7 @@ GET /api/option/listOptionInDate?date&underlyingCode
   ```
 
   | 约束 | 说明 |
-  |---|---|
+                        |---|---|
   | 唯一出口 | 只有 `api(path, params)` 一个函数发请求，内部固定 `ApiUtils.fetch(buildUrl(...))` |
   | 不拼 origin | 页面不判断 `location`、不硬编码 `localhost:7001`；环境由 `config.js` 的 `ENV_CONFIG` 决定 |
   | 未加载即报错 | `ApiUtils` 缺失时直接抛错 + 顶部红色横幅「未加载 static/js/config.js」+ 空态「接口入口未就绪」，避免静默请求到错误地址 |
@@ -285,15 +328,15 @@ GET /api/option/listOptionInDate?date&underlyingCode
 
 ## 6. 验证记录（已执行）
 
-| 项 | 方法 | 结果 |
-|---|---|---|
-| 编译 | `mvn -o -DskipTests compile` | ✅ 通过 |
-| 组装逻辑单测 | `ConvertOptionTQuote.main()`（二分定位、月份标签、组装） | ✅ 通过 |
+| 项       | 方法                                                                            | 结果                                       |
+|---------|-------------------------------------------------------------------------------|------------------------------------------|
+| 编译      | `mvn -o -DskipTests compile`                                                  | ✅ 通过                                     |
+| 组装逻辑单测  | `ConvertOptionTQuote.main()`（二分定位、月份标签、组装）                                    | ✅ 通过                                     |
 | 真实数据端到端 | JDBC 直连 + `ConvertOptionTQuote.build()`（2023-06-01 / 2026-10-01 / 2026-11-24） | ✅ 月份/到期日/持仓量统计/派生指标均正确；单标的 124 合约组装 20ms |
-| 存续判定 | 2026-11-24（今日）→ 124 个存续合约（修复前为 0） | ✅ |
-| 页面渲染 | Headless Chrome 截图（2026-10-01 / 2023-06-01） | ✅ 表格对齐、平值高亮、实/平/虚、K线、成交量分布 |
-| 抽屉 | Headless Chrome 点击合约代码 | ✅ 合约详情 + 合约日K |
-| 空/缺口态 | 日期切至 2026-02-15（数据缺口） | ✅ 横幅提示 + 最近行情日快照 |
+| 存续判定    | 2026-11-24（今日）→ 124 个存续合约（修复前为 0）                                             | ✅                                        |
+| 页面渲染    | Headless Chrome 截图（2026-10-01 / 2023-06-01）                                   | ✅ 表格对齐、平值高亮、实/平/虚、K线、成交量分布               |
+| 抽屉      | Headless Chrome 点击合约代码                                                        | ✅ 合约详情 + 合约日K                            |
+| 空/缺口态   | 日期切至 2026-02-15（数据缺口）                                                         | ✅ 横幅提示 + 最近行情日快照                         |
 
 ---
 

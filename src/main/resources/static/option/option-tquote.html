@@ -1443,11 +1443,11 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../js/echarts.min.js"></script>
+<script src="../vendor/echarts/5.4.0/echarts.min.js"></script>
 <script>
     /* =====================================================================
      *  期权 T型报价
-     *  - 依赖：../js/config.js（ApiUtils）、../js/echarts.min.js
+     *  - 依赖：../js/config.js（ApiUtils）、../vendor/echarts/5.4.0/echarts.min.js
      *  - 无任何外部 CDN / 字体
      * ===================================================================== */
     (function () {
@@ -3324,7 +3324,7 @@
             document.querySelector('.brand').title = 'API 入口：' + env.sample;
 
             if (typeof echarts === 'undefined') {
-                showBanner('未加载 echarts（../js/echarts.min.js），图表不可用；T型报价 仍可正常使用。', true);
+                showBanner('未加载 echarts（../vendor/echarts/5.4.0/echarts.min.js），图表不可用；T型报价 仍可正常使用。', true);
             }
 
             if (!window.ApiUtils) {

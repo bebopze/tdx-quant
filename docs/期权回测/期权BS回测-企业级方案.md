@@ -142,14 +142,14 @@ GROUP BY underlying_code, underlying_name, underlying_type;
 
 ### 3.1 技术选型
 
-| 层   | 选型                                                           | 理由                            |
-|-----|--------------------------------------------------------------|-------------------------------|
-| Web | Spring MVC + `Result<T>`（项目现有）                               | 与现有接口一致                       |
-| 异步  | `ThreadPoolTaskExecutor`（专用 `optionBacktestExecutor`，2~4 线程） | 回测 CPU/内存密集，隔离 Tomcat 线程      |
-| 锁   | 现有 `ConfDistributedLock` / Redis 锁                           | 防止同一任务重复执行                    |
-| 持久化 | MyBatis-Plus `BaseMapper` + XML 批量 `insert`                  | 与项目既有 DAL 风格一致；明细按 1000 条分批写入 |
-| 前端  | 原生 HTML + ECharts（本地 `static/js/echarts.min.js`）             | 无 Node 构建，部署简单；与现有期权页一致       |
-| 导出  | CSV（流式）+ EasyExcel（可选，若已有依赖）                                 | 大表不 OOM；PDF 用现有模板/前端打印        |
+| 层   | 选型                                                                 | 理由                            |
+|-----|--------------------------------------------------------------------|-------------------------------|
+| Web | Spring MVC + `Result<T>`（项目现有）                                     | 与现有接口一致                       |
+| 异步  | `ThreadPoolTaskExecutor`（专用 `optionBacktestExecutor`，2~4 线程）       | 回测 CPU/内存密集，隔离 Tomcat 线程      |
+| 锁   | 现有 `ConfDistributedLock` / Redis 锁                                 | 防止同一任务重复执行                    |
+| 持久化 | MyBatis-Plus `BaseMapper` + XML 批量 `insert`                        | 与项目既有 DAL 风格一致；明细按 1000 条分批写入 |
+| 前端  | 原生 HTML + ECharts（本地 `static/vendor/echarts/5.4.0/echarts.min.js`） | 无 Node 构建，部署简单；与现有期权页一致       |
+| 导出  | CSV（流式）+ EasyExcel（可选，若已有依赖）                                       | 大表不 OOM；PDF 用现有模板/前端打印        |
 
 ### 3.2 任务状态机
 
@@ -353,39 +353,39 @@ CREATE TABLE obt_task
     progress           TINYINT        NOT NULL DEFAULT 0 COMMENT '进度 0-100',
     start_date         DATE           NOT NULL COMMENT '回测起始日',
     end_date           DATE           NOT NULL COMMENT '回测结束日',
-    actual_start_date  DATE NULL COMMENT '实际首个有信号/有合约的交易日',
+    actual_start_date  DATE           NULL COMMENT '实际首个有信号/有合约的交易日',
     initial_capital    DECIMAL(18, 2) NOT NULL COMMENT '初始本金',
     underlying_codes   VARCHAR(255)   NOT NULL COMMENT '标的 code 逗号分隔',
     signal_mode        VARCHAR(32)    NOT NULL DEFAULT 'BOTH' COMMENT 'BOTTOM/TOP/BOTH',
     month_mode         VARCHAR(32)    NOT NULL DEFAULT 'NEAREST' COMMENT 'NEAREST/QUARTER/NEXT2',
     strike_mode        VARCHAR(32)    NOT NULL DEFAULT 'ITM1_ATM_OTM3',
-    params_json        JSON NULL COMMENT '全部参数快照',
+    params_json        JSON           NULL COMMENT '全部参数快照',
     engine_version     VARCHAR(16)    NOT NULL COMMENT '引擎版本',
-    data_version       VARCHAR(32) NULL COMMENT '数据快照日期/批次',
+    data_version       VARCHAR(32)    NULL COMMENT '数据快照日期/批次',
     final_equity       DECIMAL(18, 2) NULL,
     total_return_pct   DECIMAL(12, 4) NULL,
     annual_return_pct  DECIMAL(12, 4) NULL,
     max_drawdown_pct   DECIMAL(12, 4) NULL,
-    max_drawdown_start DATE NULL,
-    max_drawdown_end   DATE NULL,
-    max_drawdown_days  INT NULL,
+    max_drawdown_start DATE           NULL,
+    max_drawdown_end   DATE           NULL,
+    max_drawdown_days  INT            NULL,
     sharpe_ratio       DECIMAL(12, 4) NULL,
     sortino_ratio      DECIMAL(12, 4) NULL,
     calmar_ratio       DECIMAL(12, 4) NULL,
     volatility_pct     DECIMAL(12, 4) NULL,
     win_rate_pct       DECIMAL(12, 4) NULL,
     profit_factor      DECIMAL(12, 4) NULL,
-    total_trades       INT NULL,
-    buy_trades         INT NULL,
-    sell_trades        INT NULL,
-    total_days         INT NULL,
+    total_trades       INT            NULL,
+    buy_trades         INT            NULL,
+    sell_trades        INT            NULL,
+    total_days         INT            NULL,
     avg_position_pct   DECIMAL(12, 4) NULL,
     total_fee          DECIMAL(18, 2) NULL,
-    signal_count       INT NULL,
-    started_at         DATETIME NULL,
-    finished_at        DATETIME NULL,
-    duration_ms        BIGINT NULL,
-    error_msg          VARCHAR(1000) NULL,
+    signal_count       INT            NULL,
+    started_at         DATETIME       NULL,
+    finished_at        DATETIME       NULL,
+    duration_ms        BIGINT         NULL,
+    error_msg          VARCHAR(1000)  NULL,
     creator            VARCHAR(64)    NOT NULL,
     favorite_flag      TINYINT        NOT NULL DEFAULT 0,
     deleted_flag       TINYINT        NOT NULL DEFAULT 0,
@@ -393,10 +393,11 @@ CREATE TABLE obt_task
     gmt_modify         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_no (task_no),
-    KEY                idx_status_create (status, gmt_create),
-    KEY                idx_creator (creator),
-    KEY                idx_favorite (favorite_flag)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-任务';
+    KEY idx_status_create (status, gmt_create),
+    KEY idx_creator (creator),
+    KEY idx_favorite (favorite_flag)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-任务';
 ```
 
 ### 5.2 `obt_daily_equity` 每日净值
@@ -418,15 +419,16 @@ CREATE TABLE obt_daily_equity
     benchmark_close      DECIMAL(16, 4) NULL COMMENT '510300 收盘',
     benchmark_nav        DECIMAL(16, 6) NULL,
     benchmark_return_pct DECIMAL(12, 4) NULL,
-    signal_type          TINYINT NULL COMMENT '1底 3顶 0无',
-    signal_status        VARCHAR(32) NULL COMMENT 'BOTTOM_HOLD/TOP_SELL/IDLE',
+    signal_type          TINYINT        NULL COMMENT '1底 3顶 0无',
+    signal_status        VARCHAR(32)    NULL COMMENT 'BOTTOM_HOLD/TOP_SELL/IDLE',
     position_count       INT            NOT NULL DEFAULT 0,
     fee                  DECIMAL(18, 2) NOT NULL DEFAULT 0,
     stale_flag           TINYINT        NOT NULL DEFAULT 0 COMMENT '含缺失行情估值',
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_date (task_id, trade_date),
-    KEY                  idx_task (task_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-每日净值';
+    KEY idx_task (task_id)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-每日净值';
 ```
 
 ### 5.3 `obt_daily_position` 每日持仓快照
@@ -438,13 +440,13 @@ CREATE TABLE obt_daily_position
     task_id         BIGINT         NOT NULL,
     trade_date      DATE           NOT NULL,
     underlying_code VARCHAR(16)    NOT NULL,
-    underlying_name VARCHAR(64) NULL,
+    underlying_name VARCHAR(64)    NULL,
     option_code     VARCHAR(32)    NOT NULL,
-    option_name     VARCHAR(64) NULL,
+    option_name     VARCHAR(64)    NULL,
     call_put_type   CHAR(1)        NOT NULL COMMENT 'C/P',
     strike_price    DECIMAL(12, 4) NOT NULL,
     contract_month  INT            NOT NULL COMMENT 'yyyyMM',
-    expiry_date     DATE NULL,
+    expiry_date     DATE           NULL,
     multiplier      INT            NOT NULL,
     qty             INT            NOT NULL COMMENT '持仓张数',
     avg_cost        DECIMAL(12, 4) NOT NULL COMMENT '加权平均成本',
@@ -455,14 +457,15 @@ CREATE TABLE obt_daily_position
     pnl_pct         DECIMAL(12, 4) NOT NULL,
     weight_pct      DECIMAL(10, 4) NOT NULL COMMENT '占组合市值%',
     hold_days       INT            NOT NULL,
-    open_reason     VARCHAR(64) NULL COMMENT '建仓来源',
-    moneyness       VARCHAR(8) NULL COMMENT 'ITM/ATM/OTM',
+    open_reason     VARCHAR(64)    NULL COMMENT '建仓来源',
+    moneyness       VARCHAR(8)     NULL COMMENT 'ITM/ATM/OTM',
     stale_flag      TINYINT        NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_date_code (task_id, trade_date, option_code),
-    KEY             idx_task_date (task_id, trade_date),
-    KEY             idx_task_code (task_id, option_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-每日持仓';
+    KEY idx_task_date (task_id, trade_date),
+    KEY idx_task_code (task_id, option_code)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-每日持仓';
 ```
 
 ### 5.4 `obt_trade` 交易明细
@@ -473,13 +476,13 @@ CREATE TABLE obt_trade
     id              BIGINT         NOT NULL AUTO_INCREMENT,
     task_id         BIGINT         NOT NULL,
     trade_date      DATE           NOT NULL,
-    trade_time      TIME NULL,
+    trade_time      TIME           NULL,
     seq             INT            NOT NULL COMMENT '当日序号',
     trade_type      TINYINT        NOT NULL COMMENT '1买入 2卖出',
     underlying_code VARCHAR(16)    NOT NULL,
-    underlying_name VARCHAR(64) NULL,
+    underlying_name VARCHAR(64)    NULL,
     option_code     VARCHAR(32)    NOT NULL,
-    option_name     VARCHAR(64) NULL,
+    option_name     VARCHAR(64)    NULL,
     call_put_type   CHAR(1)        NOT NULL,
     strike_price    DECIMAL(12, 4) NOT NULL,
     contract_month  INT            NOT NULL,
@@ -489,18 +492,19 @@ CREATE TABLE obt_trade
     amount          DECIMAL(18, 2) NOT NULL,
     fee             DECIMAL(12, 2) NOT NULL,
     reason_code     VARCHAR(32)    NOT NULL COMMENT 'BUY_DAILY/BUY_DIP/TP_SINGLE/TP_ACCOUNT/SIGNAL_SELL/STRONG_SELL/LEFT1/LEFT2/RIGHT_CLEAR/EXPIRY',
-    reason_desc     VARCHAR(128) NULL,
+    reason_desc     VARCHAR(128)   NULL,
     trigger_value   DECIMAL(16, 4) NULL COMMENT '触发值（如 -5.0%、+100%）',
     cash_after      DECIMAL(18, 2) NULL,
-    qty_after       INT NULL,
-    cycle_id        INT NULL,
-    signal_date     DATE NULL,
+    qty_after       INT            NULL,
+    cycle_id        INT            NULL,
+    signal_date     DATE           NULL,
     deferred_flag   TINYINT        NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
-    KEY             idx_task_date (task_id, trade_date),
-    KEY             idx_task_code (task_id, option_code),
-    KEY             idx_reason (task_id, reason_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-交易明细';
+    KEY idx_task_date (task_id, trade_date),
+    KEY idx_task_code (task_id, option_code),
+    KEY idx_reason (task_id, reason_code)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-交易明细';
 ```
 
 ### 5.5 `obt_close_record` 平仓记录
@@ -510,10 +514,10 @@ CREATE TABLE obt_close_record
 (
     id                BIGINT         NOT NULL AUTO_INCREMENT,
     task_id           BIGINT         NOT NULL,
-    cycle_id          INT NULL,
+    cycle_id          INT            NULL,
     underlying_code   VARCHAR(16)    NOT NULL,
     option_code       VARCHAR(32)    NOT NULL,
-    option_name       VARCHAR(64) NULL,
+    option_name       VARCHAR(64)    NULL,
     call_put_type     CHAR(1)        NOT NULL,
     open_date         DATE           NOT NULL,
     close_date        DATE           NOT NULL,
@@ -526,11 +530,12 @@ CREATE TABLE obt_close_record
     max_pnl_pct       DECIMAL(12, 4) NULL COMMENT '持有期最大浮盈',
     min_pnl_pct       DECIMAL(12, 4) NULL,
     close_reason      VARCHAR(32)    NOT NULL,
-    close_reason_desc VARCHAR(128) NULL,
+    close_reason_desc VARCHAR(128)   NULL,
     PRIMARY KEY (id),
-    KEY               idx_task_close (task_id, close_date),
-    KEY               idx_task_code (task_id, option_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-平仓记录';
+    KEY idx_task_close (task_id, close_date),
+    KEY idx_task_code (task_id, option_code)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-平仓记录';
 ```
 
 > 同一合约可能分多次减仓，`obt_close_record` 在**完全平仓**时汇总写入；部分减仓的已实现盈亏记在 `obt_trade` 的卖出记录中，二者通过
@@ -541,23 +546,24 @@ CREATE TABLE obt_close_record
 ```sql
 CREATE TABLE obt_signal_event
 (
-    id              BIGINT  NOT NULL AUTO_INCREMENT,
-    task_id         BIGINT  NOT NULL,
-    signal_date     DATE    NOT NULL,
-    exec_date       DATE NULL,
-    prev_status     TINYINT NULL,
-    signal_type     TINYINT NOT NULL COMMENT '1底 3顶',
-    cycle_id        INT     NOT NULL,
-    ref_underlying  VARCHAR(16) NULL COMMENT '参考标的',
+    id              BIGINT         NOT NULL AUTO_INCREMENT,
+    task_id         BIGINT         NOT NULL,
+    signal_date     DATE           NOT NULL,
+    exec_date       DATE           NULL,
+    prev_status     TINYINT        NULL,
+    signal_type     TINYINT        NOT NULL COMMENT '1底 3顶',
+    cycle_id        INT            NOT NULL,
+    ref_underlying  VARCHAR(16)    NULL COMMENT '参考标的',
     ref_close       DECIMAL(16, 4) NULL,
-    market_low_day  INT NULL,
-    market_high_day INT NULL,
+    market_low_day  INT            NULL,
+    market_high_day INT            NULL,
     ma50_pct        DECIMAL(10, 2) NULL,
     position_pct    DECIMAL(10, 2) NULL,
-    processed_flag  TINYINT NOT NULL DEFAULT 0,
+    processed_flag  TINYINT        NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
-    KEY             idx_task_date (task_id, signal_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-信号事件';
+    KEY idx_task_date (task_id, signal_date)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-信号事件';
 ```
 
 ### 5.7 `obt_task_log` 运行日志
@@ -567,13 +573,14 @@ CREATE TABLE obt_task_log
 (
     id       BIGINT        NOT NULL AUTO_INCREMENT,
     task_id  BIGINT        NOT NULL,
-    log_time DATETIME(3) NOT NULL,
+    log_time DATETIME(3)   NOT NULL,
     level    VARCHAR(8)    NOT NULL,
-    logger   VARCHAR(64) NULL,
+    logger   VARCHAR(64)   NULL,
     message  VARCHAR(1000) NOT NULL,
     PRIMARY KEY (id),
-    KEY      idx_task_time (task_id, log_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-运行日志';
+    KEY idx_task_time (task_id, log_time)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-运行日志';
 ```
 
 ### 5.8 `obt_index_kline` 指数K线缓存（000852）
@@ -594,7 +601,8 @@ CREATE TABLE obt_index_kline
     gmt_create DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_code_date (code, trade_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指数K线缓存（中证1000等）';
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='指数K线缓存（中证1000等）';
 ```
 
 ---
@@ -604,21 +612,22 @@ CREATE TABLE obt_index_kline
 ```sql
 CREATE TABLE obt_template
 (
-    id           BIGINT      NOT NULL AUTO_INCREMENT,
-    template_no  VARCHAR(40) NOT NULL,
-    name         VARCHAR(64) NOT NULL,
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    template_no  VARCHAR(40)  NOT NULL,
+    name         VARCHAR(64)  NOT NULL,
     description  VARCHAR(255) NULL,
-    params_json  JSON        NOT NULL,
-    creator      VARCHAR(64) NOT NULL,
-    public_flag  TINYINT     NOT NULL DEFAULT 0 COMMENT '0私有 1公开',
-    use_count    INT         NOT NULL DEFAULT 0,
-    deleted_flag TINYINT     NOT NULL DEFAULT 0,
-    gmt_create   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    gmt_modify   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    params_json  JSON         NOT NULL,
+    creator      VARCHAR(64)  NOT NULL,
+    public_flag  TINYINT      NOT NULL DEFAULT 0 COMMENT '0私有 1公开',
+    use_count    INT          NOT NULL DEFAULT 0,
+    deleted_flag TINYINT      NOT NULL DEFAULT 0,
+    gmt_create   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    gmt_modify   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_template_no (template_no),
-    KEY          idx_creator (creator)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='期权BS回测-参数模板';
+    KEY idx_creator (creator)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-参数模板';
 ```
 
 ## 6. API 设计
