@@ -7,6 +7,7 @@
     const $$ = s => Array.from(document.querySelectorAll(s));
     const fmt = (v, d = 2) => v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d);
     const date = v => v ? String(v).slice(0, 10) : '—';
+    const today = () => new Date().toLocaleDateString('en-CA');
     const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({
         '&': '&amp;',
         '<': '&lt;',
@@ -17,10 +18,13 @@
     const cls = v => Number(v) > 0 ? 'pos' : (Number(v) < 0 ? 'neg' : '');
     let charts = [];
     let toastTimer = 0;
+    let planTimer = 0;
+    let dsTimer = 0;
 
     const NAV = [
         ['create', 'create.html', '新建回测'],
         ['job', 'job.html', '执行监控'],
+        ['jobs', 'jobs.html', '执行历史'],
         ['list', 'list.html', '结果列表'],
         ['detail', 'detail.html', '结果详情'],
         ['dataset', 'dataset.html', '数据集 / ZST']
@@ -120,10 +124,10 @@
           <div class="grid3">
             <label class="field"><span>任务名称</span><input id="taskName" value="个股回测 · 867组合 · 2017-2026"></label>
             <label class="field"><span>股票类型</span><select id="btStockType"><option value="1">1 · A股</option><option value="2">2 · ETF</option><option value="3">3 · 板块</option></select></label>
-            <label class="field"><span>初始资金</span><input id="initialCapital" type="number" value="1000000"></label>
+            <label class="field"><span>初始资金</span><input id="initialCapital" type="number" min="10000" max="1000000000000" step="10000" value="1000000"></label>
             <label class="field"><span>开始日期</span><input id="startDate" type="date" value="2017-01-01"></label>
             <label class="field"><span>结束日期</span><input id="endDate" type="date" value="2026-12-13"></label>
-            <label class="field"><span>批次号（可空）</span><input id="batchNo" type="number" placeholder="自动生成"></label>
+            <label class="field"><span>批次号（可空）</span><input id="batchNo" type="number" min="1" step="1" placeholder="自动生成"></label>
             <label class="field"><span>TOP N 明细</span><input id="topN" type="number" value="10" min="1" max="100"></label>
             <label class="field"><span>创建人</span><input id="creator" value="bebopze"></label>
             <label class="field"><span>标签（逗号分隔）</span><input id="tags" value="研究,基线"></label>
@@ -144,12 +148,12 @@
         </div></div>
         <div class="card" style="margin-top:12px"><div class="card-hd"><span>03 · 执行参数</span><span class="muted small">全部写入 config_json</span></div><div class="card-bd">
           <div class="grid3">
-            <label class="field"><span>买入前 N 支</span><input id="scoreSortN" type="number" value="100"></label>
-            <label class="field"><span>单票最大仓位%</span><input id="singleStockMaxPosPct" type="number" value="20"></label>
-            <label class="field"><span>单票单次买入下限%</span><input id="singleStockMinBuyPosPct" type="number" value="0.5"></label>
-            <label class="field"><span>单票单次买入上限%</span><input id="singleStockMaxBuyAvlPct" type="number" value="100"></label>
-            <label class="field"><span>B 策略仓位占比</span><input id="strategyPosRatio" type="number" step="0.01" value="1.0"></label>
-            <label class="field"><span>C_SSF 偏离率</span><input id="cSsfDeviationPct" type="number" step="0.1" value="5.0"></label>
+            <label class="field"><span>买入前 N 支</span><input id="scoreSortN" type="number" min="1" max="10000" step="1" value="100"></label>
+            <label class="field"><span>单票最大仓位%</span><input id="singleStockMaxPosPct" type="number" min="0.01" max="100" step="0.01" value="20"></label>
+            <label class="field"><span>单票单次买入下限%</span><input id="singleStockMinBuyPosPct" type="number" min="0" max="100" step="0.01" value="0.5"></label>
+            <label class="field"><span>单票单次买入上限%</span><input id="singleStockMaxBuyAvlPct" type="number" min="0.01" max="100" step="0.01" value="100"></label>
+            <label class="field"><span>B 策略仓位占比</span><input id="strategyPosRatio" type="number" min="0" max="1" step="0.01" value="1.0"></label>
+            <label class="field"><span>C_SSF 偏离率</span><input id="cSsfDeviationPct" type="number" min="0" max="100" step="0.1" value="5.0"></label>
             <label class="field"><span>涨停口径</span><select id="ztFlag"><option value="false">false · 只买非涨停</option><option value="">null · 不限</option><option value="true">true · 只买涨停</option></select></label>
             <label class="field"><span>大盘仓位限制</span><select id="marketPosLimitFlag"><option value="true">true</option><option value="false">false</option></select></label>
             <label class="field"><span>TOP1 主线板块</span><select id="top1TopBlockFlag"><option value="false">false</option><option value="true">true</option></select></label>
@@ -171,22 +175,39 @@
     </div>`;
         $('#btnCreate').onclick = createTask;
         $('#btnCreate2').onclick = createTask;
-        $('#btnPlan').onclick = refreshPlan;
+        $('#btnPlan').onclick = () => refreshPlan(true);
+        const t = today();
+        $('#startDate').max = t;
+        $('#endDate').max = t;
+        if ($('#endDate').value > t) $('#endDate').value = t;
+        ['#startDate', '#endDate', '#btStockType'].forEach(id => {
+            const el = $(id);
+            if (el) el.onchange = () => {
+                clearTimeout(planTimer);
+                planTimer = setTimeout(() => refreshPlan(true), 250);
+            };
+        });
         await refreshPlan();
     }
 
-    async function refreshPlan() {
+    async function refreshPlan(showToast) {
+        $('#datasetInfo').className = 'alert';
+        $('#datasetInfo').textContent = '数据状态检查中…';
         try {
-            const d = await call(`/dataset/plan?startDate=${$('#startDate').value}&endDate=${$('#endDate').value}&types=1,2`);
+            const st = $('#btStockType') ? $('#btStockType').value : '1';
+            const types = st === '2' ? '2' : st === '3' ? '3' : '1,2';
+            const d = await call(`/dataset/plan?startDate=${$('#startDate').value}&endDate=${$('#endDate').value}&types=${types}`);
             const ok = d.exists;
             $('#dsChip').textContent = ok ? '数据集就绪' : '数据集缺失';
             $('#dsChip').className = 'chip ' + (ok ? 'ok' : '');
-            $('#datasetInfo').className = 'alert ' + (ok ? 'good' : 'bad');
-            $('#datasetInfo').textContent = ok ? `数据集 ${d.dir.split('/').pop()} · ${d.stocks} 只 / ${d.days} 天 · lastDate ${d.lastDate}` : '数据集不存在，请先到「数据集 / ZST」构建并生成 gates。';
+            const warn = d.warning || (!d.dataCoversEnd && ok ? `实际行情最后日 ${d.lastDate} 早于请求结束日，任务将按实际行情日截断` : '');
+            $('#datasetInfo').className = 'alert ' + (ok ? (warn ? '' : 'good') : 'bad');
+            $('#datasetInfo').textContent = ok ? `数据集 ${d.dir.split('/').pop()} · ${d.stocks} 只 / ${d.days} 天 · lastDate ${d.lastDate}${warn ? ' · ' + warn : ''}` : '数据集不存在，请先到「数据集 / ZST」构建并生成 gates。';
             $('#sumDataset').textContent = ok ? `${d.stocks} / ${d.days}` : '缺失';
             $('#sumLast').textContent = d.lastDate || '—';
             $('#sumGates').textContent = d.gates ? '存在 · 已校验' : '缺失';
             $('#health').innerHTML = `<div class="kv"><span>schema</span><b>v${d.schemaVersion || '—'}</b></div><div class="kv"><span>recordBytes</span><b>${d.recordBytes || '—'}</b></div><div class="kv"><span>chunkDays</span><b>${d.chunkDays || '—'}</b></div><div class="kv"><span>buildDate</span><b>${d.buildDate || '—'}</b></div>`;
+            if (showToast) toast(ok ? '数据状态已刷新' : '数据状态已刷新：数据集缺失', !ok);
         } catch (e) {
             fail('数据状态查询失败', e);
         }
@@ -226,7 +247,24 @@
             batchNo: $('#batchNo').value ? nums('#batchNo') : null,
             creator: $('#creator').value.trim() || 'system'
         };
+        const rules = [
+            ['买入前 N 支', req.scoreSortN, 1, 10000],
+            ['单票最大仓位%', req.singleStockMaxPosPct, 0.01, 100],
+            ['单票单次买入下限%', req.singleStockMinBuyPosPct, 0, 100],
+            ['单票单次买入上限%', req.singleStockMaxBuyAvlPct, 0.01, 100],
+            ['B 策略仓位占比', req.strategyPosRatio, 0, 1],
+            ['C_SSF 偏离率', req.cSsfDeviationPct, 0, 100],
+            ['初始资金', req.initialCapital, 10000, 1000000000000],
+            ['TOP N 明细', req.topN, 1, 100]
+        ];
+        const bad = rules.find(([n, v, min, max]) => !Number.isFinite(v) || v < min || v > max);
         try {
+            if (bad) throw new Error(`${bad[0]} 必须在 ${bad[2]} ~ ${bad[3]} 之间`);
+            if (req.endDate > today()) throw new Error('结束日期不能晚于今日 ' + today());
+            if (req.startDate > today()) throw new Error('开始日期不能晚于今日 ' + today());
+            if (req.singleStockMinBuyPosPct > req.singleStockMaxBuyAvlPct) {
+                throw new Error('单票单次买入下限不能大于单次买入上限');
+            }
             const job = await call('/task/create', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -241,11 +279,22 @@
     }
 
     async function renderJob() {
-        const id = new URLSearchParams(location.search).get('id');
+        let id = new URLSearchParams(location.search).get('id');
         if (!id) {
-            $('#screen').innerHTML = '<div class="alert bad">缺少 job id</div>';
+            try {
+                const cur = await call('/job/current');
+                if (cur && cur.id) id = String(cur.id);
+            } catch (e) {
+                console.warn('查询当前 Job 失败', e);
+            }
+            if (!id) id = localStorage.getItem('bt-v2-last-job');
+            if (id) history.replaceState(null, '', `job.html?id=${id}`);
+        }
+        if (!id) {
+            $('#screen').innerHTML = hero('执行监控', '当前没有执行中的任务', '<a class="btn primary" href="create.html">新建回测</a>');
             return;
         }
+        localStorage.setItem('bt-v2-last-job', String(id));
         $('#screen').innerHTML = hero('执行监控', `Job #${esc(id)} · 等待任务状态…`, '<button class="btn danger" id="btnCancel">取消任务</button><a class="btn" href="list.html">结果列表</a>') + `
       <div class="card"><div class="card-bd"><div class="stepper" id="steps"></div><div class="progress"><i id="bar"></i></div><div class="grid4" style="margin-top:12px"><div class="kpi"><div class="k">状态</div><div class="v" id="jStatus">—</div></div><div class="kpi"><div class="k">阶段</div><div class="v" id="jPhase">—</div></div><div class="kpi"><div class="k">进度</div><div class="v" id="jProgress">0%</div></div><div class="kpi"><div class="k">批次</div><div class="v" id="jBatch">—</div></div></div><div class="alert" id="jError" style="display:none;margin-top:10px"></div></div></div>
       <div class="layout" style="margin-top:12px"><div class="card"><div class="card-hd">实时日志</div><div class="card-bd"><div class="log" id="jLog">加载中…</div></div></div><div class="card"><div class="card-hd">任务信息</div><div class="card-bd" id="jInfo">—</div></div></div>`;
@@ -288,6 +337,74 @@
         await poll();
         await logs();
         setInterval(logs, 3000);
+    }
+
+    async function renderJobs() {
+        $('#screen').innerHTML = hero('执行历史', '全部 V2 Job · 点击行查看执行详情', '<button class="btn" id="btnCurrentJob">当前执行</button><a class="btn primary" href="create.html">新建回测</a>') + `
+          <div class="card"><div class="card-bd">
+            <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
+              <input id="jobKeyword" placeholder="Job号 / 任务名 / 创建人" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px;min-width:240px">
+              <select id="jobStatus" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+                <option value="">全部状态</option><option>QUEUED</option><option>RUNNING</option><option>SUCCESS</option><option>FAILED</option><option>CANCELED</option>
+              </select>
+              <button class="btn primary" id="jobSearch">查询</button><button class="btn" id="jobReset">重置</button>
+              <span class="sp"></span><span class="muted small" id="jobTotal"></span>
+            </div>
+            <div class="tbl-wrap"><table><thead><tr><th>Job ID</th><th>Job 编号</th><th>任务名称</th><th>状态</th><th>阶段</th><th>进度</th><th class="num">组合</th><th class="num">已处理</th><th class="num">批次</th><th>数据集</th><th>创建人</th><th>开始</th><th>结束</th><th class="num">耗时</th></tr></thead><tbody id="jobBody"></tbody></table></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px"><span class="muted small" id="jobPageInfo"></span><div style="display:flex;gap:4px"><button class="btn" id="jobPrev">‹</button><span id="jobPageNum" class="muted small" style="padding:6px"></span><button class="btn" id="jobNext">›</button></div></div>
+          </div></div>`;
+        let page = 1, size = 20, pages = 1;
+        const load = async () => {
+            const q = new URLSearchParams({page: String(page), size: String(size)});
+            const kw = $('#jobKeyword').value.trim(), st = $('#jobStatus').value;
+            if (kw) q.set('keyword', kw);
+            if (st) q.set('status', st);
+            try {
+                const d = await call('/job/page?' + q.toString());
+                pages = Math.max(1, d.pages || 1);
+                $('#jobTotal').textContent = `共 ${d.total} 个 Job`;
+                $('#jobPageInfo').textContent = `第 ${d.page} / ${pages} 页`;
+                $('#jobPageNum').textContent = `${page} / ${pages}`;
+                $('#jobBody').innerHTML = (d.list || []).map(j => {
+                    const color = j.status === 'SUCCESS' ? 'ok' : j.status === 'FAILED' ? 'err' : j.status === 'RUNNING' || j.status === 'QUEUED' ? 'warn' : '';
+                    return `<tr data-id="${j.id}"><td class="num">${j.id}</td><td class="mono small">${esc(j.jobNo)}</td><td>${esc(j.taskName)}</td><td><span class="badge ${color}">${esc(j.status)}</span></td><td>${esc(j.phase || '—')}</td><td><div class="progress" style="width:80px;display:inline-block;vertical-align:middle"><i style="width:${j.progress || 0}%"></i></div> <span class="mono small">${j.progress || 0}%</span></td><td class="num">${j.totalCombos || 0}</td><td class="num">${j.processedCombos || 0}</td><td class="num">${j.batchNo || '—'}</td><td class="mono small">${esc(j.datasetKey || '—')}</td><td>${esc(j.creator || '—')}</td><td class="small">${j.startedAt ? esc(j.startedAt) : '—'}</td><td class="small">${j.finishedAt ? esc(j.finishedAt) : '—'}</td><td class="num">${j.durationMs ? (j.durationMs / 1000).toFixed(1) + 's' : '—'}</td></tr>`;
+                }).join('') || '<tr><td colspan="14" class="muted">暂无 Job</td></tr>';
+                $$('#jobBody tr[data-id]').forEach(tr => tr.onclick = () => location.href = 'job.html?id=' + tr.dataset.id);
+            } catch (e) {
+                fail('查询 Job 列表失败', e);
+            }
+        };
+        $('#jobSearch').onclick = () => {
+            page = 1;
+            load();
+        };
+        $('#jobReset').onclick = () => {
+            $('#jobKeyword').value = '';
+            $('#jobStatus').value = '';
+            page = 1;
+            load();
+        };
+        $('#jobPrev').onclick = () => {
+            if (page > 1) {
+                page--;
+                load();
+            }
+        };
+        $('#jobNext').onclick = () => {
+            if (page < pages) {
+                page++;
+                load();
+            }
+        };
+        $('#btnCurrentJob').onclick = async () => {
+            try {
+                const j = await call('/job/current');
+                if (j && j.id) location.href = 'job.html?id=' + j.id; else toast('当前没有 Job', true);
+            } catch (e) {
+                fail('查询当前 Job 失败', e);
+            }
+        };
+        await load();
     }
 
     const COLS = [['id', 'taskId'], ['batchNo', '批次'], ['status', '状态'], ['buyStrategy', 'B策略'], ['sellStrategy', 'S策略'], ['topBlockStrategy', '主线'], ['startDate', '开始日'], ['endDate', '结束日'], ['initialCapital', '初始资金'], ['finalCapital', '期末资金'], ['initialNav', '初始净值'], ['finalNav', '净值'], ['totalDays', '天数'], ['totalReturnPct', '总收益%'], ['annualReturnPct', '年化%'], ['winPct', '胜率%'], ['profitFactor', '盈亏比'], ['maxDrawdownPct', '最大回撤%'], ['profitDaysPct', '盈利天%'], ['drawDaysPct', '平局天%'], ['lossDaysPct', '亏损天%'], ['holdPosDaysPct', '持仓天%'], ['clearPosDaysPct', '空仓天%'], ['avgPosWhenHoldPct', '持仓均仓%'], ['avgPosPct', '平均仓位%'], ['sharpeRatio', '夏普'], ['totalTrades', '成交笔数'], ['totalTradeAmount', '成交额'], ['failFastFlag', '淘汰'], ['favoriteFlag', '收藏'], ['tradeStatResult', '胜率JSON'], ['drawdownResult', '回撤JSON'], ['extData', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间']];
@@ -649,18 +766,31 @@
         $('#screen').innerHTML = hero('ZST 数据集管理', '构建、校验 gates、更新到目标交易日；更新期间请勿关闭页面', '<button class="btn" id="btnPlan">查询状态</button><button class="btn" id="btnLatest">使用最新交易日</button><button class="btn" id="btnBuild">构建 / 更新</button><button class="btn primary" id="btnGates">构建 gates</button>') + `
       <div class="grid3" style="margin-bottom:12px"><label class="field"><span>开始日期</span><input id="dsStart" type="date" value="2017-01-01"></label><label class="field"><span>目标结束日</span><input id="dsEnd" type="date" value="2026-12-13"></label><label class="field"><span>类型</span><input id="dsTypes" value="1,2"></label></div>
       <div id="dsStatus" class="alert">查询中…</div><div id="dsBody" class="dataset-grid" style="margin-top:12px"></div>`;
-        $('#btnPlan').onclick = refreshDataset;
+        const t = today();
+        $('#dsStart').max = t;
+        $('#dsEnd').max = t;
+        if ($('#dsEnd').value > t) $('#dsEnd').value = t;
+        $('#btnPlan').onclick = () => refreshDataset(true);
         $('#btnLatest').onclick = useLatest;
         $('#btnBuild').onclick = buildDataset;
         $('#btnGates').onclick = buildGates;
+        ['#dsStart', '#dsEnd', '#dsTypes'].forEach(id => {
+            const el = $(id);
+            if (el) el.onchange = () => {
+                clearTimeout(dsTimer);
+                dsTimer = setTimeout(() => refreshDataset(true), 300);
+            };
+        });
         await refreshDataset();
     }
 
-    async function refreshDataset() {
+    async function refreshDataset(showToast) {
         try {
             const d = await call(`/dataset/plan?startDate=${$('#dsStart').value}&endDate=${$('#dsEnd').value}&types=${$('#dsTypes').value}`);
-            $('#dsStatus').className = 'alert ' + (d.exists ? 'good' : 'bad');
-            $('#dsStatus').textContent = d.exists ? `数据集已存在 · ${d.stocks} 只 / ${d.days} 天 · ${d.lastDate} · ${(d.diskBytes / 1024 / 1024 / 1024).toFixed(2)} GB` : '数据集不存在，请点击「构建 / 更新」';
+            const warn = d.warning ? ' · ' + d.warning : '';
+            $('#dsStatus').className = 'alert ' + (d.exists ? (d.warning ? '' : 'good') : 'bad');
+            $('#dsStatus').textContent = d.exists ? `数据集已存在 · ${d.stocks} 只 / ${d.days} 天 · ${d.lastDate} · ${(d.diskBytes / 1024 / 1024 / 1024).toFixed(2)} GB${warn}` : '数据集不存在，请点击「构建 / 更新」';
+            if (showToast) toast(d.exists ? '数据集状态已刷新' : '数据集不存在', !d.exists);
             $('#dsBody').innerHTML = `<div class="dataset-card"><h4>数据集 <span class="badge ${d.exists ? 'ok' : 'err'}">${d.exists ? 'READY' : 'MISSING'}</span></h4><div class="mono small">${esc(d.dir)}</div><div class="kv"><span>schema</span><b>v${d.schemaVersion || '—'}</b></div><div class="kv"><span>recordBytes</span><b>${d.recordBytes || '—'}</b></div><div class="kv"><span>chunkDays</span><b>${d.chunkDays || '—'}</b></div></div><div class="dataset-card"><h4>分区 <span class="badge">${d.days || 0} 天</span></h4><div class="kv"><span>首日</span><b>${d.firstDate || '—'}</b></div><div class="kv"><span>最后日</span><b>${d.lastDate || '—'}</b></div><div class="kv"><span>构建日</span><b>${d.buildDate || '—'}</b></div></div><div class="dataset-card"><h4>操作顺序</h4><div class="small muted" style="line-height:1.8">1. 构建 ZST<br>2. 构建 gates<br>3. 创建任务<br><br>同目录存在 meta/gates 后才能执行。</div></div>`;
         } catch (e) {
             fail('查询数据集失败', e);
@@ -686,7 +816,7 @@
         $('#dsStatus').textContent = '数据集构建中，请等待…';
         $('#btnBuild').disabled = true;
         try {
-            const r = await call(`/dataset/build?startDate=${$('#dsStart').value}&endDate=${$('#dsEnd').value}&types=${$('#dsTypes').value}&force=true`, {method: 'POST'});
+            const r = await call(`/dataset/build?startDate=${$('#dsStart').value}&endDate=${$('#dsEnd').value}&types=${$('#dsTypes').value}&force=false`, {method: 'POST'});
             toast(`数据集构建完成：${r.stockCount} 只 / ${r.dayCount} 天`);
             await refreshDataset();
         } catch (e) {
@@ -719,6 +849,7 @@
         const render = {
             create: renderCreate,
             job: renderJob,
+            jobs: renderJobs,
             list: renderList,
             detail: renderDetail,
             dataset: renderDataset

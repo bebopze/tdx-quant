@@ -67,24 +67,37 @@ public class BtV2EngineController {
 
         LocalDate start = startDate == null ? LocalDate.of(2017, 1, 1) : startDate;
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isAfter(LocalDate.now())) throw new IllegalArgumentException("结束日期不能晚于今日 " + LocalDate.now());
+        if (start.isAfter(end)) throw new IllegalArgumentException("开始日期不能晚于结束日期");
         Set<Integer> typeSet = parseTypes(types);
 
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("dir", datasetBuilder.datasetDir(start, end, typeSet).toString());
-        m.put("exists", datasetBuilder.exists(start, end, typeSet));
+        Path exactDir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path resolvedDir = datasetBuilder.findContaining(start, end, typeSet);
+        m.put("requestedDir", exactDir.toString());
+        m.put("requestedKey", exactDir.getFileName().toString());
+        m.put("reused", resolvedDir != null && !resolvedDir.equals(exactDir));
+        m.put("dir", (resolvedDir == null ? exactDir : resolvedDir).toString());
+        m.put("exists", resolvedDir != null);
         m.put("recordBytes", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.RECORD_BYTES);
         m.put("chunkDays", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.CHUNK_DAYS);
         m.put("schemaVersion", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.VERSION);
-        m.put("gates", BtV2Gates.exists(datasetBuilder.datasetDir(start, end, typeSet)));
+        m.put("gates", resolvedDir != null && BtV2Gates.exists(resolvedDir));
 
-        if (Boolean.TRUE.equals(m.get("exists"))) {
-            try (BtV2Dataset ds = BtV2Dataset.open(datasetBuilder.datasetDir(start, end, typeSet))) {
+        if (resolvedDir != null) {
+            try (BtV2Dataset ds = BtV2Dataset.open(resolvedDir)) {
                 m.put("stocks", ds.stockCount());
                 m.put("days", ds.dayCount());
                 m.put("diskBytes", ds.diskBytes());
                 m.put("buildDate", ds.buildDate().toString());
                 m.put("firstDate", String.valueOf(ds.calendar().firstDate()));
                 m.put("lastDate", String.valueOf(ds.calendar().lastDate()));
+                boolean covers = !ds.calendar().lastDate().isBefore(end);
+                m.put("dataCoversEnd", covers);
+                if (!covers) {
+                    m.put("warning", "数据集目录区间覆盖请求结束日，但实际行情最后日 "
+                            + ds.calendar().lastDate() + " 早于请求结束日 " + end + "，任务将按实际行情日截断");
+                }
             }
         }
         return Result.SUC(m);
@@ -100,8 +113,22 @@ public class BtV2EngineController {
 
         LocalDate start = startDate == null ? LocalDate.of(2017, 1, 1) : startDate;
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isAfter(LocalDate.now())) throw new IllegalArgumentException("结束日期不能晚于今日 " + LocalDate.now());
+        if (start.isAfter(end)) throw new IllegalArgumentException("开始日期不能晚于结束日期");
+        Set<Integer> typeSet = parseTypes(types);
 
-        return Result.SUC(datasetBuilder.build(start, end, parseTypes(types), force));
+        if (!force) {
+            Path resolved = datasetBuilder.findContaining(start, end, typeSet);
+            if (resolved != null && !resolved.equals(datasetBuilder.datasetDir(start, end, typeSet))) {
+                try (BtV2Dataset ds = BtV2Dataset.open(resolved)) {
+                    return Result.SUC(new BtV2DatasetBuilder.BuildReport(resolved, ds.stockCount(), ds.dayCount(),
+                                                                         (ds.dayCount() + com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.CHUNK_DAYS - 1)
+                                                                                 / com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.CHUNK_DAYS,
+                                                                         ds.diskBytes(), 0));
+                }
+            }
+        }
+        return Result.SUC(datasetBuilder.build(start, end, typeSet, force));
     }
 
 
@@ -144,11 +171,17 @@ public class BtV2EngineController {
 
         LocalDate start = startDate == null ? LocalDate.of(2017, 1, 1) : startDate;
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isAfter(LocalDate.now())) throw new IllegalArgumentException("结束日期不能晚于今日 " + LocalDate.now());
+        if (start.isAfter(end)) throw new IllegalArgumentException("开始日期不能晚于结束日期");
         Set<Integer> typeSet = parseTypes(types);
-        Path dir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path exactDir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path resolved = datasetBuilder.findContaining(start, end, typeSet);
+        Path dir = resolved == null ? exactDir : resolved;
 
         if (!BtV2Gates.exists(dir) || force) {
-            try (BtV2Dataset ds = datasetBuilder.openOrBuild(start, end, typeSet, false)) {
+            try (BtV2Dataset ds = resolved == null
+                    ? datasetBuilder.openOrBuild(start, end, typeSet, false)
+                    : BtV2Dataset.open(dir)) {
                 String[] codes = new String[ds.stockCount()];
                 for (int i = 0; i < codes.length; i++) {
                     codes[i] = ds.universe().code(i);
@@ -189,10 +222,12 @@ public class BtV2EngineController {
         cfg.compat = compat;
         cfg.marketPositionLimit = marketPosLimit;
 
-        Path dir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path exactDir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path resolved = datasetBuilder.findContaining(start, end, typeSet);
+        Path dir = resolved == null ? exactDir : resolved;
         BtV2Gates gates = BtV2Gates.exists(dir) ? BtV2Gates.read(BtV2Gates.fileOf(dir)) : null;
 
-        try (BtV2Dataset ds = datasetBuilder.openOrBuild(start, end, typeSet, false)) {
+        try (BtV2Dataset ds = BtV2Dataset.open(dir)) {
             return Result.SUC(v1Engine.run(ds, gates, BtV2ComboMasks.all(3), start, end, cfg));
         }
     }
@@ -221,13 +256,15 @@ public class BtV2EngineController {
         cfg.compat = compat;
         cfg.marketPositionLimit = marketPosLimit;
 
-        Path dir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path exactDir = datasetBuilder.datasetDir(start, end, typeSet);
+        Path resolved = datasetBuilder.findContaining(start, end, typeSet);
+        Path dir = resolved == null ? exactDir : resolved;
         BtV2Gates gates = BtV2Gates.exists(dir) ? BtV2Gates.read(BtV2Gates.fileOf(dir)) : null;
         if (gates == null) {
             throw new IllegalStateException("缺少 gates.bin，请先调用 /dataset/gates");
         }
 
-        try (BtV2Dataset ds = datasetBuilder.openOrBuild(start, end, typeSet, false);
+        try (BtV2Dataset ds = BtV2Dataset.open(dir);
              java.sql.Connection cn = dataSource.getConnection()) {
             return Result.SUC(persistService.persist(cn, ds, gates, BtV2ComboMasks.all(3),
                                                      start, end, cfg, batchNo, topN,

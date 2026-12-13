@@ -27,6 +27,8 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.*;
 
@@ -101,6 +103,48 @@ public class BtV2DatasetBuilder {
     }
 
 
+    /**
+     * 查找能覆盖请求区间的已有数据集。
+     *
+     * <p>精确 key 不存在时，允许复用 start <= 请求 start 且 end >= 请求 end 的同类型数据集。
+     * 注意：目录 end 只是构建时请求区间，实际数据日仍以 meta/calendar 的 lastDate 为准。</p>
+     */
+    public Path findContaining(LocalDate start, LocalDate end, Set<Integer> typeSet) {
+        Path exact = datasetDir(start, end, typeSet);
+        if (Files.exists(exact.resolve("meta.bin"))) return exact;
+        Path root = root();
+        if (!Files.isDirectory(root)) return null;
+        String types = normalizeTypes(typeSet).stream().sorted().map(String::valueOf)
+                                              .collect(Collectors.joining("-"));
+        Pattern p = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})_(\\d{4}-\\d{2}-\\d{2})_t([\\d-]+)_v(\\d+)$");
+        Path best = null;
+        LocalDate bestEnd = null;
+        try (var stream = Files.list(root)) {
+            for (Path dir : stream.filter(Files::isDirectory).collect(Collectors.toList())) {
+                Matcher m = p.matcher(dir.getFileName().toString());
+                if (!m.matches()) continue;
+                LocalDate ds = LocalDate.parse(m.group(1));
+                LocalDate de = LocalDate.parse(m.group(2));
+                String dt = m.group(3);
+                int version = Integer.parseInt(m.group(4));
+                if (version != VERSION || !types.equals(dt)) continue;
+                if (ds.isAfter(start) || de.isBefore(end)) continue;
+                if (!Files.exists(dir.resolve("meta.bin"))) continue;
+                if (best == null || de.isBefore(bestEnd)) {
+                    best = dir;
+                    bestEnd = de;
+                }
+            }
+        } catch (IOException e) {
+            log.warn("findContaining fail: {}", e.getMessage());
+        }
+        return best;
+    }
+
+    public Path resolveDatasetDir(LocalDate start, LocalDate end, Set<Integer> typeSet) {
+        return findContaining(start, end, typeSet);
+    }
+
     public boolean exists(LocalDate start, LocalDate end, Set<Integer> typeSet) {
         return Files.exists(datasetDir(start, end, typeSet).resolve("meta.bin"));
     }
@@ -109,7 +153,10 @@ public class BtV2DatasetBuilder {
     /**
      * 存在则打开，否则构建
      */
-    public BtV2Dataset openOrBuild(LocalDate start, LocalDate end, Set<Integer> typeSet, boolean force) throws IOException {
+    public BtV2Dataset openOrBuild(LocalDate start,
+                                   LocalDate end,
+                                   Set<Integer> typeSet,
+                                   boolean force) throws IOException {
         Path dir = datasetDir(start, end, typeSet);
         if (force || !Files.exists(dir.resolve("meta.bin"))) {
             build(start, end, typeSet, force);
