@@ -7,12 +7,14 @@ import com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Gates;
 import com.bebopze.tdx.quant.backtest.v2.eval.BtV2ComboMasks;
 import com.bebopze.tdx.quant.backtest.v2.persist.BtV2PersistService;
 import com.bebopze.tdx.quant.common.domain.Result;
+import com.bebopze.tdx.quant.service.DataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -48,10 +50,13 @@ public class BtV2EngineController {
     private BtV2V1Engine v1Engine;
 
     @Autowired
-    private javax.sql.DataSource dataSource;
+    private DataSource dataSource;
 
     @Autowired
     private BtV2PersistService persistService;
+
+    @Autowired
+    private DataService dataService;
 
 
     @Operation(summary = "数据集-状态", description = "查看/预估数据集是否已构建、规模、磁盘占用")
@@ -70,6 +75,7 @@ public class BtV2EngineController {
         m.put("recordBytes", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.RECORD_BYTES);
         m.put("chunkDays", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.CHUNK_DAYS);
         m.put("schemaVersion", com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.VERSION);
+        m.put("gates", BtV2Gates.exists(datasetBuilder.datasetDir(start, end, typeSet)));
 
         if (Boolean.TRUE.equals(m.get("exists"))) {
             try (BtV2Dataset ds = BtV2Dataset.open(datasetBuilder.datasetDir(start, end, typeSet))) {
@@ -227,6 +233,20 @@ public class BtV2EngineController {
                                                      start, end, cfg, batchNo, topN,
                                                      "个股S,板块S,主线S", "LV3", 1));
         }
+    }
+
+
+    @Operation(summary = "数据集-最新行情日", description = "返回当前股票行情最新交易日，供更新数据集使用")
+    @GetMapping("/dataset/latest")
+    public Result<Map<String, Object>> latest() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        try {
+            m.put("latestTradeDate", dataService.dataInfo().getStock_tradeDate());
+        } catch (Exception e) {
+            m.put("latestTradeDate", LocalDate.now());
+            m.put("warning", e.getMessage());
+        }
+        return Result.SUC(m);
     }
 
 

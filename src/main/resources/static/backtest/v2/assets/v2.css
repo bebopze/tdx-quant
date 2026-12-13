@@ -1,0 +1,693 @@
+/* V2 enterprise app - design A, default light, theme switch */
+* {
+    box-sizing: border-box
+}
+
+:root {
+    --bg: #f3f6fb;
+    --panel: #fff;
+    --panel-2: #f8fafc;
+    --border: #dce5f0;
+    --text: #1f2d3d;
+    --muted: #718096;
+    --accent: #2563eb;
+    --accent-2: #0ea5e9;
+    --up: #dc2626;
+    --down: #059669;
+    --warn: #b45309;
+    --shadow: 0 6px 20px rgba(31, 45, 61, .06);
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+[data-theme="dark"] {
+    --bg: #0b1220;
+    --panel: #111c2e;
+    --panel-2: #0d1727;
+    --border: #26354b;
+    --text: #e6eef9;
+    --muted: #8ea3bd;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --shadow: 0 8px 28px rgba(0, 0, 0, .28)
+}
+
+[data-theme="midnight"] {
+    --bg: #080f1c;
+    --panel: #0a1730;
+    --panel-2: #071226;
+    --border: #1d3657;
+    --text: #dceaff;
+    --muted: #7f9cbd;
+    --accent: #60a5fa;
+    --accent-2: #a78bfa;
+    --shadow: 0 10px 32px rgba(0, 0, 0, .35)
+}
+
+[data-theme="eye"] {
+    --bg: #eef5ec;
+    --panel: #f9fcf6;
+    --panel-2: #e7f0e2;
+    --border: #cbdcc5;
+    --text: #26372a;
+    --muted: #71806e;
+    --accent: #2f7d50;
+    --accent-2: #6b9e3f;
+    --shadow: 0 6px 20px rgba(38, 55, 42, .06)
+}
+
+html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans)
+}
+
+button, input, select, textarea {
+    font: inherit
+}
+
+button {
+    cursor: pointer
+}
+
+.shell {
+    display: grid;
+    grid-template-columns:232px minmax(0, 1fr);
+    min-height: 100vh
+}
+
+.side {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    height: 100vh
+}
+
+.brand {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    padding: 1px 5px
+}
+
+.logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: 13px
+}
+
+.brand b {
+    display: block;
+    font-size: 13px
+}
+
+.brand small {
+    display: block;
+    font-size: 9.5px;
+    color: var(--muted);
+    margin-top: 2px
+}
+
+.nav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px
+}
+
+.nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    display: flex;
+    gap: 9px;
+    align-items: center
+}
+
+.nav a:hover {
+    background: var(--panel-2);
+    color: var(--text)
+}
+
+.nav a.active {
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+    color: var(--accent);
+    font-weight: 700;
+    border-left: 2px solid var(--accent)
+}
+
+.side-foot {
+    margin-top: auto;
+    color: var(--muted);
+    font-size: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    line-height: 1.65
+}
+
+.dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--down);
+    display: inline-block;
+    margin-right: 4px
+}
+
+.main {
+    min-width: 0;
+    padding: 15px 20px 32px;
+    max-width: 1900px;
+    width: 100%
+}
+
+.top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 14px
+}
+
+.crumb {
+    font-size: 11px;
+    color: var(--muted)
+}
+
+.crumb b {
+    color: var(--text)
+}
+
+.sp {
+    flex: 1
+}
+
+.chip {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--panel)
+}
+
+.chip.ok {
+    color: var(--down);
+    border-color: color-mix(in srgb, var(--down) 35%, var(--border))
+}
+
+.btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 11px
+}
+
+.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent)
+}
+
+.btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent;
+    color: #fff;
+    font-weight: 700
+}
+
+.btn.danger {
+    color: var(--up);
+    border-color: color-mix(in srgb, var(--up) 35%, var(--border))
+}
+
+.btn:disabled {
+    opacity: .5;
+    cursor: not-allowed
+}
+
+select.theme {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 10px
+}
+
+.hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    margin-bottom: 13px
+}
+
+.hero h1 {
+    font-size: 21px;
+    margin: 0 0 4px;
+    letter-spacing: -.02em
+}
+
+.hero p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.layout {
+    display: grid;
+    grid-template-columns:minmax(0, 1.65fr) 320px;
+    gap: 12px
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow)
+}
+
+.card-hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 700
+}
+
+.card-bd {
+    padding: 12px
+}
+
+.grid2 {
+    display: grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap: 10px
+}
+
+.grid3 {
+    display: grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap: 10px
+}
+
+.grid4 {
+    display: grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap: 9px
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted)
+}
+
+.field input, .field select, .field textarea {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-size: 11px;
+    outline: 0
+}
+
+.field input:focus, .field select:focus {
+    border-color: var(--accent)
+}
+
+.section-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin: 2px 0 8px
+}
+
+.tag {
+    display: inline-block;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 10px;
+    margin: 0 4px 4px 0;
+    cursor: pointer
+}
+
+.tag.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent)
+}
+
+.kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px dashed var(--border);
+    padding: 7px 0;
+    font-size: 10.5px;
+    color: var(--muted)
+}
+
+.kv b {
+    color: var(--text);
+    font-family: var(--mono);
+    font-weight: 600;
+    text-align: right
+}
+
+.kpis {
+    display: grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap: 8px
+}
+
+.kpi {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent)
+}
+
+.kpi .k {
+    font-size: 9px;
+    color: var(--muted)
+}
+
+.kpi .v {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 800;
+    margin-top: 3px
+}
+
+.alert {
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
+    background: color-mix(in srgb, var(--warn) 6%, transparent);
+    color: var(--warn);
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 10.5px;
+    line-height: 1.5
+}
+
+.alert.bad {
+    border-color: color-mix(in srgb, var(--up) 35%, var(--border));
+    color: var(--up)
+}
+
+.alert.good {
+    border-color: color-mix(in srgb, var(--down) 35%, var(--border));
+    color: var(--down)
+}
+
+.progress {
+    height: 9px;
+    background: var(--panel-2);
+    border-radius: 99px;
+    overflow: hidden
+}
+
+.progress i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    width: 0;
+    transition: width .35s
+}
+
+.stepper {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px
+}
+
+.step {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px;
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--panel-2)
+}
+
+.step b {
+    display: block;
+    font-size: 11px;
+    color: var(--text);
+    margin-bottom: 3px
+}
+
+.step.done {
+    border-color: color-mix(in srgb, var(--down) 35%, var(--border))
+}
+
+.step.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent)
+}
+
+.step.active b {
+    color: var(--accent)
+}
+
+.tbl-wrap {
+    overflow: auto;
+    max-height: 520px
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 10.5px;
+    white-space: nowrap
+}
+
+th, td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left
+}
+
+th {
+    position: sticky;
+    top: 0;
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 10px;
+    z-index: 1
+}
+
+tbody tr:hover {
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    cursor: pointer
+}
+
+td.num, th.num {
+    text-align: right;
+    font-family: var(--mono)
+}
+
+.pos {
+    color: var(--up)
+}
+
+.neg {
+    color: var(--down)
+}
+
+.log {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.7;
+    max-height: 250px;
+    overflow: auto;
+    white-space: pre-wrap
+}
+
+.log .muted {
+    color: var(--muted)
+}
+
+.charts {
+    display: grid;
+    grid-template-columns:1fr 1fr;
+    gap: 12px
+}
+
+.chart {
+    height: 250px;
+    width: 100%
+}
+
+.tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--border);
+    margin-top: 3px
+}
+
+.tabs button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 11px;
+    font-size: 10.5px;
+    border-bottom: 2px solid transparent
+}
+
+.tabs button.on {
+    color: var(--accent);
+    border-bottom-color: var(--accent)
+}
+
+.toast {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 11px;
+    z-index: 99;
+    box-shadow: var(--shadow);
+    max-width: 420px
+}
+
+.muted {
+    color: var(--muted)
+}
+
+.mono {
+    font-family: var(--mono)
+}
+
+.small {
+    font-size: 10px
+}
+
+.badge {
+    display: inline-block;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 2px 6px;
+    font-size: 9px;
+    color: var(--muted)
+}
+
+.badge.ok {
+    color: var(--down);
+    border-color: color-mix(in srgb, var(--down) 35%, var(--border))
+}
+
+.badge.warn {
+    color: var(--warn)
+}
+
+.badge.err {
+    color: var(--up)
+}
+
+.dataset-grid {
+    display: grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap: 10px
+}
+
+.dataset-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--panel-2)
+}
+
+.dataset-card h4 {
+    margin: 0 0 5px;
+    font-size: 12px
+}
+
+@media (max-width: 1100px) {
+    .shell {
+        grid-template-columns:1fr
+    }
+
+    .side {
+        height: auto;
+        position: relative;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center
+    }
+
+    .nav {
+        flex-direction: row;
+        flex-wrap: wrap
+    }
+
+    .side-foot {
+        display: none
+    }
+
+    .main {
+        padding: 12px
+    }
+
+    .layout {
+        grid-template-columns:1fr
+    }
+
+    .charts {
+        grid-template-columns:1fr
+    }
+
+    .kpis {
+        grid-template-columns:repeat(3, 1fr)
+    }
+}
+
+@media (max-width: 650px) {
+    .grid2, .grid3, .grid4, .dataset-grid {
+        grid-template-columns:1fr
+    }
+
+    .kpis {
+        grid-template-columns:repeat(2, 1fr)
+    }
+}

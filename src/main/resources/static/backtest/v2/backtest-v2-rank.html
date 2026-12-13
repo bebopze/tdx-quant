@@ -3,17 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <title>回测 V2 - 组合排行</title>
-    <link href="../js/vendor/bootstrap/5.3.0/bootstrap.min.css" rel="stylesheet">
-    <script src="../js/vendor/bootstrap/5.3.0/bootstrap.bundle.min.js"></script>
-    <script src="../js/config.js"></script>
+    <link href="../../js/vendor/bootstrap/5.3.0/bootstrap.min.css" rel="stylesheet">
+    <script src="../../js/vendor/bootstrap/5.3.0/bootstrap.bundle.min.js"></script>
+    <script src="../../js/config.js"></script>
     <style>
-        body { padding: 12px; font-size: 13px; }
-        th { cursor: pointer; white-space: nowrap; }
-        td { white-space: nowrap; }
-        .ret-pos { color: #d00; font-weight: 600; }
-        .ret-neg { color: #090; font-weight: 600; }
-        .table-sm td, .table-sm th { padding: 3px 8px; }
-        #tbl tbody tr:hover { background: #f2f7ff; cursor: pointer; }
+        body {
+            padding: 12px;
+            font-size: 13px;
+        }
+
+        th {
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        td {
+            white-space: nowrap;
+        }
+
+        .ret-pos {
+            color: #d00;
+            font-weight: 600;
+        }
+
+        .ret-neg {
+            color: #090;
+            font-weight: 600;
+        }
+
+        .table-sm td, .table-sm th {
+            padding: 3px 8px;
+        }
+
+        #tbl tbody tr:hover {
+            background: #f2f7ff;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -25,14 +50,16 @@
         <input id="batchNo" class="form-control form-control-sm" style="width:110px" placeholder="batchNo" value="151">
         <button class="btn btn-sm btn-primary" id="btnLoad">加载批次</button>
 
-        <span class="ms-3"><input id="kw" class="form-control form-control-sm d-inline" style="width:180px" placeholder="策略关键字过滤，如 百日新高"></span>
+        <span class="ms-3"><input id="kw" class="form-control form-control-sm d-inline" style="width:180px"
+                                  placeholder="策略关键字过滤，如 百日新高"></span>
         <label class="ms-2"><input type="checkbox" id="hideFailFast"> 只看未淘汰</label>
         <span class="ms-2 muted" id="info"></span>
 
         <span class="ms-auto">
             <input id="startDate" type="date" class="form-control form-control-sm d-inline" style="width:150px">
             <input id="endDate" type="date" class="form-control form-control-sm d-inline" style="width:150px">
-            <input id="topN" type="number" class="form-control form-control-sm d-inline" style="width:80px" value="10" title="TOP N 明细">
+            <input id="topN" type="number" class="form-control form-control-sm d-inline" style="width:80px" value="10"
+                   title="TOP N 明细">
             <button class="btn btn-sm btn-outline-danger" id="btnRun">运行 v2 扫描并落库</button>
         </span>
     </div>
@@ -188,7 +215,10 @@
     document.querySelectorAll('#tbl th').forEach(th => {
         th.addEventListener('click', () => {
             const k = th.dataset.k;
-            if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
+            if (sortKey === k) sortAsc = !sortAsc; else {
+                sortKey = k;
+                sortAsc = false;
+            }
             render();
         });
     });

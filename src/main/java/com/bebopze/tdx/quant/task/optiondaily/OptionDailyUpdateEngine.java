@@ -357,7 +357,7 @@ public class OptionDailyUpdateEngine {
             packResult = packService.fetch(report.getRunId(), targetCodes, report);
         } catch (OptionPackService.PackException e) {
             log.warn("期权标准包 - 不可用，按配置决定是否降级     >>>     err : {} , msg : {} , fallback : {}",
-                    e.getErr(), e.getMessage(), props.getPack().isFallbackToBars());
+                     e.getErr(), e.getMessage(), props.getPack().isFallbackToBars());
             report.addFailure("PACK", e.getErr(), e.isRetryable(), e.getMessage());
             if (!props.getPack().isFallbackToBars()) {
                 report.setFailedCount(report.getFailedCount() + 1);
@@ -369,7 +369,7 @@ public class OptionDailyUpdateEngine {
         }
 
         Map<String, Target> targetByCode = targets.stream()
-                .collect(Collectors.toMap(t -> t.code, t -> t, (a, b) -> a, LinkedHashMap::new));
+                                                  .collect(Collectors.toMap(t -> t.code, t -> t, (a, b) -> a, LinkedHashMap::new));
         List<FetchResult> results = new ArrayList<>();
         Set<String> got = new HashSet<>();
         for (Map.Entry<String, OptionPackService.PackEntry> e : packResult.getDayEntries().entrySet()) {
@@ -395,8 +395,8 @@ public class OptionDailyUpdateEngine {
         report.setWithDataCount(results.size());
 
         List<Target> missing = targets.stream()
-                .filter(t -> !got.contains(t.code))
-                .collect(Collectors.toList());
+                                      .filter(t -> !got.contains(t.code))
+                                      .collect(Collectors.toList());
         if (!missing.isEmpty()) {
             if (props.getPack().isFallbackToBars()) {
                 log.warn("期权标准包 - 目标缺失，降级 /v1/bars     >>>     missing : {}", missing.size());
@@ -578,7 +578,7 @@ public class OptionDailyUpdateEngine {
      * 每日 2 次运行 => 19 个窗口值（2~20）轮换，同一窗口约 9.5 天才复用一次（> 7 天），
      * 不会触达「7 天 3 次」限制；即使手工重复运行撞上，也会由 {@link #fallbackDays(int)} 自动换窗口。</p>
      */
-    static int rotationDays(LocalDate date, int slot, int maxDays) {
+    public static int rotationDays(LocalDate date, int slot, int maxDays) {
         int hi = Math.max(3, Math.min(20, maxDays));
         int size = hi - 2 + 1;
         long base = date.toEpochDay() * 2 + slot;

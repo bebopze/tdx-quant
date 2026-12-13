@@ -42,6 +42,18 @@ public class BtV2PersistService {
     }
 
 
+    /**
+     * 执行进度回调；取消时抛出取消异常，由执行器统一处理。
+     */
+    public interface ProgressCallback {
+        void onProgress(String phase, int progress, int processed, String message) throws Exception;
+
+        default boolean canceled() {
+            return false;
+        }
+    }
+
+
     public PersistReport persist(Connection cn,
                                  BtV2Dataset ds,
                                  BtV2Gates gates,
@@ -54,14 +66,36 @@ public class BtV2PersistService {
                                  String sellStrategy,
                                  String topBlockStrategy,
                                  int stockType) throws Exception {
+        return persist(cn, ds, gates, combos, start, end, cfg, batchNo, topN,
+                       sellStrategy, topBlockStrategy, stockType, null);
+    }
+
+
+    public PersistReport persist(Connection cn,
+                                 BtV2Dataset ds,
+                                 BtV2Gates gates,
+                                 List<MaskedCombo> combos,
+                                 LocalDate start,
+                                 LocalDate end,
+                                 BtV2EngineConfig cfg,
+                                 Integer batchNo,
+                                 int topN,
+                                 String sellStrategy,
+                                 String topBlockStrategy,
+                                 int stockType,
+                                 ProgressCallback progress) throws Exception {
 
         long t0 = System.currentTimeMillis();
+        notify(progress, "SWEEPING", 5, 0, "开始 867 组合扫描");
+        checkCancel(progress);
 
         // ------------------------------------------------------------------ 1、sweep
         BtV2V1Engine engine = new BtV2V1Engine();
         BtV2V1Engine.SweepResult sweep = engine.run(ds, gates, combos, start, end, cfg);
         log.info("BtV2 persist - sweep done, combos : {} , elapsed : {}s",
                  sweep.comboCount(), sweep.elapsedMs() / 1000);
+        notify(progress, "SWEEPING", 45, sweep.comboCount(), "867 组合扫描完成");
+        checkCancel(progress);
 
         // ------------------------------------------------------------------ 2、batchNo
         int finalBatchNo = batchNo == null || batchNo <= 0 ? nextBatchNo(cn) : batchNo;
@@ -74,20 +108,25 @@ public class BtV2PersistService {
         String extDataJson = buildExtDataJson(cfg, stockType, sellStrategy, topBlockStrategy);
 
         // ------------------------------------------------------------------ 3、bt_task（全部组合）
+        notify(progress, "PERSIST_TASK", 50, 0, "写入 bt_task 汇总");
         Map<String, Long> taskIdOfCombo = new HashMap<>(sweep.list().size() * 2);
         for (BtV2V1Engine.ComboResult r : sweep.list()) {
             LocalDate taskEnd = r.failFast() && r.lastDayIdx() >= 0 ? ds.calendar().date(r.lastDayIdx()) : end;
-            BtTaskDO task = toTask(r, taskEnd, finalBatchNo, start, sellStrategy, topBlockStrategy, stockType, extDataJson);
+            BtTaskDO task = toTask(r, taskEnd, finalBatchNo, start, sellStrategy, topBlockStrategy,
+                                   stockType, extDataJson, cfg.initialCapital);
             long taskId = BtV2ResultPersister.insertTask(cn, task);
             taskIdOfCombo.put(r.buyStrategy(), taskId);
         }
         log.info("BtV2 persist - bt_task inserted : {} , batchNo : {}", taskIdOfCombo.size(), finalBatchNo);
+        notify(progress, "PERSIST_TASK", 55, taskIdOfCombo.size(), "bt_task 写入完成");
+        checkCancel(progress);
 
         // ------------------------------------------------------------------ 4、TOP N 明细
         List<Long> detailIds = new ArrayList<>();
         int detailCombos = Math.min(Math.max(0, topN), sweep.list().size());
 
         for (int i = 0; i < detailCombos; i++) {
+            checkCancel(progress);
             BtV2V1Engine.ComboResult r = sweep.list().get(i);
             MaskedCombo combo = comboMap.get(r.buyStrategy());
             Long taskId = taskIdOfCombo.get(r.buyStrategy());
@@ -103,12 +142,30 @@ public class BtV2PersistService {
             int positions = BtV2ResultPersister.insertPositions(cn, taskId, recorder.positions);
 
             detailIds.add(taskId);
+            int p = 55 + (int) Math.round((i + 1) * 40.0 / Math.max(1, detailCombos));
+            notify(progress, "REPLAY", Math.min(95, p), i + 1, "TOP N 重放 " + (i + 1) + "/" + detailCombos);
             log.info("BtV2 persist - top{} taskId : {} , daily : {} , trades : {} , positions : {} , strategy : {}",
                      i + 1, taskId, daily, trades, positions, r.buyStrategy());
         }
 
         long elapsed = System.currentTimeMillis() - t0;
+        notify(progress, "DONE", 100, detailCombos, "落库完成");
         return new PersistReport(finalBatchNo, sweep.list().size(), detailCombos, detailIds, elapsed);
+    }
+
+
+    private static void notify(ProgressCallback cb,
+                               String phase,
+                               int progress,
+                               int processed,
+                               String message) throws Exception {
+        if (cb != null) cb.onProgress(phase, progress, processed, message);
+    }
+
+    private static void checkCancel(ProgressCallback cb) {
+        if (cb != null && cb.canceled()) {
+            throw new java.util.concurrent.CancellationException("任务已取消");
+        }
     }
 
 
@@ -130,7 +187,8 @@ public class BtV2PersistService {
                                    String sellStrategy,
                                    String topBlockStrategy,
                                    int stockType,
-                                   String extDataJson) {
+                                   String extDataJson,
+                                   double initialCapital) {
 
         BtTaskDO t = new BtTaskDO();
         t.setBatchNo(batchNo);
@@ -143,9 +201,9 @@ public class BtV2PersistService {
         t.setTopBlockStrategy(topBlockStrategy);
         t.setStartDate(start);
         t.setEndDate(endDate);
-        t.setInitialCapital(BigDecimal.valueOf(100_0000));
+        t.setInitialCapital(BigDecimal.valueOf(initialCapital));
 
-        t.setFinalCapital(dec(100_0000.0 * r.finalNav()));
+        t.setFinalCapital(dec(initialCapital * r.finalNav()));
         t.setTotalTrades(r.trades());
         t.setTotalTradeAmount(dec(r.totalTradeAmount()));
         t.setInitialNav(BigDecimal.valueOf(1.0000));
