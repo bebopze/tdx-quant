@@ -1,36 +1,39 @@
 # 期权 BS 回测 —— 企业级方案（后端 + 前端）
 
-> 版本：v1.0 ｜ 日期：2026-11-26 ｜ 适用代码库：`tdx-quant`（Spring Boot 4.1 / Java 25 / MyBatis-Plus / MySQL / 静态 HTML +
+> 版本：v1.1 ｜ 日期：2026-12-14 ｜ 适用代码库：`tdx-quant`（Spring Boot 4.1 / Java 25 / MyBatis-Plus / MySQL / 静态 HTML +
 > ECharts）
 >
 > 关联设计稿：[三套企业级 UI 提案](../../src/main/resources/static/option-backtest/design/index.html)
+>
+> 当前实测报告：[实测报告](./实测报告.md)
 
 ---
 
 ## 0. 结论摘要（TL;DR）
 
-> **已落地（2026-11-26）**：引擎、9 张表、异步 API、A/B 双主题三页（创建/列表/详情）均已完成，并基于真实数据跑出基线任务
-`OBT20261126-0019`（DB id=22）：
-> 总收益 **+3,352.71%**、年化 **+67.12%**、最大回撤 **-24.78%**、夏普 **0.60**、交易 **22,973** 笔。
-> 详见 [实跑报告](./实跑报告.md)。
+> **当前已落地**：引擎、8 张 `obt_*` 表、异步任务 API、创建/列表/详情三页，并基于当前库真实数据跑出最新主任务
+> `OBT20261207-0003`（DB id=9）：
+> 总收益 **+626,792.45%**、年化 **+765.19%**、最大回撤 **-78.23%**、夏普 **2.0143**、交易 **23,674** 笔。
+> 详见 [实测报告](./实测报告.md)。
 >
-> 页面：`/option-backtest/create.html` · `/option-backtest/list.html` · `/option-backtest/detail.html?id=22`（右上角切换 A
+> 页面：`/option-backtest/create.html` · `/option-backtest/list.html` · `/option-backtest/detail.html?id=9`（右上角切换 A
 > 终端 / B 专业模式）。
 
-| 项    | 结论                                                                                                                                                                              |
-|------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 信号   | `qa_market_mid_cycle.market_mid_status`：1=底部、3=顶部，均为**单日事件**；回测按「状态跃迁」识别信号，而非按状态持续天数                                                                                            |
-| 标的   | 创业板ETF易方达 `159915`、科创50ETF华夏 `588000`、中证500ETF南方 `510500`、沪深300ETF华泰柏瑞 `510300`、中证1000 `000852`（中金所指数期权，替代不存在的 1000ETF 期权）                                                      |
-| 数据   | `base_option` 31,738 个合约 / 2,321,163 根日K；`qa_market_mid_cycle` 3,553 条（2012-03-02 ~ 2026-10-20）                                                                                 |
-| 默认区间 | 2017-01-01 ~ 至今；**实际首个可交易日为 2019-12-23**（510300 期权首挂），页面必须显式提示这一点                                                                                                               |
-| 本金   | ¥1,000,000；仓位上限 100%；每日建仓 5%、逆势加仓 10%                                                                                                                                           |
-| 引擎   | 日频事件驱动；收盘价成交；ETF 期权乘数 10,000，指数期权乘数 100；支持佣金/滑点/到期结算                                                                                                                            |
-| 落库   | 新增 `obt_task` / `obt_daily_equity` / `obt_daily_position` / `obt_trade` / `obt_close_record` / `obt_signal_event` / `obt_task_log` 七张表（+ 可选 `obt_index_kline` / `obt_template`） |
-| 前端   | **创建页 + 列表页 + 详情页**；创建页含参数模板/实时预估/校验；列表页含筛选/排序/分页/搜索/导出；详情页含净值/回撤/日收益、16 项风险指标、信号时间线、月度热力、卖出原因、收益归因、每日持仓/清仓/交易/净值、参数/日志                                                         |
-| UI   | 已出 3 套设计稿（A 深色终端 / B 浅色中台 / C 驾驶舱），待选型后实施                                                                                                                                       |
-| 交付   | 引擎 + DDL + API + 前端 + 真实数据实跑报告 + 字段/接口文档 + 验收清单                                                                                                                                 |
+| 项       | 结论                                                                                                                                                           |
+|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 信号      | `qa_market_mid_cycle.market_mid_status`：1=底部、3=顶部，均为**单日事件**；回测按「状态跃迁」识别信号，而非按状态持续天数                                                                         |
+| 当前主任务标的 | 创业板ETF易方达 `159915`、科创50ETF华夏 `588000`、中证1000 `IM1000`（中金所指数期权）                                                                                               |
+| 库内可选标的  | 159901 / 159915 / 159919 / 159922 / 510050 / 510300 / 510500 / 588000 / 588080 等 ETF，以及 IF300 / IH50 / IM1000 指数期权；以 `/api/option/backtest/underlyings` 返回为准 |
+| 数据      | `base_option` 32,507 个合约、12 个标的；`qa_market_mid_cycle` 3,388 条（2012-12-25 ~ 2026-12-09）                                                                       |
+| 当前主任务区间 | 2022-01-01 ~ 2026-12-07；实际首笔 **2022-11-15**；创建页默认开始日 2017-01-01，结束日按最新共同 K 线日动态设置                                                                            |
+| 本金      | ¥1,000,000；资金基数 **EQUITY（当前总资金）**；仓位上限 100%；每日建仓 5%、逆势加仓 10%                                                                                                 |
+| 引擎      | 日频事件驱动；收盘价成交；ETF 期权乘数 10,000，指数期权乘数 100；支持佣金/滑点/到期结算                                                                                                         |
+| 落库      | **8 张表**：`obt_task` / `obt_daily_equity` / `obt_daily_position` / `obt_trade` / `obt_close_record` / `obt_signal_event` / `obt_task_log` / `obt_template`    |
+| 前端      | **创建页 + 列表页 + 详情页**；创建页含参数模板/实时预估/校验；列表页含筛选/排序/分页/搜索/导出；详情页含净值/回撤/日收益、风险指标、信号时间线、月度热力、卖出原因、收益归因、每日持仓/清仓/交易/净值、参数/日志                                          |
+| UI      | 已出 3 套设计稿（A 深色终端 / B 浅色中台 / C 驾驶舱）；当前页面支持 A/B 主题切换                                                                                                           |
+| 交付      | 引擎 + DDL + API + 前端 + 真实数据实测报告 + 字段/接口文档 + 验收清单                                                                                                              |
 
----
+> 当前库中没有 `obt_index_kline` 表；IM1000 行情直接来自 `base_option` 合约日K与数据加载器，文档不再把该表列为核心表。
 
 ## 1. 目标与设计原则
 
@@ -39,7 +42,7 @@
 1. 严格按用户给定的「大盘中期底/顶 → 期权认购/认沽」买卖规则做**可复现、可审计**的日频回测。
 2. 支持自定义回测区间、本金、标的集合、月份/行权价档位、费用模型、规则开关。
 3. 结果可查询、可排序、可分页、可导出，并保留每一条交易/持仓/清仓的**触发原因**。
-4. 单次回测（2019-12 ~ 2026-11，5 标的）在 60 秒内完成并落库；支持异步任务、进度、取消、重跑。
+4. 单次回测（2022-01 ~ 2026-12，3 标的）在 60 秒内完成并落库；支持异步任务、进度、取消、重跑。
 5. 与企业现有代码风格、权限体系、静态页面体系一致，不引入额外前端框架。
 
 ### 1.2 设计原则
@@ -60,12 +63,12 @@
 ```sql
 SELECT MIN(date), MAX(date), COUNT(*)
 FROM qa_market_mid_cycle;
--- 2012-03-02 | 2026-10-20 | 3553
+-- 2012-12-25 | 2026-12-09 | 3388
 
 SELECT market_mid_status, COUNT(*)
 FROM qa_market_mid_cycle
 GROUP BY market_mid_status;
--- 1(底部) 180 | 2(底->顶) 1281 | 3(顶部) 687 | 4(顶->底) 1405
+-- 1(底部) 180 | 2(底->顶) 1334 | 3(顶部) 667 | 4(顶->底) 1207
 ```
 
 关键结论：
@@ -73,46 +76,50 @@ GROUP BY market_mid_status;
 - `1` 与 `3` 绝大多数是**单日**出现（例如 2019-12-03 为 1，次日起为 2）。
 - `3/4` 会在震荡期反复切换（例如 2022-06-24 ~ 2022-07-22 多次 3↔4）。因此不能用“状态=3 的每一天”当信号，否则会重复触发。
 - 回测信号识别规则：`prev_status != 1 && status == 1` → 中期底；`prev_status != 3 && status == 3` → 中期顶。**一个底/顶周期内只认第一次
-  **（见 §4.5）。
+  **
+  （见 §4.5）。
 
 ### 2.2 期权合约与行情
 
-```sql
-SELECT underlying_code, underlying_name, underlying_type, COUNT(*), MIN(start_date), MAX(trade_date)
-FROM base_option
-GROUP BY underlying_code, underlying_name, underlying_type;
+当前 `base_option` 实测：
+
+```text
+合约总数：32,507
+标的数：12
+最新 trade_date：2026-12-11
 ```
 
-| 标的     | 名称           | 类型  |       合约数 | 期权起始       | 说明             |
-|--------|--------------|-----|----------:|------------|----------------|
-| 159915 | 创业板ETF易方达    | ETF | 1,808+206 | 2022-09-19 | 深交所 ETF 期权     |
-| 588000 | 科创50ETF华夏    | ETF | 1,250+118 | 2023-06-05 | 上交所 ETF 期权     |
-| 510500 | 中证500ETF南方   | ETF | 1,692+148 | 2022-09-19 | 上交所 ETF 期权     |
-| 510300 | 沪深300ETF华泰柏瑞 | ETF |  2,826+34 | 2019-12-23 | 上交所 ETF 期权     |
-| 000852 | 中证1000指数     | 指数  |     3,366 | 2022-07-22 | 中金所指数期权，乘数 100 |
+| 标的     | 名称           | 类型  |   合约数 | 期权起始       |
+|--------|--------------|-----|------:|------------|
+| 159901 | 深证100ETF易方达  | ETF | 1,822 | 2022-12-12 |
+| 159915 | 创业板ETF易方达    | ETF | 2,076 | 2022-09-19 |
+| 159919 | 沪深300ETF嘉实   | ETF | 2,940 | 2019-12-23 |
+| 159922 | 中证500ETF嘉实   | ETF | 1,844 | 2022-09-19 |
+| 510050 | 上证50ETF华夏    | ETF | 5,190 | 2015-02-09 |
+| 510300 | 沪深300ETF华泰柏瑞 | ETF | 2,972 | 2019-12-23 |
+| 510500 | 中证500ETF南方   | ETF | 1,872 | 2022-09-19 |
+| 588000 | 科创50ETF华夏    | ETF | 1,460 | 2023-06-05 |
+| 588080 | 科创50ETF易方达   | ETF | 1,519 | 2023-06-05 |
+| IF300  | 沪深300        | 指数  | 4,990 | 2019-12-23 |
+| IH50   | 上证50         | 指数  | 2,366 | 2022-12-19 |
+| IM1000 | 中证1000       | 指数  | 3,456 | 2022-07-22 |
 
-> 「+206」等为程序每日增量写入的“当前存续合约”行（`underlying_name` 为简称），与历史全量导入行**按 code 不重叠**，查询时直接
-> UNION 即可；已实测同一日期同一 `(month, call_put, strike)` 无重复合约。
+> 当前主任务 `id=9` 只使用 `159915 / 588000 / IM1000` 三个标的；其余标的保留在库中，创建页可按需选择。
 
 ### 2.3 标的行情
 
-- ETF 日K：`base_stock.kline_his`（`159915 / 588000 / 510500 / 510300 / 512100` 均有）。
-- `000852` 在 `base_stock` 中是**石化机械（A股）**，不是中证1000指数；不能直接复用。
-    - 方案：`OptionBsDataLoader` 优先查 `base_stock`，按 name 包含「中证1000指数」且 type=2/3 匹配；查不到则调用东方财富
-      `push2his` 拉取 `secid=1.000852` 日K，并落 `obt_index_kline` 缓存表（可复现、可离线）。
-- 基准：`510300` 收盘价归一化；若区间早于其上市则退化为等权标的组合。
+- ETF 日K：`base_stock.kline_his`（项目已有 ETF 日K）；回测优先使用未复权行情，避免期权行权价与复权价混用。
+- IM1000：使用中金所指数期权 `base_option` 合约日K与指数行情；不再使用 `000852` 股票代码。
+- 基准：`510300` 收盘价归一化；缺失时退化为等权标的组合。
 
 ### 2.4 数据缺口（必须在页面披露）
 
-| 缺口                                                  | 影响                 | 处理                                                      |
-|-----------------------------------------------------|--------------------|---------------------------------------------------------|
-| 2017-01-01 ~ 2019-12-22 无任何目标标的期权                   | 默认区间前 3 年空仓        | 任务详情显示「实际起始 2019-12-23」与空仓原因                            |
-| 159915/510500 自 2022-09-19、588000 自 2023-06-05 才有期权 | 早期仅 510300 参与      | 按标的生效日动态纳入，前期等权只分给有效标的                                  |
-| 000852 指数K线不在库                                      | 中证1000 无法计算 MA/SSF | 东财拉取 + `obt_index_kline` 缓存 + 失败时降级剔除并告警                |
-| 部分合约零成交/占位K线（导入报告：6.33%）                            | 收盘价可能不真实           | 用收盘价估值/成交；`volume=0` 标记 `low_liquidity`，仍按收盘价成交但在质量报告计数 |
-| 合约到期                                                | 持仓需处理              | 到期日按内在价值结算（见 §4.7）                                      |
-
----
+| 缺口                                                  | 影响        | 处理                                          |
+|-----------------------------------------------------|-----------|---------------------------------------------|
+| 2017-01-01 ~ 2019-12-22 无部分目标标的期权                   | 默认区间前段空仓  | 任务详情显示「实际首笔日」与空仓原因                          |
+| 159915/510500 自 2022-09-19、588000 自 2023-06-05 才有期权 | 早期仅部分标的参与 | 按标的生效日动态纳入，前期等权只分给有效标的                      |
+| 部分合约零成交/占位K线                                        | 收盘价可能不真实  | 用收盘价估值/成交；`volume=0` 标记低流动性，仍按收盘价成交但在质量报告计数 |
+| 合约到期                                                | 持仓需处理     | 持仓 DTE<15 换月；到期按内在价值结算（见 §4.7）              |
 
 ## 3. 总体架构
 
@@ -123,7 +130,7 @@ GROUP BY underlying_code, underlying_name, underlying_type;
 │  detail.html?id=  →  KPI/图表/信号/持仓/清仓/交易/净值/参数日志/导出            │
 │  原生 HTML + CSS + ECharts（沿用项目 static 体系，无构建步骤）                   │
 └───────────────────────────────┬────────────────────────────────────────────┘
-                                │ REST / JSON（Result<T> / PageResult<T>）+ SSE 进度
+                                │ REST / JSON（Result<T> / OptionBsPageDTO<T>）+ 轮询进度
 ┌───────────────────────────────▼────────────────────────────────────────────┐
 │ 接入层  OptionBsBacktestController                                          │
 │  /api/option/backtest/*    参数校验、权限、限流、导出                          │
@@ -136,7 +143,7 @@ GROUP BY underlying_code, underlying_name, underlying_type;
 │  → BuyRules → MarkToMarket → Metrics → Recorder                              │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ 数据层  OptionBsDataLoader / OptionBsResultPersister                         │
-│  base_option · base_stock · qa_market_mid_cycle · obt_* · obt_index_kline     │
+│  base_option · base_stock · qa_market_mid_cycle · obt_*（8 张）               │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -149,7 +156,7 @@ GROUP BY underlying_code, underlying_name, underlying_type;
 | 锁   | 现有 `ConfDistributedLock` / Redis 锁                                 | 防止同一任务重复执行                    |
 | 持久化 | MyBatis-Plus `BaseMapper` + XML 批量 `insert`                        | 与项目既有 DAL 风格一致；明细按 1000 条分批写入 |
 | 前端  | 原生 HTML + ECharts（本地 `static/vendor/echarts/5.4.0/echarts.min.js`） | 无 Node 构建，部署简单；与现有期权页一致       |
-| 导出  | CSV（流式）+ EasyExcel（可选，若已有依赖）                                       | 大表不 OOM；PDF 用现有模板/前端打印        |
+| 导出  | CSV（当前实现）                                                          | 大表流式写出；Excel/PDF 为规划项         |
 
 ### 3.2 任务状态机
 
@@ -220,18 +227,18 @@ QUEUED(0) ──claim──> RUNNING(1) ──success──> SUCCESS(2)
 - 档位不足（例如虚3 不存在）→ 该档不买，资金在同月内**按剩余档位等比再分配**。
 - 若整月缺失 → 该月资金按剩余月份等比再分配。
 - 合约集合在**一个周期内固定**（避免每天换合约导致碎片化）；到期/退市时移除，后续买入在剩余月份/档位内再分配。
-- 可选参数 `dailyReselect=true`：每日按最新标的价重新选档（默认 false，保证与“首次 5 档 × 3 月”语义一致）。
+- 合约集合参数 `fixedContracts=false`：当前主任务按最新价动态重选档位；如需“周期内固定 5 档 × 3 月”，显式设为 `true`。
 - **到期保护（硬约束）**：只选择、只买入距到期 **≥30 个自然日** 的合约；当月/次月若不足 30 天，自动跳过并顺延到当季/次季。
 
 ### 4.4 买入规则
 
-| 场景        | 触发                                  | 金额                   | 分配                  |
-|-----------|-------------------------------------|----------------------|---------------------|
-| 底信号建仓     | 底周期每个交易日                            | 初始本金的 **5%**（50,000） | 标的等权 → 月份等权 → 行权价等权 |
-| 下跌加仓      | 自本周期**首次买入日**起，该标的 ETF 每再下跌 **-5%** | **10%**（100,000）     | 同上（默认全标的等权）         |
-| 顶信号建仓（认沽） | 顶周期每个交易日                            | **5%**               | 同上                  |
-| 上涨加仓（认沽）  | 自本周期首次买入日起，该标的 ETF 每再上涨 **+5%**     | **10%**              | 同上                  |
-| 上限        | 累计买入成本 ≤ 本金的 **100%**               | —                    | 买满即停                |
+| 场景        | 触发                                  | 金额                        | 分配                  |
+|-----------|-------------------------------------|---------------------------|---------------------|
+| 底信号建仓     | 底周期每个交易日                            | 当前资金基数的 **5%**（EQUITY 口径） | 标的等权 → 月份等权 → 行权价等权 |
+| 下跌加仓      | 自本周期**首次买入日**起，该标的 ETF 每再下跌 **-5%** | **10%**（100,000）          | 同上（默认全标的等权）         |
+| 顶信号建仓（认沽） | 顶周期每个交易日                            | **5%**                    | 同上                  |
+| 上涨加仓（认沽）  | 自本周期首次买入日起，该标的 ETF 每再上涨 **+5%**     | **10%**                   | 同上                  |
+| 上限        | 累计买入成本 ≤ 本金的 **100%**               | —                         | 买满即停                |
 
 补充口径：
 
@@ -296,7 +303,7 @@ QUEUED(0) ──claim──> RUNNING(1) ──success──> SUCCESS(2)
 | 合约退市/停牌          | 无当日收盘价 → 估值沿用最后有效价；连续 5 日无价 → 按最后价强制平仓并告警                                          |
 | 合约无K线            | 买入跳过；持仓估值用最近有效价；质量报告计数                                                             |
 | 标的数据缺失           | 该标的当日跳过买卖；MA/SSF 用可得数据计算；任务级 warning                                               |
-| 000852 指数K线拉取失败  | 剔除中证1000 继续回测；任务详情显示 `DATA_MISSING_000852`                                         |
+| IM1000 行情缺失      | 剔除中证1000 继续回测；任务详情显示 `DATA_MISSING_IM1000`                                         |
 
 ### 4.8 净值与指标
 
@@ -338,336 +345,347 @@ drawdown_t     = equity_t / max(equity_0..t) - 1
 
 ## 5. 数据模型（DDL）
 
-> 库：`tdx`；字符集 `utf8mb4`；引擎 `InnoDB`。若走 ShardingSphere，需在 `shardingsphere-*.yml` 中把 `obt_*` 加入默认库/分片规则；明细表按
-`task_id` 分片即可。
+> 库：`tdx`；字符集 `utf8mb4`；引擎 `InnoDB`。当前实际为 **8 张 `obt_*` 表**。
+>
+> 字段注释已与当前数据库 `information_schema.COLUMNS.COLUMN_COMMENT` 对齐；数据量为 2026-12-14 实测值。
+>
+> 当前库**没有** `obt_index_kline` 表，IM1000 行情由 `base_option` 与数据加载器提供，不再作为核心表维护。
 
-### 5.1 `obt_task` 回测任务
+### 5.1 表清单
+
+| 表                    | 用途               |    当前行数 |
+|----------------------|------------------|--------:|
+| `obt_task`           | 回测任务主表           |       9 |
+| `obt_daily_equity`   | 每日净值/权益曲线        |  15,464 |
+| `obt_daily_position` | 每日持仓快照           | 499,226 |
+| `obt_trade`          | 交易明细（买入/卖出逐笔）    | 335,207 |
+| `obt_close_record`   | 平仓记录（完全平仓汇总）     |  16,794 |
+| `obt_signal_event`   | 中期底/顶信号事件        |     315 |
+| `obt_task_log`       | 任务运行日志           |      27 |
+| `obt_template`       | 参数模板（当前 0 条，表已建） |       0 |
+
+### 5.2 完整 DDL（含字段注释）
+
+#### `obt_task` · 回测任务主表
 
 ```sql
 CREATE TABLE obt_task
 (
-    id                 BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键',
-    task_no            VARCHAR(40)    NOT NULL COMMENT '任务号 OBTyyyyMMdd-0001',
+    id                 BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_no            VARCHAR(40)    NOT NULL COMMENT '任务号（OBTyyyyMMdd-0001）',
     task_name          VARCHAR(128)   NOT NULL COMMENT '任务名称',
-    status             TINYINT        NOT NULL DEFAULT 0 COMMENT '0排队 1运行 2成功 3失败 4取消',
-    progress           TINYINT        NOT NULL DEFAULT 0 COMMENT '进度 0-100',
-    start_date         DATE           NOT NULL COMMENT '回测起始日',
-    end_date           DATE           NOT NULL COMMENT '回测结束日',
+    status             TINYINT        NOT NULL DEFAULT 0 COMMENT '任务状态：0-排队；1-运行；2-成功；3-失败；4-取消',
+    progress           TINYINT        NOT NULL DEFAULT 0 COMMENT '执行进度（0-100）',
+    start_date         DATE           NOT NULL COMMENT '回测起始日期',
+    end_date           DATE           NOT NULL COMMENT '回测结束日期',
     actual_start_date  DATE           NULL COMMENT '实际首个有信号/有合约的交易日',
-    initial_capital    DECIMAL(18, 2) NOT NULL COMMENT '初始本金',
-    underlying_codes   VARCHAR(255)   NOT NULL COMMENT '标的 code 逗号分隔',
-    signal_mode        VARCHAR(32)    NOT NULL DEFAULT 'BOTH' COMMENT 'BOTTOM/TOP/BOTH',
-    month_mode         VARCHAR(32)    NOT NULL DEFAULT 'NEAREST' COMMENT 'NEAREST/QUARTER/NEXT2',
-    strike_mode        VARCHAR(32)    NOT NULL DEFAULT 'ITM1_ATM_OTM3',
-    params_json        JSON           NULL COMMENT '全部参数快照',
-    engine_version     VARCHAR(16)    NOT NULL COMMENT '引擎版本',
+    initial_capital    DECIMAL(18, 2) NOT NULL COMMENT '初始本金（元）',
+    underlying_codes   VARCHAR(255)   NOT NULL COMMENT '期权标的代码（逗号分隔）',
+    signal_mode        VARCHAR(32)    NOT NULL DEFAULT 'BOTH' COMMENT '信号模式：BOTTOM-底部；TOP-顶部；BOTH-底部+顶部',
+    month_mode         VARCHAR(32)    NOT NULL DEFAULT 'NEAREST' COMMENT '合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月',
+    strike_mode        VARCHAR(32)    NOT NULL DEFAULT 'ITM1_ATM_OTM3' COMMENT '行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3',
+    params_json        JSON           NULL COMMENT '全部回测参数快照（JSON）',
+    engine_version     VARCHAR(16)    NOT NULL COMMENT '回测引擎版本',
     data_version       VARCHAR(32)    NULL COMMENT '数据快照日期/批次',
-    final_equity       DECIMAL(18, 2) NULL,
-    total_return_pct   DECIMAL(12, 4) NULL,
-    annual_return_pct  DECIMAL(12, 4) NULL,
-    max_drawdown_pct   DECIMAL(12, 4) NULL,
-    max_drawdown_start DATE           NULL,
-    max_drawdown_end   DATE           NULL,
-    max_drawdown_days  INT            NULL,
-    sharpe_ratio       DECIMAL(12, 4) NULL,
-    sortino_ratio      DECIMAL(12, 4) NULL,
-    calmar_ratio       DECIMAL(12, 4) NULL,
-    volatility_pct     DECIMAL(12, 4) NULL,
-    win_rate_pct       DECIMAL(12, 4) NULL,
-    profit_factor      DECIMAL(12, 4) NULL,
-    total_trades       INT            NULL,
-    buy_trades         INT            NULL,
-    sell_trades        INT            NULL,
-    total_days         INT            NULL,
-    avg_position_pct   DECIMAL(12, 4) NULL,
-    total_fee          DECIMAL(18, 2) NULL,
-    signal_count       INT            NULL,
-    started_at         DATETIME       NULL,
-    finished_at        DATETIME       NULL,
-    duration_ms        BIGINT         NULL,
-    error_msg          VARCHAR(1000)  NULL,
-    creator            VARCHAR(64)    NOT NULL,
-    favorite_flag      TINYINT        NOT NULL DEFAULT 0,
-    deleted_flag       TINYINT        NOT NULL DEFAULT 0,
-    gmt_create         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    gmt_modify         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    final_equity       DECIMAL(30, 2) NULL COMMENT '期末总权益（元）',
+    total_return_pct   DECIMAL(24, 4) NULL COMMENT '总收益率（%）',
+    annual_return_pct  DECIMAL(24, 4) NULL COMMENT '年化收益率（%）',
+    max_drawdown_pct   DECIMAL(24, 4) NULL COMMENT '最大回撤（%）',
+    max_drawdown_start DATE           NULL COMMENT '最大回撤开始日期',
+    max_drawdown_end   DATE           NULL COMMENT '最大回撤结束日期',
+    max_drawdown_days  INT            NULL COMMENT '最大回撤持续天数',
+    sharpe_ratio       DECIMAL(24, 4) NULL COMMENT '夏普比率',
+    sortino_ratio      DECIMAL(24, 4) NULL COMMENT '索提诺比率',
+    calmar_ratio       DECIMAL(24, 4) NULL COMMENT '卡玛比率',
+    volatility_pct     DECIMAL(24, 4) NULL COMMENT '年化波动率（%）',
+    win_rate_pct       DECIMAL(24, 4) NULL COMMENT '胜率（%）',
+    profit_factor      DECIMAL(24, 4) NULL COMMENT '盈亏比',
+    total_trades       INT            NULL COMMENT '总成交笔数',
+    buy_trades         INT            NULL COMMENT '买入成交笔数',
+    sell_trades        INT            NULL COMMENT '卖出成交笔数',
+    total_days         INT            NULL COMMENT '回测交易日数',
+    avg_position_pct   DECIMAL(24, 4) NULL COMMENT '平均仓位（%）',
+    total_fee          DECIMAL(30, 2) NULL COMMENT '总交易费用（元）',
+    signal_count       INT            NULL COMMENT '信号次数',
+    started_at         DATETIME       NULL COMMENT '任务开始时间',
+    finished_at        DATETIME       NULL COMMENT '任务结束时间',
+    duration_ms        BIGINT         NULL COMMENT '任务耗时（毫秒）',
+    error_msg          VARCHAR(1000)  NULL COMMENT '失败错误信息',
+    creator            VARCHAR(64)    NOT NULL DEFAULT 'system' COMMENT '创建人',
+    favorite_flag      TINYINT        NOT NULL DEFAULT 0 COMMENT '是否收藏：0-否；1-是',
+    deleted_flag       TINYINT        NOT NULL DEFAULT 0 COMMENT '是否逻辑删除：0-否；1-是',
+    gmt_create         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    gmt_modify         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_no (task_no),
     KEY idx_status_create (status, gmt_create),
     KEY idx_creator (creator),
     KEY idx_favorite (favorite_flag)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-任务';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-任务';
 ```
 
-### 5.2 `obt_daily_equity` 每日净值
+#### `obt_daily_equity` · 每日净值/权益曲线
 
 ```sql
 CREATE TABLE obt_daily_equity
 (
-    id                   BIGINT         NOT NULL AUTO_INCREMENT,
-    task_id              BIGINT         NOT NULL,
-    trade_date           DATE           NOT NULL,
-    nav                  DECIMAL(16, 6) NOT NULL COMMENT '单位净值',
-    equity               DECIMAL(18, 2) NOT NULL COMMENT '总权益',
-    cash                 DECIMAL(18, 2) NOT NULL,
-    market_value         DECIMAL(18, 2) NOT NULL,
-    position_pct         DECIMAL(10, 4) NOT NULL COMMENT '仓位%',
-    daily_return_pct     DECIMAL(12, 4) NOT NULL,
-    cum_return_pct       DECIMAL(12, 4) NOT NULL,
-    drawdown_pct         DECIMAL(12, 4) NOT NULL,
-    benchmark_close      DECIMAL(16, 4) NULL COMMENT '510300 收盘',
-    benchmark_nav        DECIMAL(16, 6) NULL,
-    benchmark_return_pct DECIMAL(12, 4) NULL,
-    signal_type          TINYINT        NULL COMMENT '1底 3顶 0无',
-    signal_status        VARCHAR(32)    NULL COMMENT 'BOTTOM_HOLD/TOP_SELL/IDLE',
-    position_count       INT            NOT NULL DEFAULT 0,
-    fee                  DECIMAL(18, 2) NOT NULL DEFAULT 0,
-    stale_flag           TINYINT        NOT NULL DEFAULT 0 COMMENT '含缺失行情估值',
+    id                   BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id              BIGINT         NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    trade_date           DATE           NOT NULL COMMENT '交易日',
+    nav                  DECIMAL(30, 6) NOT NULL COMMENT '单位净值',
+    equity               DECIMAL(30, 2) NOT NULL COMMENT '总权益（元）',
+    cash                 DECIMAL(30, 2) NOT NULL COMMENT '现金（元）',
+    market_value         DECIMAL(30, 2) NOT NULL COMMENT '持仓市值（元）',
+    position_pct         DECIMAL(24, 4) NOT NULL COMMENT '仓位占比（%）',
+    daily_return_pct     DECIMAL(24, 4) NOT NULL COMMENT '当日收益率（%）',
+    cum_return_pct       DECIMAL(24, 4) NOT NULL COMMENT '累计收益率（%）',
+    drawdown_pct         DECIMAL(24, 4) NOT NULL COMMENT '当前回撤（%）',
+    benchmark_close      DECIMAL(24, 4) NULL COMMENT '基准收盘价',
+    benchmark_nav        DECIMAL(24, 6) NULL COMMENT '基准净值',
+    benchmark_return_pct DECIMAL(24, 4) NULL COMMENT '基准收益率（%）',
+    signal_type          TINYINT        NULL COMMENT '信号类型：1-底部；3-顶部',
+    signal_status        VARCHAR(32)    NULL COMMENT '信号状态',
+    position_count       INT            NOT NULL DEFAULT 0 COMMENT '持仓合约数',
+    fee                  DECIMAL(30, 2) NOT NULL DEFAULT 0 COMMENT '当日交易费用（元）',
+    stale_flag           TINYINT        NOT NULL DEFAULT 0 COMMENT '是否使用缺失行情：0-否；1-是',
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_date (task_id, trade_date),
     KEY idx_task (task_id)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-每日净值';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-每日净值';
 ```
 
-### 5.3 `obt_daily_position` 每日持仓快照
+#### `obt_daily_position` · 每日持仓快照
 
 ```sql
 CREATE TABLE obt_daily_position
 (
-    id              BIGINT         NOT NULL AUTO_INCREMENT,
-    task_id         BIGINT         NOT NULL,
-    trade_date      DATE           NOT NULL,
-    underlying_code VARCHAR(16)    NOT NULL,
-    underlying_name VARCHAR(64)    NULL,
-    option_code     VARCHAR(32)    NOT NULL,
-    option_name     VARCHAR(64)    NULL,
-    call_put_type   CHAR(1)        NOT NULL COMMENT 'C/P',
-    strike_price    DECIMAL(12, 4) NOT NULL,
-    contract_month  INT            NOT NULL COMMENT 'yyyyMM',
-    expiry_date     DATE           NULL,
-    multiplier      INT            NOT NULL,
-    qty             INT            NOT NULL COMMENT '持仓张数',
-    avg_cost        DECIMAL(12, 4) NOT NULL COMMENT '加权平均成本',
-    close_price     DECIMAL(12, 4) NOT NULL COMMENT '当日收盘/估值',
-    cost_amount     DECIMAL(18, 2) NOT NULL,
-    market_value    DECIMAL(18, 2) NOT NULL,
-    unrealized_pnl  DECIMAL(18, 2) NOT NULL,
-    pnl_pct         DECIMAL(12, 4) NOT NULL,
-    weight_pct      DECIMAL(10, 4) NOT NULL COMMENT '占组合市值%',
-    hold_days       INT            NOT NULL,
-    open_reason     VARCHAR(64)    NULL COMMENT '建仓来源',
-    moneyness       VARCHAR(8)     NULL COMMENT 'ITM/ATM/OTM',
-    stale_flag      TINYINT        NOT NULL DEFAULT 0,
+    id              BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id         BIGINT         NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    trade_date      DATE           NOT NULL COMMENT '持仓日期',
+    underlying_code VARCHAR(16)    NOT NULL COMMENT '标的代码',
+    underlying_name VARCHAR(64)    NULL COMMENT '标的名称',
+    option_code     VARCHAR(32)    NOT NULL COMMENT '期权合约代码',
+    option_name     VARCHAR(64)    NULL COMMENT '期权合约名称',
+    call_put_type   CHAR(1)        NOT NULL COMMENT '合约类型：C-认购；P-认沽',
+    strike_price    DECIMAL(12, 4) NOT NULL COMMENT '行权价',
+    contract_month  INT            NOT NULL COMMENT '合约月份（yyyyMM）',
+    expiry_date     DATE           NULL COMMENT '合约到期日',
+    multiplier      INT            NOT NULL COMMENT '合约乘数',
+    qty             INT            NOT NULL COMMENT '持仓数量（张）',
+    avg_cost        DECIMAL(12, 4) NOT NULL COMMENT '持仓均价',
+    close_price     DECIMAL(12, 4) NOT NULL COMMENT '当日收盘价',
+    cost_amount     DECIMAL(30, 2) NOT NULL COMMENT '持仓成本金额（元）',
+    market_value    DECIMAL(30, 2) NOT NULL COMMENT '持仓市值（元）',
+    unrealized_pnl  DECIMAL(30, 2) NOT NULL COMMENT '浮动盈亏（元）',
+    pnl_pct         DECIMAL(24, 4) NOT NULL COMMENT '持仓收益率（%）',
+    weight_pct      DECIMAL(24, 4) NOT NULL COMMENT '组合权重（%）',
+    hold_days       INT            NOT NULL COMMENT '持有交易日数',
+    open_reason     VARCHAR(64)    NULL COMMENT '建仓原因',
+    moneyness       VARCHAR(8)     NULL COMMENT '虚实值：ITM-实值；ATM-平值；OTM-虚值',
+    stale_flag      TINYINT        NOT NULL DEFAULT 0 COMMENT '是否使用缺失行情：0-否；1-是',
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_date_code (task_id, trade_date, option_code),
     KEY idx_task_date (task_id, trade_date),
     KEY idx_task_code (task_id, option_code)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-每日持仓';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-每日持仓';
 ```
 
-### 5.4 `obt_trade` 交易明细
+#### `obt_trade` · 交易明细（买入/卖出逐笔）
 
 ```sql
 CREATE TABLE obt_trade
 (
-    id              BIGINT         NOT NULL AUTO_INCREMENT,
-    task_id         BIGINT         NOT NULL,
-    trade_date      DATE           NOT NULL,
-    trade_time      TIME           NULL,
-    seq             INT            NOT NULL COMMENT '当日序号',
-    trade_type      TINYINT        NOT NULL COMMENT '1买入 2卖出',
-    underlying_code VARCHAR(16)    NOT NULL,
-    underlying_name VARCHAR(64)    NULL,
-    option_code     VARCHAR(32)    NOT NULL,
-    option_name     VARCHAR(64)    NULL,
-    call_put_type   CHAR(1)        NOT NULL,
-    strike_price    DECIMAL(12, 4) NOT NULL,
-    contract_month  INT            NOT NULL,
-    price           DECIMAL(12, 4) NOT NULL,
-    qty             INT            NOT NULL,
-    multiplier      INT            NOT NULL,
-    amount          DECIMAL(18, 2) NOT NULL,
-    fee             DECIMAL(12, 2) NOT NULL,
-    reason_code     VARCHAR(32)    NOT NULL COMMENT 'BUY_DAILY/BUY_DIP/TP_SINGLE/TP_ACCOUNT/SIGNAL_SELL/STRONG_SELL/LEFT1/LEFT2/RIGHT_CLEAR/EXPIRY',
-    reason_desc     VARCHAR(128)   NULL,
-    trigger_value   DECIMAL(16, 4) NULL COMMENT '触发值（如 -5.0%、+100%）',
-    cash_after      DECIMAL(18, 2) NULL,
-    qty_after       INT            NULL,
-    cycle_id        INT            NULL,
-    signal_date     DATE           NULL,
-    deferred_flag   TINYINT        NOT NULL DEFAULT 0,
+    id              BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id         BIGINT         NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    trade_date      DATE           NOT NULL COMMENT '交易日',
+    trade_time      TIME           NULL COMMENT '成交时间',
+    seq             INT            NOT NULL COMMENT '当日成交序号',
+    trade_type      TINYINT        NOT NULL COMMENT '交易方向：1-买入；2-卖出',
+    underlying_code VARCHAR(16)    NOT NULL COMMENT '标的代码',
+    underlying_name VARCHAR(64)    NULL COMMENT '标的名称',
+    option_code     VARCHAR(32)    NOT NULL COMMENT '期权合约代码',
+    option_name     VARCHAR(64)    NULL COMMENT '期权合约名称',
+    call_put_type   CHAR(1)        NOT NULL COMMENT '合约类型：C-认购；P-认沽',
+    strike_price    DECIMAL(12, 4) NOT NULL COMMENT '行权价',
+    contract_month  INT            NOT NULL COMMENT '合约月份（yyyyMM）',
+    price           DECIMAL(12, 4) NOT NULL COMMENT '成交价',
+    qty             INT            NOT NULL COMMENT '成交数量（张）',
+    multiplier      INT            NOT NULL COMMENT '合约乘数',
+    amount          DECIMAL(30, 2) NOT NULL COMMENT '成交金额（元）',
+    fee             DECIMAL(30, 2) NOT NULL COMMENT '交易费用（元）',
+    reason_code     VARCHAR(32)    NOT NULL COMMENT '触发规则编码',
+    reason_desc     VARCHAR(128)   NULL COMMENT '触发规则描述',
+    trigger_value   DECIMAL(24, 4) NULL COMMENT '触发值',
+    cash_after      DECIMAL(30, 2) NULL COMMENT '成交后现金（元）',
+    qty_after       INT            NULL COMMENT '成交后持仓数量（张）',
+    cycle_id        INT            NULL COMMENT '信号周期ID',
+    signal_date     DATE           NULL COMMENT '信号日期',
+    deferred_flag   TINYINT        NOT NULL DEFAULT 0 COMMENT '是否顺延成交：0-否；1-是',
     PRIMARY KEY (id),
     KEY idx_task_date (task_id, trade_date),
     KEY idx_task_code (task_id, option_code),
     KEY idx_reason (task_id, reason_code)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-交易明细';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-交易明细';
 ```
 
-### 5.5 `obt_close_record` 平仓记录
+#### `obt_close_record` · 平仓记录（完全平仓汇总）
 
 ```sql
 CREATE TABLE obt_close_record
 (
-    id                BIGINT         NOT NULL AUTO_INCREMENT,
-    task_id           BIGINT         NOT NULL,
-    cycle_id          INT            NULL,
-    underlying_code   VARCHAR(16)    NOT NULL,
-    option_code       VARCHAR(32)    NOT NULL,
-    option_name       VARCHAR(64)    NULL,
-    call_put_type     CHAR(1)        NOT NULL,
-    open_date         DATE           NOT NULL,
-    close_date        DATE           NOT NULL,
-    qty               INT            NOT NULL COMMENT '本次平仓张数（累计）',
-    avg_cost          DECIMAL(12, 4) NOT NULL,
-    avg_sell_price    DECIMAL(12, 4) NOT NULL,
-    realized_pnl      DECIMAL(18, 2) NOT NULL,
-    pnl_pct           DECIMAL(12, 4) NOT NULL,
-    hold_days         INT            NOT NULL,
-    max_pnl_pct       DECIMAL(12, 4) NULL COMMENT '持有期最大浮盈',
-    min_pnl_pct       DECIMAL(12, 4) NULL,
-    close_reason      VARCHAR(32)    NOT NULL,
-    close_reason_desc VARCHAR(128)   NULL,
+    id                BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id           BIGINT         NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    cycle_id          INT            NULL COMMENT '信号周期ID',
+    underlying_code   VARCHAR(16)    NOT NULL COMMENT '标的代码',
+    option_code       VARCHAR(32)    NOT NULL COMMENT '期权合约代码',
+    option_name       VARCHAR(64)    NULL COMMENT '期权合约名称',
+    call_put_type     CHAR(1)        NOT NULL COMMENT '合约类型：C-认购；P-认沽',
+    open_date         DATE           NOT NULL COMMENT '开仓日期',
+    close_date        DATE           NOT NULL COMMENT '平仓日期',
+    qty               INT            NOT NULL COMMENT '平仓数量（张）',
+    avg_cost          DECIMAL(12, 4) NOT NULL COMMENT '开仓均价',
+    avg_sell_price    DECIMAL(12, 4) NOT NULL COMMENT '平仓均价',
+    realized_pnl      DECIMAL(30, 2) NOT NULL COMMENT '已实现盈亏（元）',
+    pnl_pct           DECIMAL(24, 4) NOT NULL COMMENT '平仓收益率（%）',
+    hold_days         INT            NOT NULL COMMENT '持有交易日数',
+    max_pnl_pct       DECIMAL(24, 4) NULL COMMENT '持仓期间最大浮盈（%）',
+    min_pnl_pct       DECIMAL(24, 4) NULL COMMENT '持仓期间最大浮亏（%）',
+    close_reason      VARCHAR(32)    NOT NULL COMMENT '平仓原因编码',
+    close_reason_desc VARCHAR(128)   NULL COMMENT '平仓原因描述',
     PRIMARY KEY (id),
     KEY idx_task_close (task_id, close_date),
     KEY idx_task_code (task_id, option_code)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-平仓记录';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-平仓记录';
 ```
 
-> 同一合约可能分多次减仓，`obt_close_record` 在**完全平仓**时汇总写入；部分减仓的已实现盈亏记在 `obt_trade` 的卖出记录中，二者通过
-`option_code` 关联。
-
-### 5.6 `obt_signal_event` 信号事件
+#### `obt_signal_event` · 中期底/顶信号事件
 
 ```sql
 CREATE TABLE obt_signal_event
 (
-    id              BIGINT         NOT NULL AUTO_INCREMENT,
-    task_id         BIGINT         NOT NULL,
-    signal_date     DATE           NOT NULL,
-    exec_date       DATE           NULL,
-    prev_status     TINYINT        NULL,
-    signal_type     TINYINT        NOT NULL COMMENT '1底 3顶',
-    cycle_id        INT            NOT NULL,
-    ref_underlying  VARCHAR(16)    NULL COMMENT '参考标的',
-    ref_close       DECIMAL(16, 4) NULL,
-    market_low_day  INT            NULL,
-    market_high_day INT            NULL,
-    ma50_pct        DECIMAL(10, 2) NULL,
-    position_pct    DECIMAL(10, 2) NULL,
-    processed_flag  TINYINT        NOT NULL DEFAULT 0,
+    id              BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id         BIGINT         NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    signal_date     DATE           NOT NULL COMMENT '信号日期',
+    exec_date       DATE           NULL COMMENT '信号执行日期',
+    prev_status     TINYINT        NULL COMMENT '信号前状态',
+    signal_type     TINYINT        NOT NULL COMMENT '信号类型：1-底部；3-顶部',
+    cycle_id        INT            NOT NULL COMMENT '信号周期ID',
+    ref_underlying  VARCHAR(16)    NULL COMMENT '参考标的代码',
+    ref_close       DECIMAL(16, 4) NULL COMMENT '参考标收盘价',
+    market_low_day  INT            NULL COMMENT '大盘底部距今天数',
+    market_high_day INT            NULL COMMENT '大盘顶部距今天数',
+    ma50_pct        DECIMAL(10, 2) NULL COMMENT 'MA50占比（%）',
+    position_pct    DECIMAL(10, 2) NULL COMMENT '建议仓位占比（%）',
+    processed_flag  TINYINT        NOT NULL DEFAULT 0 COMMENT '是否已处理：0-否；1-是',
     PRIMARY KEY (id),
     KEY idx_task_date (task_id, signal_date)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-信号事件';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-信号事件';
 ```
 
-### 5.7 `obt_task_log` 运行日志
+#### `obt_task_log` · 任务运行日志
 
 ```sql
 CREATE TABLE obt_task_log
 (
-    id       BIGINT        NOT NULL AUTO_INCREMENT,
-    task_id  BIGINT        NOT NULL,
-    log_time DATETIME(3)   NOT NULL,
-    level    VARCHAR(8)    NOT NULL,
-    logger   VARCHAR(64)   NULL,
-    message  VARCHAR(1000) NOT NULL,
+    id       BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    task_id  BIGINT        NOT NULL COMMENT '回测任务ID（obt_task.id）',
+    log_time DATETIME(3)   NOT NULL COMMENT '日志时间',
+    level    VARCHAR(8)    NOT NULL COMMENT '日志级别',
+    logger   VARCHAR(64)   NULL COMMENT '日志记录器',
+    message  VARCHAR(1000) NOT NULL COMMENT '日志内容',
     PRIMARY KEY (id),
     KEY idx_task_time (task_id, log_time)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-运行日志';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-运行日志';
 ```
 
-### 5.8 `obt_index_kline` 指数K线缓存（000852）
-
-```sql
-CREATE TABLE obt_index_kline
-(
-    id         BIGINT         NOT NULL AUTO_INCREMENT,
-    code       VARCHAR(16)    NOT NULL,
-    trade_date DATE           NOT NULL,
-    open       DECIMAL(16, 4),
-    high       DECIMAL(16, 4),
-    low        DECIMAL(16, 4),
-    close      DECIMAL(16, 4) NOT NULL,
-    volume     BIGINT,
-    amount     DECIMAL(20, 2),
-    source     VARCHAR(16)    NOT NULL DEFAULT 'EASTMONEY',
-    gmt_create DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_code_date (code, trade_date)
-) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='指数K线缓存（中证1000等）';
-```
-
----
-
-### 5.9 `obt_template` 参数模板（可选）
+#### `obt_template` · 参数模板（当前 0 条，表已建）
 
 ```sql
 CREATE TABLE obt_template
 (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    template_no  VARCHAR(40)  NOT NULL,
-    name         VARCHAR(64)  NOT NULL,
-    description  VARCHAR(255) NULL,
-    params_json  JSON         NOT NULL,
-    creator      VARCHAR(64)  NOT NULL,
-    public_flag  TINYINT      NOT NULL DEFAULT 0 COMMENT '0私有 1公开',
-    use_count    INT          NOT NULL DEFAULT 0,
-    deleted_flag TINYINT      NOT NULL DEFAULT 0,
-    gmt_create   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    gmt_modify   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    template_no  VARCHAR(40)  NOT NULL COMMENT '模板号',
+    name         VARCHAR(64)  NOT NULL COMMENT '模板名称',
+    description  VARCHAR(255) NULL COMMENT '模板描述',
+    params_json  JSON         NOT NULL COMMENT '参数快照（JSON）',
+    creator      VARCHAR(64)  NOT NULL COMMENT '创建人',
+    public_flag  TINYINT      NOT NULL DEFAULT 0 COMMENT '是否公开：0-否；1-是',
+    use_count    INT          NOT NULL DEFAULT 0 COMMENT '使用次数',
+    deleted_flag TINYINT      NOT NULL DEFAULT 0 COMMENT '是否逻辑删除：0-否；1-是',
+    gmt_create   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    gmt_modify   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_template_no (template_no),
     KEY idx_creator (creator)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='期权BS回测-参数模板';
+  DEFAULT CHARSET = utf8mb4
+    COMMENT ='期权BS回测-参数模板';
 ```
 
 ## 6. API 设计
 
-统一返回：`Result<T>`（项目现有）；分页返回 `Result<PageResult<T>>`，`PageResult` 含 `list/total/page/size/pages`。
+统一返回：`Result<T>`（项目现有）；分页返回 `Result<OptionBsPageDTO<T>>`，包含 `list/total/page/size/pages`。
 
-### 6.1 任务
+### 6.1 已实现接口
 
-| 方法     | 路径                                          | 说明                          |
-|--------|---------------------------------------------|-----------------------------|
-| POST   | `/api/option/backtest/run`                  | 创建并异步执行                     |
-| GET    | `/api/option/backtest/templates`            | 参数模板列表                      |
-| POST   | `/api/option/backtest/templates`            | 保存参数模板                      |
-| GET    | `/api/option/backtest/page`                 | 列表分页                        |
-| GET    | `/api/option/backtest/{id}`                 | 任务详情 + KPI + 参数             |
-| GET    | `/api/option/backtest/{id}/progress`        | SSE 进度（`text/event-stream`） |
-| POST   | `/api/option/backtest/{id}/cancel`          | 取消                          |
-| POST   | `/api/option/backtest/{id}/rerun`           | 重跑（新任务）                     |
-| POST   | `/api/option/backtest/{id}/favorite?flag=1` | 收藏                          |
-| DELETE | `/api/option/backtest/{id}`                 | 逻辑删除                        |
-| GET    | `/api/option/backtest/compare?ids=1,2,3`    | 多任务对比                       |
+| 方法     | 路径                                                                     | 说明                                                                                         |
+|--------|------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| POST   | `/api/option/backtest/run`                                             | 创建并异步执行；返回 `taskId/taskNo/status`                                                          |
+| GET    | `/api/option/backtest/page`                                            | 任务分页；`page/size/keyword/status/signalMode/underlyingCode/startDate/endDate/sortBy/sortDir` |
+| GET    | `/api/option/backtest/underlyings`                                     | 创建页标的元数据：名称、交易所、合约数、期权起止日                                                                  |
+| GET    | `/api/option/backtest/{id}`                                            | 任务详情 + KPI + 参数                                                                            |
+| GET    | `/api/option/backtest/{id}/stats?from=&to=`                            | 风险指标、月度、归因、卖出原因                                                                            |
+| GET    | `/api/option/backtest/{id}/equity?from=&to=`                           | 净值/回撤/基准曲线                                                                                 |
+| GET    | `/api/option/backtest/{id}/positions?date=&page=&size=`                | 每日持仓；`date` 为空取最新                                                                          |
+| GET    | `/api/option/backtest/{id}/trades?page=&size=&type=&reason=&from=&to=` | 交易明细                                                                                       |
+| GET    | `/api/option/backtest/{id}/closes?page=&size=&reason=&from=&to=`       | 平仓明细                                                                                       |
+| GET    | `/api/option/backtest/{id}/signals`                                    | 信号事件                                                                                       |
+| GET    | `/api/option/backtest/{id}/logs?limit=`                                | 运行日志                                                                                       |
+| POST   | `/api/option/backtest/{id}/cancel`                                     | 取消任务                                                                                       |
+| POST   | `/api/option/backtest/{id}/favorite?flag=1`                            | 收藏/取消收藏                                                                                    |
+| DELETE | `/api/option/backtest/{id}`                                            | 逻辑删除                                                                                       |
+| GET    | `/api/option/backtest/{id}/export?type=`                               | CSV 导出；`type=task/equity/positions/trades/closes`                                          |
 
-**创建请求**：
+> 未实现接口（规划项，不在当前 Controller 中）：参数模板 CRUD、rerun、compare、SSE progress、daily/quality 独立接口、xlsx
+> 导出。文档不再把这些写成已上线能力。
+
+### 6.2 创建请求
 
 ```json
 {
   "taskName": "中期信号 · 全标的 · 当月/次月/当季",
-  "startDate": "2017-01-01",
-  "endDate": "2026-11-25",
+  "startDate": "2022-01-01",
+  "endDate": "2026-12-07",
   "initialCapital": 1000000,
+  "capitalBase": "EQUITY",
   "underlyingCodes": [
     "159915",
     "588000",
-    "510500",
-    "510300",
-    "000852"
+    "IM1000"
   ],
   "signalMode": "BOTH",
   "monthMode": "NEAREST",
-  "strikeMode": "ITM1_ATM_OTM3",
+  "strikes": [
+    "ITM1",
+    "ATM",
+    "OTM1",
+    "OTM2",
+    "OTM3"
+  ],
   "dailyBuyPct": 0.05,
   "addBuyPct": 0.10,
   "addStepPct": 0.05,
@@ -687,79 +705,60 @@ CREATE TABLE obt_template
 }
 ```
 
-**列表查询参数**：
+**创建返回**：
 
-`page`、`size`、`keyword`、`status`、`signalMode`、`underlyingCode`、`startDate`、`endDate`、`creator`、`favorite`、`sortBy`（
-`totalReturn|annualReturn|maxDD|sharpe|createdAt`）、`sortOrder`（`asc|desc`）。
+```json
+{
+  "taskId": 9,
+  "taskNo": "OBT20261207-0003",
+  "status": 0
+}
+```
 
-**列表返回（示例）**：
+### 6.3 分页查询参数
+
+`page`、`size`、`keyword`、`status`、`signalMode`、`underlyingCode`、`startDate`、`endDate`、`sortBy`、`sortDir`。
+
+- `sortBy` 当前支持任务收益/风险等字段，默认 `totalReturn`。
+- `sortDir` 默认 `desc`。
+- 当前 Controller 未接收 `creator/favorite` 参数，页面筛选以后端实际参数为准。
+
+### 6.4 分页返回示例
 
 ```json
 {
   "list": [
     {
-      "id": 10248,
-      "taskNo": "OBT20261125-0048",
+      "id": 9,
+      "taskNo": "OBT20261207-0003",
       "taskName": "中期信号 · 全标的 · 当月/次月/当季",
-      "startDate": "2017-01-01",
-      "endDate": "2026-11-25",
-      "actualStartDate": "2019-12-23",
+      "startDate": "2022-01-01",
+      "endDate": "2026-12-07",
+      "actualStartDate": "2022-11-15",
       "initialCapital": 1000000,
-      "finalEquity": 3846200,
-      "totalReturnPct": 284.62,
-      "annualReturnPct": 28.94,
-      "maxDrawdownPct": -28.43,
-      "sharpeRatio": 1.42,
-      "calmarRatio": 1.02,
-      "winRatePct": 61.8,
-      "totalTrades": 2846,
+      "finalEquity": 6268924450.50,
+      "totalReturnPct": 626792.4451,
+      "annualReturnPct": 765.1897,
+      "maxDrawdownPct": -78.2336,
+      "sharpeRatio": 2.0143,
+      "totalTrades": 23674,
       "status": 2,
-      "progress": 100,
-      "favorite": true,
-      "creator": "bebopze",
-      "durationMs": 184260,
-      "gmtCreate": "2026-11-25 21:42:18"
+      "progress": 100
     }
   ],
-  "total": 48,
+  "total": 9,
   "page": 1,
-  "size": 8
+  "size": 8,
+  "pages": 2
 }
 ```
 
-### 6.2 详情数据
+### 6.5 导出
 
-| 方法  | 路径                                                                     | 说明                |
-|-----|------------------------------------------------------------------------|-------------------|
-| GET | `/api/option/backtest/{id}/equity?from=&to=`                           | 净值/回撤/基准曲线        |
-| GET | `/api/option/backtest/{id}/stats`                                      | 风险指标 + 分月/归因/卖出原因 |
-| GET | `/api/option/backtest/{id}/signals`                                    | 信号事件              |
-| GET | `/api/option/backtest/{id}/positions?date=&underlying=&page=&size=`    | 每日持仓；`date` 为空取最新 |
-| GET | `/api/option/backtest/{id}/trades?from=&to=&type=&reason=&page=&size=` | 交易明细              |
-| GET | `/api/option/backtest/{id}/closes?from=&to=&reason=&page=&size=`       | 平仓明细              |
-| GET | `/api/option/backtest/{id}/daily?from=&to=`                            | 每日净值表             |
-| GET | `/api/option/backtest/{id}/logs?level=`                                | 运行日志              |
-| GET | `/api/option/backtest/{id}/quality`                                    | 数据质量报告            |
-| GET | `/api/option/backtest/{id}/export?type=&format=`                       | 导出                |
-
-导出：
-
-- `type`: `task | equity | positions | trades | closes | all`
-- `format`: `csv | xlsx`（xlsx 需要 EasyExcel 或 POI；若依赖不便，前端用 SheetJS 亦可）
-- 文件名：`期权BS回测_{taskNo}_{type}_{yyyyMMddHHmm}.csv`
-- 大表流式写出，`Content-Disposition: attachment`。
-
-### 6.3 SSE 进度
-
-```
-event: progress
-data: {"taskId":10248,"status":1,"progress":42,"phase":"BUY","currentDate":"2022-06-15","message":"建仓中"}
-
-event: done
-data: {"taskId":10248,"status":2,"finalEquity":3846200}
-```
-
-前端 `EventSource` 订阅；失败自动回退到轮询（5s）。
+- `type`: `task | equity | positions | trades | closes`，默认 `equity`
+- `format`: 当前仅 CSV
+- 文件名：`option-bs-{id}-{type}-{yyyyMMdd}.csv`
+- UTF-8 CSV，`Content-Disposition: attachment`
 
 ---
 
@@ -846,7 +845,7 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 **创建动作**：
 
 - `POST /api/option/backtest/run` → 返回 `{taskId, taskNo, status}`。
-- 成功后跳转 `/option-backtest/detail.html?id={taskId}`，详情页顶部显示进度条（SSE）。
+- 成功后跳转 `/option-backtest/detail.html?id={taskId}`，详情页轮询任务进度。
 - 支持“保存草稿”（localStorage + 服务端草稿两种）、“保存为模板”（写入 `obt_template` 或 `params_json` 模板库）、“重置”。
 - 离开页面时若有未保存修改，弹出确认。
 
@@ -879,7 +878,7 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 | 每日净值/资金    | 日期、单位净值、总权益、当日收益、累计收益、回撤、现金、持仓市值、仓位、信号状态、持仓数、费用                                 |
 | 参数与日志      | 全量参数（分组）、运行日志（级别/时间/内容）、数据版本、引擎版本                                               |
 | 数据质量       | 实际起始日、缺失K线合约数、零成交占比、无行情天数、指数K线来源、告警列表                                           |
-| 导出         | PDF 报告、Excel（持仓/交易/清仓/净值分 sheet）、CSV                                            |
+| 导出         | CSV（task/equity/positions/trades/closes）；Excel/PDF 为规划项                         |
 
 ### 7.5 交互细节
 
@@ -907,7 +906,7 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 
 ### 8.1 数据量与内存
 
-- 全量 31,738 合约、2.3M 根日K；但单次只加载 5 个标的、目标区间内合约（约 1.5 万合约 / 120 万根）。
+- 全量 32,507 合约、12 个标的；单次只加载所选标的与目标区间内合约（当前主任务 3 标的）。
 - K 线解析为 `long[] date + float[] close`，单合约约 1~2 KB；1.5 万合约约 30 MB；避免保留 JSON 字符串。
 - 按 `(underlying, month)` 预分组；仅在需要时解析该合约 K 线（惰性）。
 - 峰值内存目标 < 1 GB；任务串行度 2，避免并发打爆。
@@ -957,15 +956,15 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 
 - 用 2020-02-03 ~ 2020-03-23（疫情底）跑通一个完整周期，校验：首次建仓日、20 日 5% 节奏、顶部信号卖出、右侧清仓。
 - 用 2024-01-31 ~ 2024-09-26（最大回撤区间）校验回撤计算与最大回撤日期。
-- 5 标的 + 000852 全量跑通，确认无空指针/除零/负数量。
+- 3 标的（159915 / 588000 / IM1000）全量跑通，确认无空指针/除零/负数量。
 
 ### 9.3 验收标准
 
-1. 默认参数（2017-01-01 ~ 2026-11-25，100 万，5 标的）单次运行 < 60s，落库成功。
+1. 当前主参数（2022-01-01 ~ 2026-12-07，100 万，3 标的）单次运行 < 60s，落库成功。
 2. 创建页可完成参数配置、校验、预估并成功创建任务；列表能查询到任务；排序/分页/搜索/导出正确。
-3. 详情页所有图表与 5 个表格有数据；导出 CSV/Excel 可打开且行数一致。
+3. 详情页图表与 5 个表格有数据；导出 CSV 可打开且行数一致。
 4. 任意交易可追溯到 `reason_code` 与触发值。
-5. 数据质量页明确显示「实际起始 2019-12-23」及缺失合约统计。
+5. 数据质量页明确显示「实际首笔 2022-11-15」及缺失合约统计。
 6. 重跑同参数结果一致（除时间戳）。
 
 ---
@@ -974,47 +973,47 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 
 | 阶段 | 内容                                 | 产出                                 | 预估     |
 |----|------------------------------------|------------------------------------|--------|
-| P1 | 引擎骨架 + 数据加载 + 合约选择 + 买卖规则 + 指标     | `OptionBsEngine` + 单测 + CLI 实跑     | 3 人日   |
-| P2 | DDL + 持久化 + 任务状态机 + API（含创建/校验/预估） | 7 张表 + REST + SSE                  | 2 人日   |
+| P1 | 引擎骨架 + 数据加载 + 合约选择 + 买卖规则 + 指标     | `OptionBsEngine` + 单测 + CLI 实测     | 3 人日   |
+| P2 | DDL + 持久化 + 任务状态机 + API（含创建/校验/预估） | 8 张表 + REST（SSE 为规划项）              | 2 人日   |
 | P3 | 创建页 + 列表页（选中 UI 方案）                | `create.html` + `list.html` + 接口联调 | 2.5 人日 |
-| P4 | 详情页（图表 + 5 个表格 + 导出）               | `detail.html` + 实跑报告               | 3 人日   |
+| P4 | 详情页（图表 + 5 个表格 + 导出）               | `detail.html` + 实测报告               | 3 人日   |
 | P5 | 数据质量/对比/模板/文档/验收                   | 文档 + 验收清单                          | 1.5 人日 |
 
-> 实跑报告包含：净值曲线、年度收益、最大回撤区间、交易统计、分标的贡献、典型周期复盘（建仓→加仓→止盈→清仓）。
+> 实测报告包含：净值曲线、年度收益、最大回撤区间、交易统计、分标的贡献、典型周期复盘（建仓→加仓→止盈→清仓）。
 
 ---
 
 ## 11. 待确认 / 可配置决策点
 
-| #   | 决策          | 默认             | 备选                       |
-|-----|-------------|----------------|--------------------------|
-| D1  | 次1/次2 月份口径  | 当月+次月+当季       | 当月+当季+下季 / 当月+次月+次2月     |
-| D2  | 中证1000 标的   | 000852 中金所指数期权 | 剔除 / 512100 ETF（无期权，不可行） |
-| D3  | 加仓作用范围      | 全标的等权          | 仅触发标的                    |
-| D4  | 合约集合        | 周期内固定          | 每日按最新价重选                 |
-| D5  | 滑点          | 0（严格收盘价）       | 1~5 bps                  |
-| D6  | 到期处理        | 内在价值结算         | 实物交割/移仓                  |
-| D7  | 账户止盈基准      | 权益/本金          | 权益/投入成本                  |
-| D8  | 新底周期预算      | 重置 100%        | 仅补足至 100%                |
-| D9  | 顶周期内再次 3    | 不重置参考价         | 重置                       |
-| D10 | 000852 指数K线 | 东财拉取 + 缓存      | 手工导入 CSV                 |
+| #   | 决策         | 默认                         | 备选                       |
+|-----|------------|----------------------------|--------------------------|
+| D1  | 次1/次2 月份口径 | 当月+次月+当季                   | 当月+当季+下季 / 当月+次月+次2月     |
+| D2  | 中证1000 标的  | IM1000 中金所指数期权             | 剔除 / 512100 ETF（无期权，不可行） |
+| D3  | 加仓作用范围     | 全标的等权                      | 仅触发标的                    |
+| D4  | 合约集合       | 周期内固定                      | 每日按最新价重选                 |
+| D5  | 滑点         | 0（严格收盘价）                   | 1~5 bps                  |
+| D6  | 到期处理       | 内在价值结算                     | 实物交割/移仓                  |
+| D7  | 账户止盈基准     | 权益/本金                      | 权益/投入成本                  |
+| D8  | 新底周期预算     | 重置 100%                    | 仅补足至 100%                |
+| D9  | 顶周期内再次 3   | 不重置参考价                     | 重置                       |
+| D10 | IM1000 行情  | `base_option` 合约日K + 数据加载器 | 外部缓存 / 手工导入 CSV          |
 
 ---
 
-## 12. 已落地实现（2026-11-26）
+## 12. 已落地实现（2026-12-14）
 
-| 层    | 实现                                                                                                                                                                                                                                                                                       |
-|------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 引擎   | `com.bebopze.tdx.quant.optionbs.OptionBtEngine`：日频事件循环、周期去抖、5 档×3 月、5%/10% 建仓、7 条卖出规则、到期结算、指标                                                                                                                                                                                            |
-| 数据   | `OptionBsDataLoader`：`base_option` / `base_stock` / `qa_market_mid_cycle`；ETF 改用**未复权**腾讯日K并缓存 `obt_index_kline`；000852 指数K线缓存                                                                                                                                                           |
-| 落库   | `dal/entity/Obt*DO` + `dal/mapper/Obt*Mapper` + `resources/.../mapper/Obt*Mapper.xml`；`OptionBsRepository` 只做编排；覆盖 `obt_task` / `obt_daily_equity` / `obt_daily_position` / `obt_trade` / `obt_close_record` / `obt_signal_event` / `obt_task_log`（+ `obt_index_kline` / `obt_template`） |
-| API  | `OptionBsBacktestController`：`/api/option/backtest/run`、`/page`、`/{id}`、`/stats`、`/equity`、`/positions`、`/trades`、`/closes`、`/signals`、`/logs`、`/export`、`/underlyings`、`/favorite`、`/cancel`                                                                                            |
-| 前端   | `static/option-backtest/{create,list,detail}.html` + `assets/common.css                                                                                                                                                                                                                  |js`；A 深色终端为默认，右上角切换 B 浅色专业模式；ECharts 图表随主题重绘 |
-| 校验   | 前后端双重校验；创建后异步执行 + 轮询进度；失败返回 `error_msg`                                                                                                                                                                                                                                                  |
-| 数据质量 | 未复权价、成交量>0、价格>0.001、距到期≥3 天、信号去抖；页面展示实际数据起始                                                                                                                                                                                                                                              |
-| 基线   | [实跑报告](./实跑报告.md)：+3,352.71% / 年化 67.12% / 最大回撤 -24.78%                                                                                                                                                                                                                                  |
+| 层    | 实现                                                                                                                                                                                                                                                                         |
+|------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 引擎   | `com.bebopze.tdx.quant.optionbs.OptionBtEngine`：日频事件循环、周期去抖、5 档×3 月、5%/10% 建仓、7 条卖出规则、到期结算、指标                                                                                                                                                                              |
+| 数据   | `OptionBsDataLoader`：`base_option` / `base_stock` / `qa_market_mid_cycle`；ETF 使用**未复权**行情；IM1000 走中金所指数期权数据；当前库无 `obt_index_kline`                                                                                                                                         |
+| 落库   | `dal/entity/Obt*DO` + `dal/mapper/Obt*Mapper` + `resources/.../mapper/Obt*Mapper.xml`；`OptionBsRepository` 只做编排；覆盖 `obt_task` / `obt_daily_equity` / `obt_daily_position` / `obt_trade` / `obt_close_record` / `obt_signal_event` / `obt_task_log` / `obt_template`（共 8 张） |
+| API  | `OptionBsBacktestController`：`/api/option/backtest/run`、`/page`、`/{id}`、`/stats`、`/equity`、`/positions`、`/trades`、`/closes`、`/signals`、`/logs`、`/export`、`/underlyings`、`/favorite`、`/cancel`                                                                              |
+| 前端   | `static/option-backtest/{create,list,detail}.html` + `assets/common.css` + `assets/common.js`；A 深色终端为默认，右上角切换 B 浅色专业模式；ECharts 图表随主题重绘                                                                                                                                     |
+| 校验   | 前后端双重校验；创建后异步执行 + 轮询进度；失败返回 `error_msg`                                                                                                                                                                                                                                    |
+| 数据质量 | 未复权价、成交量>0、价格>0.001、距到期≥3 天、信号去抖；页面展示实际数据起始                                                                                                                                                                                                                                |
+| 基线   | [实测报告](./实测报告.md)：id=9，+626,792.45% / 年化 765.19% / 最大回撤 -78.23% / 交易 23,674 笔                                                                                                                                                                                              |
 
-**启动/复现**：`mvn -DskipTests package` → `bash scripts/deploy/restart.sh run`；命令行见实跑报告。
+**启动/复现**：`mvn -DskipTests package` → `bash scripts/deploy/restart.sh run`；命令行见实测报告。
 
 ## 13. 附：规则速查表（一页版）
 
@@ -1022,8 +1021,8 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 
 | 规则   | 触发                           | 动作                             |
 |------|------------------------------|--------------------------------|
-| 建仓   | 底周期每交易日                      | 5% 本金，5 档 × 3 月 × 标的等权         |
-| 下跌加仓 | 每 -5%                        | 10% 本金，等比                      |
+| 建仓   | 底周期每交易日                      | 5% 资金基数，5 档 × 3 月 × 标的等权       |
+| 下跌加仓 | 每 -5%                        | 10% 资金基数，等比                    |
 | 上限   | 成本 100%                      | 停止买入（卖后不再买）                    |
 | 单票止盈 | 每 +100%                      | 该合约 -10%                       |
 | 账户止盈 | 每 +50%                       | 全部 -10%                        |
@@ -1036,17 +1035,17 @@ data: {"taskId":10248,"status":2,"finalEquity":3846200}
 
 ### 13.2 中期顶 → 认沽
 
-| 规则   | 触发                           | 动作                     |
-|------|------------------------------|------------------------|
-| 建仓   | 顶周期每交易日                      | 5% 本金，5 档 × 3 月 × 标的等权 |
-| 上涨加仓 | 每 +5%                        | 10% 本金，等比              |
-| 单票止盈 | 每 +100%                      | 该合约 -10%               |
-| 账户止盈 | 每 +50%                       | 全部 -10%                |
-| 信号卖出 | 底周期每日                        | 全部 -10%                |
-| 强势卖出 | 每 -5%                        | 该标的 -20%               |
-| 左侧卖1 | 每 +5%                        | 该标的 -30%               |
-| 左侧卖2 | 上MA5 / MA5多 / 上MA10          | 该标的 -30%（一次）           |
-| 右侧卖  | MA10多 / SSF多 / 上MA20 / MA20多 | 该标的清仓                  |
+| 规则   | 触发                           | 动作                       |
+|------|------------------------------|--------------------------|
+| 建仓   | 顶周期每交易日                      | 5% 资金基数，5 档 × 3 月 × 标的等权 |
+| 上涨加仓 | 每 +5%                        | 10% 资金基数，等比              |
+| 单票止盈 | 每 +100%                      | 该合约 -10%                 |
+| 账户止盈 | 每 +50%                       | 全部 -10%                  |
+| 信号卖出 | 底周期每日                        | 全部 -10%                  |
+| 强势卖出 | 每 -5%                        | 该标的 -20%                 |
+| 左侧卖1 | 每 +5%                        | 该标的 -30%                 |
+| 左侧卖2 | 上MA5 / MA5多 / 上MA10          | 该标的 -30%（一次）             |
+| 右侧卖  | MA10多 / SSF多 / 上MA20 / MA20多 | 该标的清仓                    |
 
 ---
 
