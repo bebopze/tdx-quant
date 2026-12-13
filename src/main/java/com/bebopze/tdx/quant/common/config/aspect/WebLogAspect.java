@@ -34,9 +34,11 @@ public class WebLogAspect {
 
 
     /**
-     * 捕获所有 Controller层的方法
+     * 捕获 com.bebopze.tdx.quant 下所有 Controller 类的方法       ->       ( @RestController   ||   @Controller )   &&   com.bebopze.tdx.quant
      */
-    @Around("execution(* com.bebopze.tdx.quant.web.*.*(..))")
+    @Around("(within(@org.springframework.web.bind.annotation.RestController *) "
+            + "|| within(@org.springframework.stereotype.Controller *)) "
+            + "&& execution(* com.bebopze.tdx.quant..*(..))")
     public Object doBefore(ProceedingJoinPoint pjp) throws Throwable {
         long startTime = System.currentTimeMillis();
 
@@ -45,15 +47,13 @@ public class WebLogAspect {
         log(pjp.getArgs());
 
 
-        // exec
-        Object result = pjp.proceed();
-
-
-        // 统计时间
-        log.info("{}   -   totalTime : {}", requestPath(), formatNow2Hms(startTime));
-
-
-        return result;
+        try {
+            // exec
+            return pjp.proceed();
+        } finally {
+            // 统计时间（异常请求也必须记录耗时）
+            log.info("{}   -   totalTime : {}", requestPath(), formatNow2Hms(startTime));
+        }
     }
 
 
