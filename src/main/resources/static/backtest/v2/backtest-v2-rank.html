@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>回测 V2 - 组合排行</title>
+    <link href="../js/vendor/bootstrap/5.3.0/bootstrap.min.css" rel="stylesheet">
+    <script src="../js/vendor/bootstrap/5.3.0/bootstrap.bundle.min.js"></script>
+    <script src="../js/config.js"></script>
+    <style>
+        body { padding: 12px; font-size: 13px; }
+        th { cursor: pointer; white-space: nowrap; }
+        td { white-space: nowrap; }
+        .ret-pos { color: #d00; font-weight: 600; }
+        .ret-neg { color: #090; font-weight: 600; }
+        .table-sm td, .table-sm th { padding: 3px 8px; }
+        #tbl tbody tr:hover { background: #f2f7ff; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+
+    <div class="d-flex align-items-center mb-2 flex-wrap gap-2">
+        <h5 class="mb-0 me-2">回测 V2 <span class="badge bg-secondary">组合排行</span></h5>
+        <input id="batchNo" class="form-control form-control-sm" style="width:110px" placeholder="batchNo" value="151">
+        <button class="btn btn-sm btn-primary" id="btnLoad">加载批次</button>
+
+        <span class="ms-3"><input id="kw" class="form-control form-control-sm d-inline" style="width:180px" placeholder="策略关键字过滤，如 百日新高"></span>
+        <label class="ms-2"><input type="checkbox" id="hideFailFast"> 只看未淘汰</label>
+        <span class="ms-2 muted" id="info"></span>
+
+        <span class="ms-auto">
+            <input id="startDate" type="date" class="form-control form-control-sm d-inline" style="width:150px">
+            <input id="endDate" type="date" class="form-control form-control-sm d-inline" style="width:150px">
+            <input id="topN" type="number" class="form-control form-control-sm d-inline" style="width:80px" value="10" title="TOP N 明细">
+            <button class="btn btn-sm btn-outline-danger" id="btnRun">运行 v2 扫描并落库</button>
+        </span>
+    </div>
+
+    <div id="runInfo" class="text-muted mb-2"></div>
+
+    <div class="table-responsive" style="max-height: calc(100vh - 140px); overflow:auto;">
+        <table class="table table-sm table-hover table-bordered" id="tbl">
+            <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+            <tr>
+                <th data-k="id">taskId</th>
+                <th data-k="buyStrategy">B 策略</th>
+                <th data-k="totalReturnPct">总收益%</th>
+                <th data-k="annualReturnPct">年化%</th>
+                <th data-k="maxDrawdownPct">最大回撤%</th>
+                <th data-k="sharpeRatio">夏普</th>
+                <th data-k="winPct">胜率%</th>
+                <th data-k="totalTrades">成交笔数</th>
+                <th data-k="totalDays">天数</th>
+                <th data-k="failFastFlag">淘汰</th>
+                <th data-k="endDate">结束日</th>
+                <th data-k="favoriteFlag">收藏</th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let rows = [];
+    let sortKey = 'totalReturnPct';
+    let sortAsc = false;
+
+    const api = (path, opt) => ApiUtils.fetch(path, opt);
+
+    async function getJson(path, opt) {
+        const res = await api(path, opt);
+        let body = null;
+        try {
+            body = await res.json();
+        } catch (e) {
+            throw new Error(`HTTP ${res.status}：后端返回非 JSON 响应`);
+        }
+        if (!res.ok) {
+            throw new Error(body && body.msg ? body.msg : `HTTP ${res.status}`);
+        }
+        if (!body || !body.success) {
+            throw new Error((body && body.msg) || '请求失败');
+        }
+        return body.data;
+    }
+
+    function showError(context, err) {
+        const msg = `${context}：${err && err.message ? err.message : String(err)}`;
+        document.getElementById('runInfo').textContent = msg;
+        alert(msg);
+    }
+
+    function isV2(t) {
+        try {
+            const ext = typeof t.extData === 'string' ? JSON.parse(t.extData) : (t.extData || {});
+            return ext.engineVersion === 'v2';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function num(v, d = 2) {
+        if (v === null || v === undefined || v === '') return '-';
+        const n = Number(v);
+        return isNaN(n) ? '-' : n.toFixed(d);
+    }
+
+    function render() {
+        const kw = document.getElementById('kw').value.trim();
+        const hideFF = document.getElementById('hideFailFast').checked;
+
+        let list = rows.slice();
+        if (kw) list = list.filter(r => (r.buyStrategy || '').includes(kw));
+        if (hideFF) list = list.filter(r => !r.failFastFlag);
+        list.sort((a, b) => {
+            let x = a[sortKey], y = b[sortKey];
+            if (x === null || x === undefined) x = -Infinity;
+            if (y === null || y === undefined) y = -Infinity;
+            const r = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y));
+            return sortAsc ? r : -r;
+        });
+
+        const tb = document.querySelector('#tbl tbody');
+        tb.innerHTML = list.slice(0, 1000).map(r => {
+            const ret = Number(r.totalReturnPct);
+            const cls = ret > 0 ? 'ret-pos' : (ret < 0 ? 'ret-neg' : '');
+            return `<tr data-id="${r.id}" data-bs-toggle="tooltip" title="点击查看分析">
+                <td>${r.id}</td>
+                <td>${r.buyStrategy || ''}</td>
+                <td class="${cls}">${num(r.totalReturnPct)}</td>
+                <td>${num(r.annualReturnPct)}</td>
+                <td>${num(r.maxDrawdownPct)}</td>
+                <td>${num(r.sharpeRatio, 3)}</td>
+                <td>${num(r.winPct)}</td>
+                <td>${r.totalTrades ?? '-'}</td>
+                <td>${r.totalDays ?? '-'}</td>
+                <td>${r.failFastFlag ? '<span class="badge bg-warning text-dark">是</span>' : ''}</td>
+                <td>${r.endDate || '-'}</td>
+                <td>${r.favoriteFlag ? '★' : ''}</td>
+            </tr>`;
+        }).join('');
+
+        tb.querySelectorAll('tr').forEach(tr => {
+            tr.addEventListener('click', () => {
+                window.open(`backtest-analysis-v2.html?taskId=${tr.dataset.id}`, '_blank');
+            });
+        });
+
+        document.getElementById('info').textContent =
+            `共 ${rows.length} 条 v2 任务，当前显示 ${Math.min(list.length, 1000)} 条`;
+    }
+
+    async function loadBatch() {
+        const batchNo = document.getElementById('batchNo').value.trim();
+        const t0 = performance.now();
+        const list = await getJson(`/api/backtest/task/list?batchNoList=${encodeURIComponent(batchNo)}`);
+        rows = (list || []).filter(isV2);
+        const ms = (performance.now() - t0).toFixed(0);
+        document.getElementById('runInfo').textContent = `加载 ${rows.length} 条 v2 任务，耗时 ${ms} ms`;
+        render();
+    }
+
+    async function runPersist() {
+        const startDate = document.getElementById('startDate').value || '2017-01-01';
+        const endDate = document.getElementById('endDate').value || new Date().toISOString().slice(0, 10);
+        const topN = document.getElementById('topN').value || '10';
+
+        document.getElementById('btnRun').disabled = true;
+        document.getElementById('runInfo').textContent = '扫描并落库中（10 年 867 组合约 1 分钟）…';
+
+        try {
+            const data = await getJson(
+                `/api/backtest/v2/exec/v1-persist?startDate=${startDate}&endDate=${endDate}&topN=${topN}`,
+                {method: 'POST'});
+            document.getElementById('runInfo').textContent =
+                `完成：batchNo=${data.batchNo}，组合=${data.combos}，明细=${data.detailCombos}，耗时=${Math.round(data.elapsedMs / 1000)}s`;
+            document.getElementById('batchNo').value = data.batchNo;
+            await loadBatch();
+        } catch (e) {
+            showError('扫描并落库失败', e);
+        } finally {
+            document.getElementById('btnRun').disabled = false;
+        }
+    }
+
+    document.querySelectorAll('#tbl th').forEach(th => {
+        th.addEventListener('click', () => {
+            const k = th.dataset.k;
+            if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
+            render();
+        });
+    });
+
+    document.getElementById('btnLoad').addEventListener('click', () => loadBatch().catch(e => showError('加载批次失败', e)));
+    document.getElementById('btnRun').addEventListener('click', runPersist);
+    document.getElementById('kw').addEventListener('input', render);
+    document.getElementById('hideFailFast').addEventListener('change', render);
+
+    document.getElementById('startDate').value = '2017-01-01';
+    document.getElementById('endDate').value = new Date().toISOString().slice(0, 10);
+
+    loadBatch().catch(e => showError('加载批次失败', e));
+</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>回测分析 V2（按需取数）</title>
+    <link href="../js/vendor/bootstrap/5.3.0/bootstrap.min.css" rel="stylesheet">
+    <script src="../js/vendor/bootstrap/5.3.0/bootstrap.bundle.min.js"></script>
+    <script src="../js/vendor/echarts/5.4.0/echarts.min.js"></script>
+    <script src="../js/config.js"></script>
+    <style>
+        body { padding: 12px; font-size: 13px; }
+        .metric { border: 1px solid #e5e5e5; border-radius: 6px; padding: 6px 10px; margin-right: 8px; margin-bottom: 8px; display: inline-block; }
+        .metric .k { color: #888; font-size: 12px; }
+        .metric .v { font-weight: 600; font-size: 15px; }
+        #navChart, #retChart { width: 100%; height: 320px; }
+        .table-sm td, .table-sm th { padding: 2px 6px; font-size: 12px; }
+        .muted { color: #999; }
+        .sticky-top-2 { position: sticky; top: 0; background: #fff; z-index: 2; }
+        .pos { color: #d00; }
+        .neg { color: #090; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+
+    <div class="d-flex align-items-center mb-2">
+        <h5 class="mb-0 me-3">回测分析 <span class="badge bg-secondary">V2</span></h5>
+        <span class="muted me-3">taskId：<b id="taskIdLabel">-</b></span>
+        <input type="date" id="startDate" class="form-control form-control-sm me-2" style="width:150px">
+        <input type="date" id="endDate" class="form-control form-control-sm me-2" style="width:150px">
+        <button class="btn btn-sm btn-primary me-2" id="btnLoad">加载</button>
+        <button class="btn btn-sm btn-outline-secondary" id="btnTopCount">榜单统计</button>
+        <span class="muted ms-3" id="loadInfo"></span>
+    </div>
+
+    <div id="summaryBox" class="mb-1"></div>
+
+    <div class="row">
+        <div class="col-12">
+            <div id="navChart"></div>
+        </div>
+        <div class="col-12">
+            <div id="retChart"></div>
+        </div>
+    </div>
+
+    <div class="row mt-2">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header py-1">
+                    <b>单日明细</b> <span class="muted" id="dayLabel">点击上方图表中的某一天</span>
+                </div>
+                <div class="card-body p-2">
+                    <ul class="nav nav-tabs" id="dayTab" role="tablist">
+                        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#panePos">持仓</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#paneClear">清仓</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#paneTrade">成交</a></li>
+                    </ul>
+                    <div class="tab-content pt-2">
+                        <div class="tab-pane fade show active" id="panePos">
+                            <div class="table-responsive" style="max-height:320px"><table class="table table-sm table-hover" id="tblPos"></table></div>
+                        </div>
+                        <div class="tab-pane fade" id="paneClear">
+                            <div class="table-responsive" style="max-height:320px"><table class="table table-sm table-hover" id="tblClear"></table></div>
+                        </div>
+                        <div class="tab-pane fade" id="paneTrade">
+                            <div class="table-responsive" style="max-height:320px"><table class="table table-sm table-hover" id="tblTrade"></table></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-2">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header py-1"><b>榜单统计（区间 ≤ 800 天）</b></div>
+                <div class="card-body p-2">
+                    <div class="table-responsive" style="max-height:360px"><table class="table table-sm table-hover" id="tblTopCount"></table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const taskId = new URLSearchParams(window.location.search).get('taskId');
+    document.getElementById('taskIdLabel').textContent = taskId || '-';
+
+    let series = null;
+    let navChart = echarts.init(document.getElementById('navChart'));
+    let retChart = echarts.init(document.getElementById('retChart'));
+
+    const fmt = (v, d = 2) => (v === null || v === undefined || isNaN(v)) ? '-' : Number(v).toFixed(d);
+    const cls = (v) => v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
+
+    window.addEventListener('resize', () => {
+        navChart.resize();
+        retChart.resize();
+    });
+
+    async function getJson(path) {
+        const res = await ApiUtils.fetch(path);
+        const body = await res.json();
+        if (!body.success) throw new Error(body.msg || '请求失败');
+        return body.data;
+    }
+
+    function initDateBySummary(summary) {
+        const task = summary.task || {};
+        const start = task.startDate || '2017-01-01';
+        const end = task.endDate || new Date().toISOString().slice(0, 10);
+        document.getElementById('startDate').value = start;
+        document.getElementById('endDate').value = end;
+
+        const m = summary.metrics || {};
+        const box = document.getElementById('summaryBox');
+        const items = [
+            ['总收益率', fmt(m.totalReturnPct) + '%'],
+            ['年化', fmt(m.annualReturnPct) + '%'],
+            ['最大回撤', fmt(m.maxDrawdownPct) + '%'],
+            ['夏普', fmt(m.sharpeRatio, 3)],
+            ['胜率', fmt(m.winPct) + '%'],
+            ['盈亏比', fmt(m.profitFactor, 3)],
+            ['交易日', m.totalDays ?? '-'],
+            ['成交笔数', m.totalTrades ?? '-'],
+            ['期末净值', fmt(m.finalNav, 4)],
+            ['提前淘汰', String(m.failFastFlag ?? '-')],
+            ['数据范围', summary.dataRange || '-']
+        ];
+        box.innerHTML = items.map(([k, v]) =>
+            `<span class="metric"><span class="k">${k}</span> <span class="v">${v}</span></span>`).join('');
+    }
+
+    function renderSeries(s) {
+        const dates = s.tradeDate || [];
+
+        navChart.setOption({
+            animation: false,
+            tooltip: {trigger: 'axis'},
+            legend: {data: ['普通净值', '融资净值']},
+            grid: {left: 55, right: 20, top: 30, bottom: 25},
+            xAxis: {type: 'category', data: dates, boundaryGap: false},
+            yAxis: {type: 'value', scale: true},
+            dataZoom: [{type: 'inside'}, {type: 'slider', height: 16, bottom: 2}],
+            series: [
+                {name: '普通净值', type: 'line', showSymbol: false, sampling: 'lttb', data: s.nav},
+                {name: '融资净值', type: 'line', showSymbol: false, sampling: 'lttb', data: s.marginNav}
+            ]
+        }, true);
+
+        retChart.setOption({
+            animation: false,
+            tooltip: {trigger: 'axis'},
+            legend: {data: ['普通日收益%', '融资日收益%']},
+            grid: {left: 55, right: 20, top: 30, bottom: 25},
+            xAxis: {type: 'category', data: dates, boundaryGap: false},
+            yAxis: {type: 'value', scale: true},
+            dataZoom: [{type: 'inside'}, {type: 'slider', height: 16, bottom: 2}],
+            series: [
+                {name: '普通日收益%', type: 'line', showSymbol: false, sampling: 'lttb',
+                 data: (s.dailyReturn || []).map(v => v * 100)},
+                {name: '融资日收益%', type: 'line', showSymbol: false, sampling: 'lttb',
+                 data: (s.marginDailyReturn || []).map(v => v * 100)}
+            ]
+        }, true);
+    }
+
+    async function loadSeries() {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        const t0 = performance.now();
+        const s = await getJson(`/api/backtest/v2/analysis/series?taskId=${taskId}&startDate=${startDate}&endDate=${endDate}`);
+        series = s;
+        renderSeries(s);
+        const ms = (performance.now() - t0).toFixed(0);
+        document.getElementById('loadInfo').textContent =
+            `序列 ${s.size} 天，耗时 ${ms} ms（列式，一次请求）`;
+    }
+
+    function onChartClick(params) {
+        if (!series || !series.tradeDate) return;
+        const idx = params.dataIndex;
+        const date = series.tradeDate[idx];
+        if (date) loadDay(date);
+    }
+    navChart.on('click', onChartClick);
+    retChart.on('click', onChartClick);
+
+    function tableHtml(headers, rows) {
+        const th = headers.map(h => `<th class="sticky-top-2">${h}</th>`).join('');
+        const tr = rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('');
+        return `<thead><tr>${th}</tr></thead><tbody>${tr}</tbody>`;
+    }
+
+    async function loadDay(date) {
+        document.getElementById('dayLabel').textContent = date + '（按需加载）';
+        const t0 = performance.now();
+        const d = await getJson(`/api/backtest/v2/analysis/day?taskId=${taskId}&tradeDate=${date}`);
+
+        const pos = d.positions || [];
+        document.getElementById('tblPos').innerHTML = tableHtml(
+            ['代码', '名称', '数量', '可用', '成本', '收盘', '市值', '当日盈亏', '累计盈亏', '仓位%'],
+            pos.map(e => [
+                e.stockCode, e.stockName, e.quantity, e.avlQuantity,
+                fmt(e.avgCostPrice, 3), fmt(e.closePrice, 3), fmt(e.marketValue),
+                `<span class="${cls(e.capTodayPnl)}">${fmt(e.capTodayPnl)}</span>`,
+                `<span class="${cls(e.capTotalPnl)}">${fmt(e.capTotalPnl)}</span>`,
+                fmt(e.positionPct)
+            ])
+        );
+
+        const clear = d.clearPositions || [];
+        document.getElementById('tblClear').innerHTML = tableHtml(
+            ['代码', '名称', '数量', '成本', '收盘', '市值', '累计盈亏', '累计%', '买入日'],
+            clear.map(e => [
+                e.stockCode, e.stockName, e.quantity, fmt(e.avgCostPrice, 3), fmt(e.closePrice, 3),
+                fmt(e.marketValue),
+                `<span class="${cls(e.capTotalPnl)}">${fmt(e.capTotalPnl)}</span>`,
+                fmt(e.capTotalPnlPct), e.buyDate
+            ])
+        );
+
+        const trades = d.trades || [];
+        document.getElementById('tblTrade').innerHTML = tableHtml(
+            ['代码', '名称', '方向', '价格', '数量', '金额', '仓位%', '信号'],
+            trades.map(e => [
+                e.stockCode, e.stockName,
+                e.tradeType === 1 ? '<span class="pos">买</span>' : '<span class="neg">卖</span>',
+                fmt(e.price, 3), e.quantity, fmt(e.amount), fmt(e.positionPct),
+                (e.tradeSignalDesc || '')
+            ])
+        );
+
+        const ms = (performance.now() - t0).toFixed(0);
+        document.getElementById('dayLabel').textContent =
+            `${date}：持仓 ${pos.length} / 清仓 ${clear.length} / 成交 ${trades.length}，耗时 ${ms} ms`;
+    }
+
+    async function loadTopCount() {
+        const endDate = document.getElementById('endDate').value;
+        const startDate = document.getElementById('startDate').value;
+        const data = await getJson(
+            `/api/backtest/v2/analysis/top-count?taskId=${taskId}&startDate=${startDate}&endDate=${endDate}&page=1&size=100`);
+        const list = data.list || [];
+        document.getElementById('tblTopCount').innerHTML = tableHtml(
+            ['代码', '名称', '上榜次数', '买入次数', '卖出次数', '买入金额', '盈亏'],
+            list.map(e => [
+                e.stockCode, e.stockName, e.count ?? e.topCount ?? '-',
+                e.buyCount ?? '-', e.sellCount ?? '-',
+                fmt(e.buyAmount ?? e.amount), fmt(e.profit ?? e.profitAmount)
+            ])
+        );
+    }
+
+    async function loadAll() {
+        if (!taskId) {
+            alert('缺少 taskId');
+            return;
+        }
+        try {
+            const summary = await getJson(`/api/backtest/v2/analysis/summary?taskId=${taskId}`);
+            initDateBySummary(summary);
+            await loadSeries();
+        } catch (e) {
+            alert('加载失败: ' + e.message);
+        }
+    }
+
+    document.getElementById('btnLoad').addEventListener('click', loadAll);
+    document.getElementById('btnTopCount').addEventListener('click', () => loadTopCount().catch(e => alert(e.message)));
+
+    loadAll();
+</script>
+</body>
+</html>
