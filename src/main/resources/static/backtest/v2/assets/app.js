@@ -152,7 +152,7 @@
             <label class="field"><span>单一个股总持仓上限%（占账户总资金比例）</span><input id="singleStockMaxPosPct" type="number" min="0.01" max="100" step="0.01" value="5"></label>
             <label class="field"><span>单一个股单次买入下限%（占账户总资金比例）</span><input id="singleStockMinBuyPosPct" type="number" min="0" max="100" step="0.01" value="0.5"></label>
             <label class="field"><span>单一个股单次买入上限%（占剩余资金比例）</span><input id="singleStockMaxBuyAvlPct" type="number" min="0.01" max="100" step="0.01" value="100"></label>
-            <label class="field"><span>B 策略持仓占比（占账户总资金比例，0~100%）</span><input id="strategyPosRatio" type="number" min="0" max="100" step="0.01" value="1"></label>
+            <label class="field"><span>B 策略持仓占比（占账户总资金比例，0~100%）</span><input id="strategyPosPct" type="number" min="0" max="100" step="0.01" value="1"></label>
             <label class="field"><span>C_SSF 偏离率%</span><input id="cSsfDeviationPct" type="number" min="0" max="100" step="0.1" value="5.0"></label>
             <label class="field"><span>涨停口径</span><select id="ztFlag"><option value="">null · 不限</option><option value="false">false · 只买非涨停</option><option value="true">true · 只买涨停</option></select></label>
             <label class="field"><span>大盘仓位限制</span><select id="marketPosLimitFlag"><option value="true">true</option><option value="false">false</option></select></label>
@@ -238,7 +238,7 @@
             ztFlag: $('#ztFlag').value === '' ? null : bool('#ztFlag'),
             marketPosLimitFlag: bool('#marketPosLimitFlag'),
             top1TopBlockFlag: bool('#top1TopBlockFlag'),
-            strategyPosRatio: nums('#strategyPosRatio'),
+            strategyPosPct: nums('#strategyPosPct'),
             cSsfDeviationPct: nums('#cSsfDeviationPct'),
             failFastFlag: bool('#failFastFlag'),
             checkTradeFlag: bool('#checkTradeFlag'),
@@ -252,7 +252,7 @@
             ['单一个股总持仓上限（占账户总资金比例）', req.singleStockMaxPosPct, 0.01, 100],
             ['单一个股单次买入下限（占账户总资金比例）', req.singleStockMinBuyPosPct, 0, 100],
             ['单一个股单次买入上限（占剩余资金比例）', req.singleStockMaxBuyAvlPct, 0.01, 100],
-            ['B 策略持仓占比（占账户总资金比例，0~100%）', req.strategyPosRatio, 0, 100],
+            ['B 策略持仓占比（占账户总资金比例，0~100%）', req.strategyPosPct, 0, 100],
             ['C_SSF 偏离率', req.cSsfDeviationPct, 0, 100],
             ['初始资金', req.initialCapital, 10000, 1000000000000],
             ['TOP N 明细', req.topN, 1, 100]
@@ -952,7 +952,7 @@
             singleStockMaxPosPct: '单一个股总持仓上限（占账户总资金比例，%）',
             singleStockMinBuyPosPct: '单一个股单次买入下限（占账户总资金比例，%）',
             singleStockMaxBuyAvlPct: '单一个股单次买入上限（占剩余资金比例，%）',
-            strategyPosRatio: 'B 策略持仓占比（占账户总资金比例，0~100%）',
+            strategyPosPct: 'B 策略持仓占比（占账户总资金比例，0~100%）',
             cSsfDeviationPct: 'C_SSF 偏离率%'
         };
         const extRows = ext && typeof ext === 'object' ? Object.entries(ext).map(([k, v]) => [extLabels[k] || k, typeof v === 'object' ? JSON.stringify(v) : v]) : [];
