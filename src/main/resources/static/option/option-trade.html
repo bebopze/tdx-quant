@@ -4159,6 +4159,26 @@
         };
     }
 
+    function contractFromOrder(order) {
+        const o = order || {};
+        const name = String(o.hyjc || '');
+        const raw = o.raw || {};
+        const nameStrike = name.match(/(\d+(?:\.\d+)?)\s*$/);
+        return {
+            id: o.hybm,
+            code: o.hydm,
+            name: o.hyjc,
+            cp: String(o.hylx || '').indexOf('认购') >= 0 || name.indexOf('购') >= 0 ? 'C'
+                : (String(o.hylx || '').indexOf('认沽') >= 0 || name.indexOf('沽') >= 0 ? 'P' : ''),
+            strike: toNum(pick(raw, 'Xqj')) !== null ? toNum(pick(raw, 'Xqj'))
+                : (nameStrike ? toNum(nameStrike[1]) : null),
+            etfCode: o.etfCode,
+            etfName: o.etfName || state.etfNames.get(o.etfCode) || '',
+            contractMonth: contractMonthFromCode(o.hydm || o.hybm),
+            source: 'order',
+        };
+    }
+
     // 期权历史 K 线：K 线页读取 ?code=（期权合约编码 Hybm，8 位）
     function klineUrl(code) {
         return '../kline/kline.html?code=' + encodeURIComponent(String(code || '').trim());
@@ -6005,7 +6025,12 @@
                         o.etfName ? el('div', {class: 'cell-sub', text: o.etfName}) : null)),
                 el('td', {class: 'mono'}, klineCode(o.hybm, o.hybm || '—')),
                 el('td', {class: 'cell-wrap'},
-                    el('div', {text: o.hyjc || '—'}),
+                    el('span', {
+                        class: 'link-cell',
+                        title: '载入实时行情与下单面板',
+                        text: o.hyjc || '—',
+                        onclick: () => selectContract(contractFromOrder(o), {focusOrder: true})
+                    }),
                     el('div', {class: 'cell-sub', text: o.hydm || ''})),
                 el('td', {
                     class: 'center',
@@ -8855,6 +8880,7 @@
         loadInitial();
         state.ageTimer = setInterval(tickQuoteAge, 1000);
     }
+
 
     init();
 </script>
