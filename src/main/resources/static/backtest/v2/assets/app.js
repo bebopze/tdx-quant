@@ -886,9 +886,30 @@
     }
 
     const DETAIL_COLS = {
-        positions: [['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '现价'], ['marketValue', '市值'], ['capTotalPnl', '浮动盈亏'], ['capTotalPnlPct', '收益率%'], ['positionPct', '仓位%'], ['holdingDays', '持有天'], ['topBlockSet', '主线']],
-        clears: [['stockCode', '代码'], ['stockName', '名称'], ['quantity', '数量'], ['avgCostPrice', '成本'], ['closePrice', '卖价'], ['capTotalPnl', '盈亏'], ['capTotalPnlPct', '收益率%'], ['holdingDays', '持有天']],
-        trades: [['tradeType', 'B/S'], ['stockCode', '代码'], ['stockName', '名称'], ['price', '价格'], ['quantity', '数量'], ['amount', '金额'], ['positionPct', '仓位%'], ['tradeSignalDesc', '信号']],
+        positions: [
+            ['stockCode', '股票代码'], ['tradeDate', '交易日'], ['stockName', '股票名称'],
+            ['topBlockSet', '主线板块'], ['industryLv2', '普通行业（LV2）'],
+            ['avgCostPrice', '成本'], ['closePrice', '收盘价'], ['quantity', '持仓数量'],
+            ['avlQuantity', '可用数量'], ['marketValue', '市值'], ['positionPct', '仓位占比(%)'],
+            ['capTotalPnl', '累计盈亏'], ['capTotalPnlPct', '累计盈亏率(%)'],
+            ['capTodayPnl', '当日盈亏'], ['capTodayPnlPct', '当日盈亏率(%)'],
+            ['changePct', '当日涨跌(%)'], ['buyDate', '买入日期'], ['holdingDays', '持仓天数']
+        ],
+        clears: [
+            ['stockCode', '股票代码'], ['tradeDate', '交易日'], ['stockName', '股票名称'],
+            ['topBlockSet', '主线板块'], ['industryLv2', '普通行业（LV2）'],
+            ['avgCostPrice', '成本'], ['closePrice', '收盘价'], ['quantity', '清仓数量'],
+            ['avlQuantity', '可用数量'], ['marketValue', '市值'], ['positionPct', '仓位占比(%)'],
+            ['capTotalPnl', '累计盈亏'], ['capTotalPnlPct', '累计盈亏率(%)'],
+            ['capTodayPnl', '当日盈亏'], ['capTodayPnlPct', '当日盈亏率(%)'],
+            ['changePct', '当日涨跌(%)'], ['buyDate', '买入日期'], ['holdingDays', '持仓天数']
+        ],
+        trades: [
+            ['tradeDate', '交易日期'], ['tradeType', 'B/S类型'], ['tradeSignalDesc', '交易信号'],
+            ['stockCode', '股票代码'], ['stockName', '股票名称'], ['price', '交易价格'],
+            ['quantity', '交易数量'], ['amount', '交易金额'], ['positionPct', '仓位占比(%)'],
+            ['fee', '交易费用']
+        ],
         equity: [['tradeDate', '日期'], ['nav', '单位净值'], ['dailyReturn', '日收益率'], ['capital', '资金'], ['marketValue', '持仓市值'], ['positionPct', '仓位%'], ['posCount', '持仓数']],
         signals: [['start', '起始日'], ['end', '结束日'], ['label', '类型'], ['startNav', '起始净值'], ['endNav', '结束净值']]
     };
@@ -962,11 +983,15 @@
             if (badge) badge.textContent = total;
             $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>#</th>${cols.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${pageRows.map((r, ri) => `<tr><td class="num muted">${(d.page - 1) * d.pageSize + ri + 1}</td>${cols.map(([k]) => {
                 let v = r[k];
-                if (k === 'tradeType') v = v === 1 ? '<b class="pos">B</b>' : v === 2 ? '<b class="neg">S</b>' : v;
+                if (k === 'tradeType') v = v === 1 ? '<b class="pos">买入</b>' : v === 2 ? '<b class="neg">卖出</b>' : v;
                 if (k === 'dailyReturn' && v !== null && v !== undefined) v = fmt(Number(v) * 100, 2) + '%';
                 if (k === 'label') v = v === 'UP' ? '底 → 顶' : v === 'DOWN' ? '顶 → 底' : v;
-                if (typeof v === 'number' && ['quantity', 'price', 'amount', 'marketValue', 'capTotalPnl', 'capTotalPnlPct', 'positionPct', 'holdingDays', 'nav', 'capital', 'posCount'].includes(k)) {
-                    v = fmt(v, ['quantity', 'holdingDays', 'posCount'].includes(k) ? 0 : (k === 'nav' ? 4 : 2));
+                if (k === 'topBlockSet' || k === 'industryLv2') v = v === null || v === undefined || v === '' ? '—' : esc(v);
+                if (typeof v === 'number') {
+                    if (['quantity', 'avlQuantity', 'holdingDays', 'posCount'].includes(k)) v = fmt(v, 0);
+                    else if (['avgCostPrice', 'closePrice', 'price'].includes(k)) v = Number(v).toFixed(3).replace(/\.?0+$/, '');
+                    else if (['nav'].includes(k)) v = fmt(v, 4);
+                    else if (['positionPct', 'capTotalPnlPct', 'capTodayPnlPct', 'changePct', 'fee', 'amount', 'marketValue', 'capTotalPnl', 'capTodayPnl', 'capital'].includes(k)) v = fmt(v, 2);
                 }
                 if (['startNav', 'endNav'].includes(k) && v !== null && v !== undefined) v = fmt(v, 4);
                 return `<td>${v === null || v === undefined ? '—' : v}</td>`;
