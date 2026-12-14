@@ -78,8 +78,10 @@ public class BtV2AnalysisController {
             @RequestParam(required = false) java.time.LocalDate startDate,
             @RequestParam(required = false) java.time.LocalDate endDate,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        return Result.SUC(analysisService.positions(taskId, 1, tradeDate, startDate, endDate, page, size));
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "positionPct") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        return Result.SUC(analysisService.positions(taskId, 1, tradeDate, startDate, endDate, page, size, sortBy, sortDir));
     }
 
     @Operation(summary = "清仓分页", description = "按交易日或日期窗口独立查询清仓，不返回全量")
@@ -90,8 +92,10 @@ public class BtV2AnalysisController {
             @RequestParam(required = false) java.time.LocalDate startDate,
             @RequestParam(required = false) java.time.LocalDate endDate,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        return Result.SUC(analysisService.positions(taskId, 2, tradeDate, startDate, endDate, page, size));
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "positionPct") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        return Result.SUC(analysisService.positions(taskId, 2, tradeDate, startDate, endDate, page, size, sortBy, sortDir));
     }
 
     @Operation(summary = "成交分页", description = "按日期窗口 + 可选个股过滤 + 分页")
@@ -103,9 +107,11 @@ public class BtV2AnalysisController {
                                                                 @RequestParam(required = false) LocalDate endDate,
                                                                 @RequestParam(required = false) String stockCode,
                                                                 @RequestParam(defaultValue = "1") int page,
-                                                                @RequestParam(defaultValue = "200") int size) {
+                                                                @RequestParam(defaultValue = "200") int size,
+                                                                @RequestParam(defaultValue = "positionPct") String sortBy,
+                                                                @RequestParam(defaultValue = "desc") String sortDir) {
 
-        return Result.SUC(analysisService.trades(taskId, startDate, endDate, stockCode, page, size));
+        return Result.SUC(analysisService.trades(taskId, startDate, endDate, stockCode, page, size, sortBy, sortDir));
     }
 
 

@@ -978,3 +978,22 @@ td.num, th.num {
         min-width: 140px
     }
 }
+
+/* sortable detail table headers */
+#detailTable thead th.sortable {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap
+}
+
+#detailTable thead th.sortable:hover {
+    color: var(--accent)
+}
+
+#detailTable thead th .sort-arrow {
+    color: var(--accent);
+    font-size: 9px
+}
+/* detail table total row */
+#detailTable tr.total-row td{background:var(--panel-2);font-weight:700;border-top:1px solid var(--border);font-family:var(--mono);font-size:10px}
+#detailTable tr.total-row td:first-child{font-family:var(--sans);color:var(--text)}

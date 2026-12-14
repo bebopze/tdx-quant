@@ -672,6 +672,11 @@
             phases,
             rows: {equity: daily, signals: phases},
             tableRows: [], tableTotal: 0, counts: {},
+            sort: {
+                positions: {by: 'positionPct', dir: 'desc'},
+                clears: {by: 'positionPct', dir: 'desc'},
+                trades: {by: 'positionPct', dir: 'desc'}
+            },
             active: null,
             range: {
                 start: daily.length ? dstr(daily[0].tradeDate) : dstr(t.startDate),
@@ -934,11 +939,13 @@
         let rows = [], total = 0, serverPage = d.page;
         try {
             if (d.tab === 'equity') {
+                d.tableSummary = null;
                 let all = d.daily.slice();
                 total = all.length;
                 const from = (d.page - 1) * d.pageSize;
                 rows = all.slice(from, from + d.pageSize);
             } else if (d.tab === 'signals') {
+                d.tableSummary = null;
                 let all = d.phases.slice();
                 total = all.length;
                 const from = (d.page - 1) * d.pageSize;
@@ -949,6 +956,11 @@
                     page: String(d.page),
                     size: String(d.pageSize)
                 });
+                const sort = d.sort[d.tab];
+                if (sort) {
+                    q.set('sortBy', sort.by);
+                    q.set('sortDir', sort.dir);
+                }
                 if (d.date) {
                     if (d.tab === 'trades') {
                         q.set('startDate', d.date);
@@ -965,6 +977,7 @@
                 if (seq !== d.reqSeq) return;
                 rows = p.list || [];
                 total = p.total || 0;
+                d.tableSummary = p.summary || null;
                 serverPage = p.page || d.page;
                 d.page = serverPage;
             }
@@ -981,8 +994,39 @@
             $('#dCount').textContent = `共 ${total} 条` + (d.search ? ` · 当前页筛选 ${pageRows.length} 条` : '');
             const badge = document.querySelector(`#detailTabs [data-count="${d.tab}"]`);
             if (badge) badge.textContent = total;
-            $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>#</th>${cols.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${pageRows.map((r, ri) => `<tr><td class="num muted">${(d.page - 1) * d.pageSize + ri + 1}</td>${cols.map(([k]) => {
-                let v = r[k];
+            const sort = d.sort[d.tab] || {by: '', dir: 'asc'};
+            const sortable = d.tab === 'positions' || d.tab === 'clears' || d.tab === 'trades';
+            const summary = d.tableSummary;
+            const money = v => v === null || v === undefined ? '—' : (Number(v) < 0 ? '-¥' : '¥') + Math.abs(Number(v)).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            const pct = v => v === null || v === undefined ? '—' : fmt(v, 2) + '%';
+            const totalFor = (k) => {
+                if (!summary) return '';
+                switch (k) {
+                    case 'stockCode': return `${summary.count || 0} 条`;
+                    case 'quantity': return fmt(summary.quantity, 0);
+                    case 'avlQuantity': return fmt(summary.avlQuantity, 0);
+                    case 'marketValue': return money(summary.marketValue);
+                    case 'amount': return money(summary.amount);
+                    case 'fee': return money(summary.fee);
+                    case 'positionPct': return pct(summary.positionPct);
+                    case 'capTotalPnl': return money(summary.capTotalPnl);
+                    case 'capTotalPnlPct': return pct(summary.capTotalPnlPct);
+                    case 'capTodayPnl': return money(summary.capTodayPnl);
+                    case 'capTodayPnlPct': return pct(summary.capTodayPnlPct);
+                    case 'changePct': return pct(summary.changePct);
+                    case 'holdingDays': return fmt(summary.avgHoldingDays, 2);
+                    default: return '';
+                }
+            };
+            const totalClass = k => ['capTotalPnl', 'capTotalPnlPct', 'capTodayPnl', 'capTodayPnlPct', 'changePct'].includes(k) && summary && Number(summary[k]) !== 0 ? cls(Number(summary[k])) : '';
+            const totalRow = summary ? `<tr class="total-row"><td>合计</td>${cols.map(([k]) => `<td class="${totalClass(k)}">${totalFor(k)}</td>`).join('')}</tr>` : '';
+            $('#detailTable').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>#</th>${cols.map(([k, l]) => {
+                const canSort = sortable && k !== 'industryLv2';
+                const arrow = canSort && sort.by === k ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+                return `<th class="${canSort ? 'sortable' : ''}" ${canSort ? `data-sort-key="${k}"` : ''}>${l}${arrow}</th>`;
+            }).join('')}</tr></thead><tbody>${totalRow}${pageRows.map((r, ri) => `<tr><td class="num muted">${(d.page - 1) * d.pageSize + ri + 1}</td>${cols.map(([k]) => {
+                const raw = r[k];
+                let v = raw;
                 if (k === 'tradeType') v = v === 1 ? '<b class="pos">买入</b>' : v === 2 ? '<b class="neg">卖出</b>' : v;
                 if (k === 'dailyReturn' && v !== null && v !== undefined) v = fmt(Number(v) * 100, 2) + '%';
                 if (k === 'label') v = v === 'UP' ? '底 → 顶' : v === 'DOWN' ? '顶 → 底' : v;
@@ -994,7 +1038,9 @@
                     else if (['positionPct', 'capTotalPnlPct', 'capTodayPnlPct', 'changePct', 'fee', 'amount', 'marketValue', 'capTotalPnl', 'capTodayPnl', 'capital'].includes(k)) v = fmt(v, 2);
                 }
                 if (['startNav', 'endNav'].includes(k) && v !== null && v !== undefined) v = fmt(v, 4);
-                return `<td>${v === null || v === undefined ? '—' : v}</td>`;
+                const pnlKeys = ['capTotalPnl', 'capTotalPnlPct', 'capTodayPnl', 'capTodayPnlPct', 'changePct', 'dailyReturn'];
+                const tdClass = pnlKeys.includes(k) && raw !== null && raw !== undefined && Number.isFinite(Number(raw)) ? cls(Number(raw)) : '';
+                return `<td class="${tdClass}">${v === null || v === undefined ? '—' : v}</td>`;
             }).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="muted">${d.date ? d.date + ' 无数据' : '暂无数据'}</td></tr>`}</tbody></table></div>`;
             const first = total ? (d.page - 1) * d.pageSize + 1 : 0;
             const last = Math.min(d.page * d.pageSize, total);
@@ -1041,6 +1087,18 @@
                 d.page = p;
                 renderDetailTable();
             };
+            $$('#detailTable thead th[data-sort-key]').forEach(th => {
+                th.onclick = () => {
+                    const key = th.dataset.sortKey;
+                    const s = d.sort[d.tab];
+                    if (s.by === key) s.dir = s.dir === 'asc' ? 'desc' : 'asc'; else {
+                        s.by = key;
+                        s.dir = 'desc';
+                    }
+                    d.page = 1;
+                    renderDetailTable();
+                };
+            });
         } catch (e) {
             if (seq !== d.reqSeq) return;
             $('#dCount').textContent = '';

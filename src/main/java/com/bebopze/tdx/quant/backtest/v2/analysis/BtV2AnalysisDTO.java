@@ -105,6 +105,9 @@ public final class BtV2AnalysisDTO {
         private int size;
         private List<T> list;
 
+        /** 当前筛选区间的汇总（不受分页影响） */
+        private ListSummary summary;
+
         public static <T> Page<T> of(long total, int page, int size, List<T> list) {
             Page<T> p = new Page<>();
             p.total = total;
@@ -113,6 +116,32 @@ public final class BtV2AnalysisDTO {
             p.list = list;
             return p;
         }
+
+        public static <T> Page<T> of(long total, int page, int size, List<T> list, ListSummary summary) {
+            Page<T> p = of(total, page, size, list);
+            p.summary = summary;
+            return p;
+        }
+    }
+
+
+    /** 列表合计栏。 */
+    @Data
+    public static class ListSummary {
+        private long count;
+        private long quantity;
+        private long avlQuantity;
+        private double costAmount;
+        private double marketValue;
+        private double amount;
+        private double fee;
+        private double positionPct;
+        private double capTotalPnl;
+        private double capTotalPnlPct;
+        private double capTodayPnl;
+        private double capTodayPnlPct;
+        private double changePct;
+        private double avgHoldingDays;
     }
 
 }
