@@ -70,6 +70,30 @@ public class BtV2AnalysisController {
     }
 
 
+    @Operation(summary = "持仓分页", description = "按交易日或日期窗口独立查询持仓，不返回全量")
+    @GetMapping("/positions")
+    public Result<BtV2AnalysisDTO.Page<com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO>> positions(
+            @RequestParam Long taskId,
+            @RequestParam(required = false) java.time.LocalDate tradeDate,
+            @RequestParam(required = false) java.time.LocalDate startDate,
+            @RequestParam(required = false) java.time.LocalDate endDate,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return Result.SUC(analysisService.positions(taskId, 1, tradeDate, startDate, endDate, page, size));
+    }
+
+    @Operation(summary = "清仓分页", description = "按交易日或日期窗口独立查询清仓，不返回全量")
+    @GetMapping("/clears")
+    public Result<BtV2AnalysisDTO.Page<com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO>> clears(
+            @RequestParam Long taskId,
+            @RequestParam(required = false) java.time.LocalDate tradeDate,
+            @RequestParam(required = false) java.time.LocalDate startDate,
+            @RequestParam(required = false) java.time.LocalDate endDate,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return Result.SUC(analysisService.positions(taskId, 2, tradeDate, startDate, endDate, page, size));
+    }
+
     @Operation(summary = "成交分页", description = "按日期窗口 + 可选个股过滤 + 分页")
     @GetMapping("/trades")
     public Result<BtV2AnalysisDTO.Page<BtTradeRecordDO>> trades(@Schema(description = "任务ID", example = "1L")

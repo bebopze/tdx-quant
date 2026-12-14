@@ -215,6 +215,39 @@ public class BtV2AnalysisService {
 
 
     // =================================================================================================================
+    // positions / clears 分页（按日期或日期窗口，独立查询）
+
+    public BtV2AnalysisDTO.Page<BtPositionRecordDO> positions(Long taskId, Integer positionType,
+                                                              LocalDate tradeDate,
+                                                              LocalDate startDate, LocalDate endDate,
+                                                              int page, int size) {
+        BtTaskDO task = requireTask(taskId);
+        int type = positionType == null ? 1 : positionType;
+        page = Math.max(1, page);
+        size = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
+
+        List<BtPositionRecordDO> list;
+        if (tradeDate != null) {
+            list = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateAndPosType(taskId, tradeDate, type));
+        } else {
+            LocalDate start = startDate == null ? task.getStartDate() : startDate;
+            LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
+            Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
+            list = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
+            list = list.stream().filter(x -> type == (x.getPositionType() == null ? 1 : x.getPositionType()))
+                    .sorted(Comparator.comparing(BtPositionRecordDO::getTradeDate,
+                                    Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(x -> x.getId() == null ? 0L : x.getId()))
+                    .collect(Collectors.toList());
+        }
+        int total = list.size();
+        int from = Math.min((page - 1) * size, total);
+        int to = Math.min(from + size, total);
+        return BtV2AnalysisDTO.Page.of(total, page, size, list.subList(from, to));
+    }
+
+
+    // =================================================================================================================
     // trades 分页
 
     public BtV2AnalysisDTO.Page<BtTradeRecordDO> trades(Long taskId,

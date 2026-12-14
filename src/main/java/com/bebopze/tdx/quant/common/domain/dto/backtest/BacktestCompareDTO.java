@@ -85,13 +85,13 @@ public class BacktestCompareDTO {
      * B策略 持仓占比（占账户总资金比例：0~1）
      */
     @Schema(description = "B策略 持仓占比（占账户总资金比例：0~1）", example = "1.00")
-    private double strategyPosRatio = 1.00;
+    private double strategyPosRatio = 1.00;  // 后续最好 统一为 pct
 
 
     /**
-     * C_SSF_偏离率
+     * C_SSF_偏离率（%）
      */
-    @Schema(description = "C_SSF_偏离率", example = "5.0")
+    @Schema(description = "C_SSF_偏离率（%）", example = "5.0")
     private double C_SSF_偏离率 = 5.0;
 
 

@@ -838,3 +838,143 @@ td.num, th.num {
         grid-column: span 1
     }
 }
+
+/* detail table header: tabs + date control only for daily position/clear/trade */
+.detail-table-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    min-height: 43px
+}
+
+.detail-table-head .tabs {
+    border-bottom: 0;
+    flex: 1;
+    min-width: 0
+}
+
+.table-date-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 3px 0
+}
+
+.table-date-wrap > span {
+    font-size: 9.5px;
+    color: var(--muted)
+}
+
+.table-date-wrap .date-input {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 10px
+}
+
+.table-date-wrap .mini-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 10px
+}
+
+.table-date-wrap .mini-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent)
+}
+
+/* full pagination footer */
+.pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-top: 9px;
+    flex-wrap: wrap
+}
+
+.pager-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap
+}
+
+.pager .page-select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 10px
+}
+
+.pager .page-jump {
+    width: 48px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 5px;
+    font-size: 10px;
+    text-align: center
+}
+
+.pager .pager-btn {
+    padding: 4px 7px;
+    min-width: 26px
+}
+
+.pager .pager-btn:disabled {
+    opacity: .35
+}
+
+/* search/export/count in detail table header, after date control */
+.table-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 3px 0;
+    flex-wrap: wrap
+}
+
+.table-actions input#dSearch {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 10px;
+    min-width: 190px
+}
+
+.table-actions .btn {
+    padding: 5px 8px;
+    font-size: 10px
+}
+
+.table-actions #dCount {
+    margin-left: 4px
+}
+
+@media (max-width: 900px) {
+    .table-actions {
+        margin-left: 0;
+        width: 100%
+    }
+
+    .table-actions input#dSearch {
+        flex: 1;
+        min-width: 140px
+    }
+}
