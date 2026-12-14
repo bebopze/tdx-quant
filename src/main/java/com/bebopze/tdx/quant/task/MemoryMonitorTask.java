@@ -45,7 +45,7 @@ public class MemoryMonitorTask {
     /**
      * 重启冷却窗口：防止 OS 内存持续高于阈值时，每 5 分钟无限重启。
      */
-    private static final long RESTART_COOLDOWN_MS = 30 * 60 * 1000L;
+    private static final long RESTART_COOLDOWN_MS = 7 * 60 * 1000L;
 
     /**
      * 防止 restart.sh 尚未退出时，定时任务重复拉起第二组重启脚本。
