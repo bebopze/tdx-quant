@@ -3104,6 +3104,24 @@
                         <option value="">全部</option>
                     </select>
                 </label>
+                <label class="field" style="flex:0 0 200px">
+                    <span>标的 ETF</span>
+                    <select id="orders-etf">
+                        <option value="">全部</option>
+                    </select>
+                </label>
+                <label class="field" style="flex:0 0 130px">
+                    <span>合约月份</span>
+                    <select id="orders-contract-month">
+                        <option value="">全部</option>
+                    </select>
+                </label>
+                <label class="field" style="flex:0 0 130px">
+                    <span>合约类型</span>
+                    <select id="orders-contract-type">
+                        <option value="">全部</option>
+                    </select>
+                </label>
                 <span class="spacer"></span>
                 <span class="muted" id="orders-selected-info">已选 0 笔</span>
                 <button class="btn btn-ghost btn-sm" id="btn-revoke-select-all" type="button">全选未成交</button>
@@ -4022,6 +4040,9 @@
             hydm: String(pick(raw, 'Hydm', '')),
             hyjc: String(pick(raw, 'Hyjc', '')),
             hylx: String(pick(raw, 'Hylx', '')),
+            contractMonth: contractMonthFromCode(String(pick(raw, 'Hydm', ''))) || contractMonthFromCode(String(pick(raw, 'Hybm', ''))),
+            contractType: String(pick(raw, 'Hylx', '')).indexOf('认购') >= 0 || String(pick(raw, 'Hyjc', '')).indexOf('购') >= 0
+                ? '认购' : (String(pick(raw, 'Hylx', '')).indexOf('认沽') >= 0 || String(pick(raw, 'Hyjc', '')).indexOf('沽') >= 0 ? '认沽' : ''),
             htxh: String(pick(raw, 'Htxh', '')),
             jybk: String(pick(raw, 'Jybk', '')),
             jybkName: String(pick(raw, 'Jybkmc', '')),
@@ -5909,9 +5930,15 @@
         const keyword = String(($('#orders-keyword') && $('#orders-keyword').value) || '').trim().toLowerCase();
         const status = ($('#orders-status') && $('#orders-status').value) || '';
         const mm = ($('#orders-mm') && $('#orders-mm').value) || '';
+        const etf = ($('#orders-etf') && $('#orders-etf').value) || '';
+        const month = ($('#orders-contract-month') && $('#orders-contract-month').value) || '';
+        const type = ($('#orders-contract-type') && $('#orders-contract-type').value) || '';
         const out = list.filter((o) => {
             if (status && o.status !== status) return false;
             if (mm && o.mm !== mm) return false;
+            if (etf && o.etfCode !== etf) return false;
+            if (month && String(o.contractMonth || '') !== month) return false;
+            if (type && o.contractType !== type) return false;
             if (keyword) {
                 const hay = [o.etfCode, o.etfName, o.hybm, o.hydm, o.hyjc, o.htxh, o.mm].join(' ').toLowerCase();
                 if (hay.indexOf(keyword) < 0) return false;
@@ -6936,10 +6963,16 @@
     function refreshOrderFilterOptions() {
         const statuses = new Set();
         const mms = new Set();
+        const etfs = new Map();
+        const months = new Set();
+        const types = new Set();
         [state.todayOrders || [], state.hisOrders || [], state.revokeList || []].forEach((list) => {
             list.forEach((o) => {
                 if (o.status) statuses.add(o.status);
                 if (o.mm) mms.add(o.mm);
+                if (o.etfCode) etfs.set(o.etfCode, o.etfName || state.etfNames.get(o.etfCode) || '');
+                if (o.contractMonth) months.add(o.contractMonth);
+                if (o.contractType) types.add(o.contractType);
             });
         });
         const statusSel = $('#orders-status');
@@ -6955,6 +6988,31 @@
             replaceNode(mmSel, el('option', {value: '', text: '全部'}),
                 Array.from(mms).sort().map((s) => el('option', {value: s, text: s})));
             mmSel.value = mms.has(prev) ? prev : '';
+        }
+        const etfSel = $('#orders-etf');
+        if (etfSel) {
+            const prev = etfSel.value;
+            replaceNode(etfSel, el('option', {value: '', text: '全部'}),
+                Array.from(etfs.keys()).sort().map((code) => el('option', {
+                    value: code,
+                    text: `${code} ${etfs.get(code) || ''}`.trim()
+                })));
+            etfSel.value = etfs.has(prev) ? prev : '';
+        }
+        const monthSel = $('#orders-contract-month');
+        if (monthSel) {
+            const prev = monthSel.value;
+            replaceNode(monthSel, el('option', {value: '', text: '全部'}),
+                Array.from(months).sort().map((m) => el('option', {value: String(m), text: fmtContractMonth(m)})));
+            monthSel.value = months.has(Number(prev)) ? prev : '';
+        }
+        const typeSel = $('#orders-contract-type');
+        const typeOrder = ['认购', '认沽'];
+        if (typeSel) {
+            const prev = typeSel.value;
+            replaceNode(typeSel, el('option', {value: '', text: '全部'}),
+                typeOrder.filter((t) => types.has(t)).map((t) => el('option', {value: t, text: t})));
+            typeSel.value = types.has(prev) ? prev : '';
         }
     }
 
@@ -8687,7 +8745,7 @@
                 loadHisOrders($('#his-start').value, $('#his-end').value);
             });
         });
-        ['orders-keyword', 'orders-status', 'orders-mm'].forEach((id) => {
+        ['orders-keyword', 'orders-status', 'orders-mm', 'orders-etf', 'orders-contract-month', 'orders-contract-type'].forEach((id) => {
             on(id, 'input', () => renderOrders());
             on(id, 'change', () => renderOrders());
         });
