@@ -228,7 +228,10 @@ public class BtV2AnalysisService {
     // =================================================================================================================
     // 聚合：月度收益 / 卖出原因 / 标的贡献
 
-    public List<BtV2AnalysisDTO.MonthlyReturn> monthlyReturns(Long taskId, LocalDate startDate, LocalDate endDate) {
+    public List<BtV2AnalysisDTO.MonthlyReturn> monthlyReturns(Long taskId,
+                                                              LocalDate startDate,
+                                                              LocalDate endDate,
+                                                              String accountType) {
         BtTaskDO task = requireTask(taskId);
         LocalDate start = startDate == null ? task.getStartDate() : startDate;
         LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
@@ -238,6 +241,7 @@ public class BtV2AnalysisService {
         for (BtDailyReturnDO x : rows) {
             if (x.getTradeDate() == null) continue;
             double r = dv(x.getDailyReturn());
+            if ("margin".equalsIgnoreCase(accountType)) r *= MARGIN_RATIO;
             factors.merge(YearMonth.from(x.getTradeDate()), 1 + r, (a, b) -> a * b);
         }
         List<BtV2AnalysisDTO.MonthlyReturn> list = new ArrayList<>();
@@ -251,7 +255,10 @@ public class BtV2AnalysisService {
         return list;
     }
 
-    public List<BtV2AnalysisDTO.SellReason> sellReasons(Long taskId, LocalDate startDate, LocalDate endDate) {
+    public List<BtV2AnalysisDTO.SellReason> sellReasons(Long taskId,
+                                                        LocalDate startDate,
+                                                        LocalDate endDate,
+                                                        String accountType) {
         BtTaskDO task = requireTask(taskId);
         LocalDate start = startDate == null ? task.getStartDate() : startDate;
         LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
@@ -265,41 +272,81 @@ public class BtV2AnalysisService {
             counts.merge(reason, 1L, Long::sum);
         }
         return counts.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .map(e -> {
-                    BtV2AnalysisDTO.SellReason d = new BtV2AnalysisDTO.SellReason();
-                    d.setReason(e.getKey());
-                    d.setCount(e.getValue());
-                    return d;
-                }).collect(Collectors.toList());
+                     .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                     .map(e -> {
+                         BtV2AnalysisDTO.SellReason d = new BtV2AnalysisDTO.SellReason();
+                         d.setReason(e.getKey());
+                         d.setCount(e.getValue());
+                         return d;
+                     }).collect(Collectors.toList());
     }
 
-    public BtV2AnalysisDTO.ContributionReport contribution(Long taskId, LocalDate startDate, LocalDate endDate) {
+    public BtV2AnalysisDTO.ContributionReport contribution(Long taskId,
+                                                           LocalDate startDate,
+                                                           LocalDate endDate,
+                                                           String accountType) {
         BtTaskDO task = requireTask(taskId);
         LocalDate start = startDate == null ? task.getStartDate() : startDate;
         LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
         Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
-        List<BtPositionRecordDO> rows = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
-        Map<String, BtV2AnalysisDTO.Contribution> map = new HashMap<>();
-        for (BtPositionRecordDO x : rows) {
-            if (x.getPositionType() == null || x.getPositionType() != 2) continue;
-            String code = x.getStockCode() == null ? "" : x.getStockCode();
-            BtV2AnalysisDTO.Contribution d = map.computeIfAbsent(code, k -> {
-                BtV2AnalysisDTO.Contribution n = new BtV2AnalysisDTO.Contribution();
-                n.setStockCode(x.getStockCode());
-                n.setStockName(x.getStockName());
-                n.setPnl(0);
-                return n;
-            });
-            d.setPnl(round(d.getPnl() + dv(x.getCapTotalPnl()), 2));
+
+        // 以每日账户盈亏为总额，按当日各标的的 capTodayPnl 权重归因到标的
+        List<BtDailyReturnDO> dailyRows = nullSafe(btDailyReturnService.listByTaskIdAndTradeDateRange(taskId, start, end));
+        Map<LocalDate, Double> dayPnl = new HashMap<>();
+        for (BtDailyReturnDO x : dailyRows) {
+            if (x.getTradeDate() != null) dayPnl.put(x.getTradeDate(), dv(x.getProfitLossAmount()));
         }
+        List<BtPositionRecordDO> positions = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
+        Map<LocalDate, List<BtPositionRecordDO>> byDate = new HashMap<>();
+        for (BtPositionRecordDO x : positions) {
+            if (x.getTradeDate() != null) byDate.computeIfAbsent(x.getTradeDate(), k -> new ArrayList<>()).add(x);
+        }
+
+        Map<String, BtV2AnalysisDTO.Contribution> map = new HashMap<>();
+        double residual = 0;
+        double marginFactor = "margin".equalsIgnoreCase(accountType) ? MARGIN_RATIO : 1.0;
+        for (Map.Entry<LocalDate, Double> e : dayPnl.entrySet()) {
+            double total = e.getValue() * marginFactor;
+            if (Math.abs(total) < 1e-9) continue;
+            List<BtPositionRecordDO> rows = byDate.getOrDefault(e.getKey(), Collections.emptyList());
+            double weightSum = rows.stream().mapToDouble(x -> Math.abs(dv(x.getCapTodayPnl()))).sum();
+            if (weightSum < 1e-9) {
+                residual += total;
+                continue;
+            }
+            for (BtPositionRecordDO x : rows) {
+                String code = x.getStockCode() == null ? "" : x.getStockCode();
+                BtV2AnalysisDTO.Contribution c = map.computeIfAbsent(code, k -> {
+                    BtV2AnalysisDTO.Contribution n = new BtV2AnalysisDTO.Contribution();
+                    n.setStockCode(x.getStockCode());
+                    n.setStockName(x.getStockName());
+                    n.setPnl(0);
+                    return n;
+                });
+                double add = total * Math.abs(dv(x.getCapTodayPnl())) / weightSum;
+                c.setPnl(round(c.getPnl() + add, 2));
+            }
+        }
+        if (Math.abs(residual) > 0.009) {
+            BtV2AnalysisDTO.Contribution other = new BtV2AnalysisDTO.Contribution();
+            other.setStockCode("");
+            other.setStockName("其他/未归因");
+            other.setPnl(round(residual, 2));
+            map.put("__residual__", other);
+        }
+
         double initial = dv(task.getInitialCapital());
         double totalProfit = 0, totalLoss = 0;
         List<BtV2AnalysisDTO.Contribution> profits = new ArrayList<>();
         List<BtV2AnalysisDTO.Contribution> losses = new ArrayList<>();
         for (BtV2AnalysisDTO.Contribution x : map.values()) {
-            if (x.getPnl() > 0) { profits.add(x); totalProfit += x.getPnl(); }
-            else if (x.getPnl() < 0) { losses.add(x); totalLoss += x.getPnl(); }
+            if (x.getPnl() > 0) {
+                profits.add(x);
+                totalProfit += x.getPnl();
+            } else if (x.getPnl() < 0) {
+                losses.add(x);
+                totalLoss += x.getPnl();
+            }
         }
         profits.sort(Comparator.comparingDouble(BtV2AnalysisDTO.Contribution::getPnl).reversed());
         losses.sort(Comparator.comparingDouble(BtV2AnalysisDTO.Contribution::getPnl));

@@ -75,8 +75,9 @@ public class BtV2AnalysisController {
     public Result<java.util.List<BtV2AnalysisDTO.MonthlyReturn>> monthlyReturns(
             @RequestParam Long taskId,
             @RequestParam(required = false) java.time.LocalDate startDate,
-            @RequestParam(required = false) java.time.LocalDate endDate) {
-        return Result.SUC(analysisService.monthlyReturns(taskId, startDate, endDate));
+            @RequestParam(required = false) java.time.LocalDate endDate,
+            @RequestParam(defaultValue = "normal") String accountType) {
+        return Result.SUC(analysisService.monthlyReturns(taskId, startDate, endDate, accountType));
     }
 
     @Operation(summary = "卖出原因分布", description = "按日期窗口聚合卖出信号")
@@ -84,8 +85,9 @@ public class BtV2AnalysisController {
     public Result<java.util.List<BtV2AnalysisDTO.SellReason>> sellReasons(
             @RequestParam Long taskId,
             @RequestParam(required = false) java.time.LocalDate startDate,
-            @RequestParam(required = false) java.time.LocalDate endDate) {
-        return Result.SUC(analysisService.sellReasons(taskId, startDate, endDate));
+            @RequestParam(required = false) java.time.LocalDate endDate,
+            @RequestParam(defaultValue = "normal") String accountType) {
+        return Result.SUC(analysisService.sellReasons(taskId, startDate, endDate, accountType));
     }
 
     @Operation(summary = "标的收益贡献", description = "按日期窗口聚合已清仓标的盈亏")
@@ -93,8 +95,9 @@ public class BtV2AnalysisController {
     public Result<BtV2AnalysisDTO.ContributionReport> contribution(
             @RequestParam Long taskId,
             @RequestParam(required = false) java.time.LocalDate startDate,
-            @RequestParam(required = false) java.time.LocalDate endDate) {
-        return Result.SUC(analysisService.contribution(taskId, startDate, endDate));
+            @RequestParam(required = false) java.time.LocalDate endDate,
+            @RequestParam(defaultValue = "normal") String accountType) {
+        return Result.SUC(analysisService.contribution(taskId, startDate, endDate, accountType));
     }
 
     @Operation(summary = "持仓分页", description = "按交易日或日期窗口独立查询持仓，不返回全量")

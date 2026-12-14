@@ -1195,3 +1195,39 @@ td.num, th.num {
         grid-template-columns:1fr
     }
 }
+
+/* aggregate account basis toggle */
+.agg-basis {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 12px;
+    font-size: 10px;
+    color: var(--muted)
+}
+
+.agg-basis > span {
+    margin-right: 4px
+}
+
+.agg-basis button {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 10px;
+    cursor: pointer
+}
+
+.agg-basis button:hover {
+    border-color: var(--accent);
+    color: var(--accent)
+}
+
+.agg-basis button.on {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700
+}

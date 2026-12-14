@@ -17,7 +17,7 @@
     }[c]));
     const cls = v => Number(v) > 0 ? 'pos' : (Number(v) < 0 ? 'neg' : '');
     let charts = [];
-  let aggCharts = [];
+    let aggCharts = [];
     let toastTimer = 0;
     let planTimer = 0;
     let dsTimer = 0;
@@ -701,6 +701,7 @@
             selectedDate: daily.length ? dstr(daily[daily.length - 1].tradeDate) : '',
             rangeTradeCounts: {},
             aggCache: {},
+            aggBasis: 'normal',
             tab: 'positions',
             page: 1,
             pageSize: 100,
@@ -738,6 +739,7 @@
                 <div class="kpis" id="rangeKpis" style="margin-top:10px;grid-template-columns:repeat(7,minmax(0,1fr))"></div>
               </div></div>
               <div class="card" style="margin-top:12px"><div class="card-hd"><span>信号事件</span><span class="muted small">净值顶底确认 · ${phases.length} 段</span></div><div class="card-bd"><div id="signalList" class="signal-list"></div></div></div>
+              <div class="agg-basis"><span>统计基准</span><button data-basis="normal" class="on">普通账户</button><button data-basis="margin">融资账户</button></div>
               <div class="agg-grid">
                 <div class="card"><div class="card-hd"><span>月度收益热力图</span><span class="muted small">红涨绿跌</span></div><div class="card-bd"><div id="monthlyChart" class="agg-chart"></div></div></div>
                 <div class="card"><div class="card-hd"><span>卖出原因分布</span><span class="muted small">触发笔数</span></div><div class="card-bd"><div id="sellChart" class="agg-chart"></div></div></div>
@@ -777,6 +779,7 @@
         setRange(detail.range.start, detail.range.end, 'FULL');
         bindDetailTabs();
         bindRangeControls();
+        bindAggBasis();
         renderDetailTable();
         renderSignals();
         renderChart();
@@ -1359,14 +1362,31 @@
         el.addEventListener('mousedown', el._v2Focus);
     }
 
+    function bindAggBasis() {
+        const d = window.__detailPage;
+        if (!d) return;
+        $$('.agg-basis button').forEach(btn => {
+            btn.classList.toggle('on', btn.dataset.basis === d.aggBasis);
+            btn.onclick = () => {
+                if (d.aggBasis === btn.dataset.basis) return;
+                d.aggBasis = btn.dataset.basis;
+                $$('.agg-basis button').forEach(x => x.classList.toggle('on', x === btn));
+                loadAggregates(d, d.range.start, d.range.end);
+            };
+        });
+    }
+
     async function loadAggregates(d, start, end) {
-        const key = start + '~' + end;
-        if (d.aggCache[key]) { renderAggregateCharts(d.aggCache[key]); return; }
+        const key = start + '~' + end + '~' + d.aggBasis;
+        if (d.aggCache[key]) {
+            renderAggregateCharts(d.aggCache[key]);
+            return;
+        }
         try {
             const [monthly, reasons, contrib] = await Promise.all([
-                call(`/api/backtest/v2/analysis/monthly-returns?taskId=${d.task.id}&startDate=${start}&endDate=${end}`),
-                call(`/api/backtest/v2/analysis/sell-reasons?taskId=${d.task.id}&startDate=${start}&endDate=${end}`),
-                call(`/api/backtest/v2/analysis/contribution?taskId=${d.task.id}&startDate=${start}&endDate=${end}`)
+                call(`/api/backtest/v2/analysis/monthly-returns?taskId=${d.task.id}&startDate=${start}&endDate=${end}&accountType=${d.aggBasis}`),
+                call(`/api/backtest/v2/analysis/sell-reasons?taskId=${d.task.id}&startDate=${start}&endDate=${end}&accountType=${d.aggBasis}`),
+                call(`/api/backtest/v2/analysis/contribution?taskId=${d.task.id}&startDate=${start}&endDate=${end}&accountType=${d.aggBasis}`)
             ]);
             const data = {monthly: monthly || [], reasons: reasons || [], contrib: contrib || []};
             d.aggCache[key] = data;
@@ -1377,7 +1397,12 @@
     }
 
     function renderAggregateCharts(data) {
-        aggCharts.forEach(c => { try { c.dispose(); } catch (e) {} });
+        aggCharts.forEach(c => {
+            try {
+                c.dispose();
+            } catch (e) {
+            }
+        });
         aggCharts = [];
         if (!window.echarts) return;
         const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue('--muted').trim(),
@@ -1390,21 +1415,42 @@
         if (mEl) {
             const years = [...new Set(data.monthly.map(x => x.year))].sort((a, b) => a - b);
             const monthVals = {};
-            data.monthly.forEach(x => { monthVals[x.year + '-' + x.month] = Number(x.returnPct) || 0; });
+            data.monthly.forEach(x => {
+                monthVals[x.year + '-' + x.month] = Number(x.returnPct) || 0;
+            });
             const cells = [];
             years.forEach((y, yi) => {
                 for (let m = 1; m <= 12; m++) {
                     const v = monthVals[y + '-' + m];
-                    if (v !== undefined) cells.push({value: [m - 1, yi, v], itemStyle: {color: v >= 0 ? 'rgba(220,38,38,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')' : 'rgba(5,150,105,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')'}});
+                    if (v !== undefined) cells.push({
+                        value: [m - 1, yi, v],
+                        itemStyle: {color: v >= 0 ? 'rgba(220,38,38,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')' : 'rgba(5,150,105,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')'}
+                    });
                 }
             });
             const c = echarts.init(mEl);
             c.setOption({
                 grid: {left: 42, right: 10, top: 8, bottom: 24},
                 tooltip: {formatter: p => `${years[p.value[1]]}-${String(p.value[0] + 1).padStart(2, '0')}<br/><b>${fmt(p.value[2], 2)}%</b>`},
-                xAxis: {type: 'category', data: ['01','02','03','04','05','06','07','08','09','10','11','12'], axisLabel: {color: muted, fontSize: 8}, axisLine: {lineStyle: {color: border}}, splitArea: {show: false}},
-                yAxis: {type: 'category', data: years, axisLabel: {color: muted, fontSize: 8}, axisLine: {lineStyle: {color: border}}},
-                series: [{type: 'heatmap', data: cells, label: {show: true, color: '#fff', fontSize: 7, formatter: p => fmt(p.value[2], 1)}, emphasis: {itemStyle: {shadowBlur: 6, shadowColor: 'rgba(0,0,0,.2)'}}}]
+                xAxis: {
+                    type: 'category',
+                    data: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'],
+                    axisLabel: {color: muted, fontSize: 8},
+                    axisLine: {lineStyle: {color: border}},
+                    splitArea: {show: false}
+                },
+                yAxis: {
+                    type: 'category',
+                    data: years,
+                    axisLabel: {color: muted, fontSize: 8},
+                    axisLine: {lineStyle: {color: border}}
+                },
+                series: [{
+                    type: 'heatmap',
+                    data: cells,
+                    label: {show: true, color: '#fff', fontSize: 7, formatter: p => fmt(p.value[2], 1)},
+                    emphasis: {itemStyle: {shadowBlur: 6, shadowColor: 'rgba(0,0,0,.2)'}}
+                }]
             });
             aggCharts.push(c);
         }
@@ -1417,9 +1463,24 @@
             c.setOption({
                 grid: {left: 92, right: 20, top: 6, bottom: 10},
                 tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}},
-                xAxis: {type: 'value', axisLabel: {color: muted, fontSize: 8}, splitLine: {lineStyle: {color: border, opacity: .4}}},
-                yAxis: {type: 'category', data: rows.map(x => x.reason), axisLabel: {color: text, fontSize: 8, width: 86, overflow: 'truncate'}, axisLine: {lineStyle: {color: border}}},
-                series: [{type: 'bar', data: rows.map(x => x.count), barWidth: 9, itemStyle: {color: accent, borderRadius: [0, 3, 3, 0]}, label: {show: true, position: 'right', color: text, fontSize: 8}}]
+                xAxis: {
+                    type: 'value',
+                    axisLabel: {color: muted, fontSize: 8},
+                    splitLine: {lineStyle: {color: border, opacity: .4}}
+                },
+                yAxis: {
+                    type: 'category',
+                    data: rows.map(x => x.reason),
+                    axisLabel: {color: text, fontSize: 8, width: 86, overflow: 'truncate'},
+                    axisLine: {lineStyle: {color: border}}
+                },
+                series: [{
+                    type: 'bar',
+                    data: rows.map(x => x.count),
+                    barWidth: 9,
+                    itemStyle: {color: accent, borderRadius: [0, 3, 3, 0]},
+                    label: {show: true, position: 'right', color: text, fontSize: 8}
+                }]
             });
             aggCharts.push(c);
         }
@@ -1432,7 +1493,10 @@
 
     function renderContributionPane(prefix, rows, total, profit, text, border) {
         const totalEl = document.getElementById(prefix + 'Total');
-        if (totalEl) totalEl.textContent = (profit ? '' : '-') + '¥' + Math.abs(Number(total) || 0).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        if (totalEl) totalEl.textContent = (profit ? '' : '-') + '¥' + Math.abs(Number(total) || 0).toLocaleString('zh-CN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
         const chartEl = document.getElementById(prefix + 'Chart');
         const listEl = document.getElementById(prefix + 'List');
         const palette = profit
@@ -1449,12 +1513,14 @@
                             + `标的净值贡献：<span style="color:${x.navContribution >= 0 ? '#dc2626' : '#059669'}">${x.navContribution >= 0 ? '+' : ''}${fmt(x.navContribution, 4)}</span>`;
                     }
                 },
-                series: [{type: 'pie', radius: ['42%', '70%'], center: ['50%', '52%'], avoidLabelOverlap: true,
+                series: [{
+                    type: 'pie', radius: ['42%', '70%'], center: ['50%', '52%'], avoidLabelOverlap: true,
                     itemStyle: {borderColor: 'var(--panel)', borderWidth: 1},
                     label: {show: false}, data: rows.map((x, i) => ({
                         name: x.stockName || x.stockCode || '其他', value: Math.abs(x.pnl), raw: x,
                         itemStyle: {color: palette[i % palette.length]}
-                    }))}]
+                    }))
+                }]
             });
             aggCharts.push(c);
         } else if (chartEl) {
@@ -1886,11 +1952,19 @@
         });
     }
 
-    window.addEventListener('resize', () => {aggCharts.forEach(c => {try{c.resize()}catch(e){}}); charts.forEach(c => {
-        try {
-            c.resize()
-        } catch (e) {
-        }
-    });});
+    window.addEventListener('resize', () => {
+        aggCharts.forEach(c => {
+            try {
+                c.resize()
+            } catch (e) {
+            }
+        });
+        charts.forEach(c => {
+            try {
+                c.resize()
+            } catch (e) {
+            }
+        });
+    });
     boot();
 })();
