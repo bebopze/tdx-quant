@@ -1,0 +1,707 @@
+# 回测 V2 企业级测试报告
+
+| 项  | 内容                                                  |
+|----|-----------------------------------------------------|
+| 日期 | 2026-12-14                                          |
+| 范围 | 任务创建 / Job / 全字段列表 / 详情 / 个股K线 / 数据集状态 / 主题         |
+| 环境 | 本机 `http://127.0.0.1:7001`，MySQL `tdx`，V2 schema v2 |
+| 结论 | P0 主链路通过；867 全量落库未在本轮执行                             |
+
+---
+
+## 1. 单元测试
+
+命令：
+
+```bash
+mvn -o -Dtest=BtV2JobServiceTest test
+```
+
+结果：
+
+```text
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+覆盖：
+
+- 空任务名被拒绝
+- 数据集不存在时在写 Job 前拒绝
+
+另：`OptionDailyUpdateEngineTest` 12 个用例中 1 个既有用例
+`newContract_shouldBeInsertedWithDerivedMeta` 期望 `batchInsertOrUpdate`，实际实现调用 `batchInsert`，
+属于期权日更模块既有回归，不在 V2 本轮范围。
+
+---
+
+## 2. API 集成测试
+
+### 2.1 创建异步任务
+
+```http
+POST /api/backtest/v2/task/create
+```
+
+测试参数：
+
+```text
+startDate=2017-01-01
+endDate=2026-12-13
+dataset=2017-01-01_2026-12-13_t1-2_v2
+buyConSet=XZZB,SSF多,MA200多
+topN=1
+```
+
+结果：
+
+```text
+jobId=1
+jobNo=JOB202612140556558382
+status=QUEUED
+```
+
+### 2.2 Job 执行
+
+轮询：
+
+```http
+GET /api/backtest/v2/job/1
+```
+
+最终：
+
+```text
+status=SUCCESS
+phase=DONE
+progress=100
+batchNo=8
+durationMs=22802
+processedCombos=1
+```
+
+说明：
+
+- 数据集/gates 校验通过
+- 单组合 sweep 完成
+- bt_task 写入完成
+- TOP 1 明细重放完成
+- 异步状态持久化正常
+
+### 2.3 全字段列表
+
+```http
+GET /api/backtest/v2/task/page?page=1&size=2
+```
+
+结果：
+
+```text
+total=868
+返回 V2 任务（批次 7 + smoke 批次 8）
+字段包含 totalReturnPct / annualReturnPct / maxDrawdownPct / sharpeRatio / extData 等
+```
+
+### 2.4 个股 K 线
+
+```http
+GET /api/backtest/v2/task/4601/stock-kline?stockCode=600519
+```
+
+结果：
+
+```text
+HTTP 200
+klineList 非空
+tradeList 返回该任务该股票的 B/S 记录
+```
+
+### 2.5 数值边界校验
+
+负数请求：
+
+```json
+{
+  "scoreSortN": -5,
+  "singleStockMaxPosPct": -10,
+  "strategyPosPct": -1.05
+}
+```
+
+返回：
+
+```text
+success=false
+msg=单一个股总持仓上限（占账户总资金比例）必须为 0~100
+```
+
+前端输入框已增加：
+
+```text
+initialCapital         min=10000 max=1000000000000 step=10000
+scoreSortN             min=1 max=10000
+singleStockMaxPosPct    min=0.01 max=100  占账户总资金比例
+singleStockMinBuyPosPct min=0 max=100     占账户总资金比例
+singleStockMaxBuyAvlPct min=0.01 max=100  占剩余资金比例
+strategyPosPct        min=0 max=100     占账户总资金比例，0~100%
+C_SSF 偏离率%           min=0 max=100
+```
+
+负数本金请求返回：
+
+```text
+success=false
+msg=初始资金至少 10,000
+```
+
+仓位口径：
+
+```text
+总持仓上限、单次买入下限 -> 占账户总资金比例
+单次买入上限             -> 占剩余资金比例
+B策略持仓占比            -> 占账户总资金比例（0~100%）
+```
+
+### 2.6 数据集区间复用
+
+请求：
+
+```text
+startDate=2017-01-01
+endDate=2026-12-11
+types=1,2
+```
+
+目录 key：
+
+```text
+2017-01-01_2026-12-11_t1-2_v2 不存在
+```
+
+但已有：
+
+```text
+2017-01-01_2026-12-13_t1-2_v2
+```
+
+接口现在返回：
+
+```text
+requestedKey=2017-01-01_2026-12-11_t1-2_v2
+dir=2017-01-01_2026-12-13_t1-2_v2
+reused=true
+exists=true
+gates=true
+dataCoversEnd=false
+warning=数据实际最后日 2026-12-02 早于请求结束日 2026-12-11，任务将按实际行情日截断
+```
+
+说明：
+
+- 目录区间 `12-13` 覆盖 `12-11`，可以复用。
+- 但目录结束日不等于数据覆盖日；实际行情最后日仍是 `12-02`。
+- 页面会显示 warning，任务按实际行情日截断，不再误报“数据集不存在”。
+
+### 2.7 表单变化自动刷新
+
+创建页修改以下字段：
+
+```text
+开始日期
+结束日期
+股票类型
+```
+
+自动触发 `/dataset/plan` 刷新，并提示：
+
+```text
+数据状态已刷新
+```
+
+数据集页修改：
+
+```text
+开始日期
+目标结束日
+类型
+```
+
+自动触发状态刷新。实际验证：
+
+```text
+初始：2017-01-01 ~ 2026-12-13
+修改：2026-12-11
+结果：复用 12-13 数据集，提示实际行情最后日 2026-12-02
+```
+
+### 2.8 结束日期上限
+
+前端：
+
+```text
+#startDate max=今天
+#endDate   max=今天
+#dsStart   max=今天
+#dsEnd     max=今天
+```
+
+后端创建任务：
+
+```text
+结束日期不能晚于今日 2026-12-14
+```
+
+后端数据集构建：
+
+```text
+结束日期不能晚于今日 2026-12-14
+```
+
+未来日期请求实测返回 `success=false`。
+
+### 2.9 执行监控菜单回访
+
+无 jobId 访问：
+
+```text
+/backtest/v2/job.html
+```
+
+新增接口：
+
+```http
+GET /api/backtest/v2/job/current
+```
+
+规则：
+
+```text
+优先返回 QUEUED / RUNNING 的 Job
+否则返回最近一个 Job
+```
+
+前端自动跳转：
+
+```text
+job.html?id=2
+```
+
+实测结果：
+
+```text
+URL    http://127.0.0.1:7001/backtest/v2/job.html?id=2
+状态   SUCCESS
+阶段   DONE
+任务   个股回测 · 867组合 · 2017-2026
+```
+
+切换菜单后不会再出现「缺少 job id」。
+
+### 2.10 Job 历史列表
+
+页面：
+
+```text
+/backtest/v2/jobs.html
+```
+
+接口：
+
+```http
+GET /api/backtest/v2/job/page?page=1&size=20&status=&keyword=
+```
+
+已验证：
+
+```text
+total=2
+job 2  SUCCESS  batch 9
+job 1  SUCCESS  batch 8
+```
+
+页面支持：
+
+```text
+Job号/任务名/创建人搜索
+状态筛选
+分页
+点击行进入 job.html?id=xxx
+当前执行按钮
+```
+
+### 2.11 详情页区间统计
+
+页面：
+
+```text
+/backtest/v2/detail.html?id=4601
+```
+
+验证结果：
+
+```text
+每日持仓   9190 条
+每日清仓   1058 条
+每日交易   2577 条
+每日净值   2407 条
+信号事件   15 段
+```
+
+自动分段：
+
+```text
+底 → 顶
+顶 → 底
+```
+
+默认全区间：
+
+```text
+2017-01-03 ~ 2026-12-02
+```
+
+点击区间后：
+
+```text
+区间收益、年化、最大回撤、波动率、夏普、胜率、区间天数
+```
+
+同时刷新右侧核心风险指标：
+
+```text
+最大回撤
+最长回撤天数
+年化波动率
+夏普
+Calmar
+日胜率
+盈亏比
+95% VaR
+平均仓位
+区间天数
+```
+
+### 2.12 详情页日期联动
+
+修复前：
+
+```text
+修改区间开始日期 / 结束日期后
+区间统计不刷新
+区间类型仍显示“全区间”
+```
+
+修复后：
+
+```text
+修改开始日期
+→ 自动重新计算区间统计
+→ 自动刷新风险指标
+→ 自动高亮图表区间
+→ 区间类型变为“自定义区间”
+```
+
+实测：
+
+```text
+开始日期改为 2020-01-02
+区间收益 288.21%
+年化 22.62%
+最大回撤 -12.84%
+标签 自定义区间
+```
+
+结束日期继续改为：
+
+```text
+2023-01-03
+```
+
+区间收益变为：
+
+```text
+56.25%
+```
+
+同时日期输入限制在净值首日 ~ 最后日。
+
+### 2.13 详情页禁止全量 analysis
+
+详情页不再调用：
+
+```text
+/api/backtest/analysis
+```
+
+改为按需接口：
+
+```text
+GET /api/backtest/v2/analysis/summary
+GET /api/backtest/v2/analysis/series
+GET /api/backtest/v2/analysis/positions
+GET /api/backtest/v2/analysis/clears
+GET /api/backtest/v2/analysis/trades
+GET /api/backtest/v2/analysis/day
+```
+
+网络抓包验证：
+
+```text
+/api/backtest/analysis 请求数：0
+```
+
+详情页默认日期为最新交易日，列表默认只查该日；清除日期后按日期范围分页查询。
+
+实际页面抓包：
+
+```text
+/api/backtest/analysis      0 次
+/analysis/summary           1 次
+/analysis/series            1 次
+/analysis/positions         1 次
+/analysis/clears            1 次
+/analysis/trades            1 次
+```
+
+页面测试：
+
+```text
+state          task=6336
+date           2026-12-02
+positions      共 1 条
+clears         共 1 条
+trades         共 1 条
+equity         共 1 条
+params         正常
+stock          正常
+JS exception   0
+```
+
+### 2.14 详情页日期控件位置
+
+按期权详情页规则调整：
+
+```text
+每日持仓   显示日期控件
+每日清仓   显示日期控件
+每日交易   显示日期控件
+每日净值   隐藏
+信号事件   隐藏
+参数与日志 隐藏
+个股 K 线  隐藏
+```
+
+日期控件位于 Tab 标题栏右侧：
+
+```text
+每日持仓 | 每日清仓 | 每日交易 ...        交易日 [2026-12-02] [清除]
+```
+
+切换非日期 Tab 后不再按日期过滤：
+
+```text
+每日净值   共 2407 条
+信号事件   共 17 条
+```
+
+### 2.15 详情页列表列与分页
+
+每日持仓、每日清仓、每日交易：
+
+```text
+不展示日期列
+日期由标题栏右侧日期控件反显
+第 1 列为行号
+```
+
+分页：
+
+```text
+默认每页 100 条
+支持 10 / 20 / 50 / 100
+首页 / 上一页 / 页码 / 下一页 / 末页
+跳转页码
+底部显示：共 N 条 · 当前 x–y
+```
+
+实测 2025-09-02：
+
+```text
+每日持仓  62 条
+第 1 行行号 1
+表头：# 代码 名称 数量 ...
+```
+
+### 2.16 列表筛选/导出位置
+
+每日持仓、每日清仓、每日交易：
+
+```text
+Tab 标题栏右侧：
+交易日 [2025-09-02] [清除] [筛选当前表…] [导出当前] 共 62 条
+```
+
+表格上方不再单独保留筛选/导出行。
+
+实测：
+
+```text
+日期控件：显示
+筛选框：显示
+导出按钮：显示
+共 62 条
+```
+
+### 2.17 详情页 Tab
+
+已验证：
+
+```text
+每日持仓
+每日清仓
+每日交易
+每日净值
+信号事件
+参数与日志
+个股 K 线 / B/S
+```
+
+参数页可加载：
+
+```http
+GET /api/backtest/v2/job/by-batch/{batchNo}
+GET /api/backtest/v2/job/{id}/logs
+```
+
+### 2.13 创建页默认值
+
+已按产品口径统一：
+
+```text
+scoreSortN              100
+singleStockMaxPosPct    5
+singleStockMinBuyPosPct 0.5
+singleStockMaxBuyAvlPct 100
+strategyPosPct        1
+cSsfDeviationPct        5.0
+ztFlag                  null
+marketPosLimitFlag      true
+top1TopBlockFlag        false
+failFastFlag            false
+checkTradeFlag          false
+taskListFlag            false
+```
+
+单元测试覆盖默认值。
+
+### 2.14 API 配置统一
+
+所有个股回测 V2 页面统一引入：
+
+```html
+
+<script src="../../js/config.js"></script>
+<script src="assets/app.js"></script>
+```
+
+页面 API 调用统一走：
+
+```javascript
+ApiUtils.fetch(path, options)
+```
+
+覆盖页面：
+
+```text
+create.html
+job.html
+jobs.html
+list.html
+detail.html
+dataset.html
+backtest-analysis-v2.html
+backtest-v2-rank.html
+```
+
+`app.js` 中不再直接使用原生 `fetch`。
+
+已验证：
+
+```text
+http://localhost:7001/backtest/v2/create.html
+http://127.0.0.1:7001/backtest/v2/create.html
+```
+
+页面均正常加载数据集状态，无 API 异常。
+
+### 2.15 数据集状态 / 最新交易日
+
+```http
+GET /api/backtest/v2/dataset/plan?startDate=2017-01-01&endDate=2026-12-13&types=1,2
+GET /api/backtest/v2/dataset/latest
+```
+
+结果：
+
+```text
+exists=true
+stocks=5902
+days=2407
+lastDate=2026-12-02
+gates=true
+latestTradeDate=2026-12-11
+```
+
+---
+
+## 3. 页面验收
+
+| 页面                                 | HTTP | 结果                  |
+|------------------------------------|-----:|---------------------|
+| `/backtest/v2/create.html`         |  200 | 表单、数据集状态、主题切换正常     |
+| `/backtest/v2/job.html?id=1`       |  200 | 进度、阶段、日志、任务信息正常     |
+| `/backtest/v2/list.html`           |  200 | 全字段表格、筛选、分页、行跳转正常   |
+| `/backtest/v2/detail.html?id=4601` |  200 | KPI、净值图、收益图、持仓表正常   |
+| `/backtest/v2/dataset.html`        |  200 | 数据集/gates/最新交易日状态正常 |
+| `/backtest/design-v2/index.html`   |  200 | 4 套设计原型可打开          |
+
+详情页验证：
+
+```text
+净值 K 线：ECharts 正常
+日收益率：ECharts 正常
+当日持仓：取最新交易日
+个股 K 线 / B/S：标签页可切换，K线 2414 条、交易 16 条
+最大回撤：显示 -21.94%（带符号）
+```
+
+---
+
+## 4. 主题验收
+
+逐项切换 `#theme`：
+
+```text
+light      body background rgb(243,246,251)
+dark       body background rgb(11,18,32)
+midnight   body background rgb(8,15,28)
+eye        body background rgb(238,245,236)
+system     跟随 prefers-color-scheme
+```
+
+默认：
+
+```text
+light（明亮模式）
+```
+
+---
+
+## 5. 未执行项
+
+- 未执行完整 867 组合全量落库（会写 867 task + TOP N 明细，数据量大）。
+- 未执行增量数据集更新（当前实现仍为全量重建）。
+- 未执行 Job 中途取消（单次 sweep 内部无中断点）。
+- 未执行跨浏览器视觉回归。
+
+这些项在功能设计文档的“当前边界”中已登记。
