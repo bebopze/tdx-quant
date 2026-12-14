@@ -741,7 +741,20 @@
               <div class="agg-grid">
                 <div class="card"><div class="card-hd"><span>月度收益热力图</span><span class="muted small">红涨绿跌</span></div><div class="card-bd"><div id="monthlyChart" class="agg-chart"></div></div></div>
                 <div class="card"><div class="card-hd"><span>卖出原因分布</span><span class="muted small">触发笔数</span></div><div class="card-bd"><div id="sellChart" class="agg-chart"></div></div></div>
-                <div class="card"><div class="card-hd"><span>标的收益贡献</span><span class="muted small">已实现盈亏</span></div><div class="card-bd"><div id="contribChart" class="agg-chart"></div></div></div>
+                <div class="card" style="grid-column:1/-1"><div class="card-hd"><span>标的收益贡献</span><span class="muted small">盈利 Top10 + 其他 / 亏损 Top10 + 其他</span></div><div class="card-bd">
+                  <div class="contrib-split">
+                    <div class="contrib-pane">
+                      <div class="contrib-title"><b>盈利贡献</b><span>区间总盈利：<strong class="pos" id="profitTotal">—</strong></span></div>
+                      <div id="profitChart" class="agg-chart" style="height:190px"></div>
+                      <div id="profitList" class="contrib-list"></div>
+                    </div>
+                    <div class="contrib-pane">
+                      <div class="contrib-title"><b>亏损贡献</b><span>区间总亏损：<strong class="neg" id="lossTotal">—</strong></span></div>
+                      <div id="lossChart" class="agg-chart" style="height:190px"></div>
+                      <div id="lossList" class="contrib-list"></div>
+                    </div>
+                  </div>
+                </div></div>
               </div>
               <section class="card table-card" style="margin-top:12px">
                 <div class="detail-table-head">
@@ -1411,19 +1424,49 @@
             aggCharts.push(c);
         }
 
-        // 3) 标的收益贡献
-        const cEl = document.getElementById('contribChart');
-        if (cEl) {
-            const rows = data.contrib.slice(0, 8);
-            const palette = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#9c755f'];
-            const c = echarts.init(cEl);
+        // 3) 标的盈利 / 亏损贡献
+        const report = data.contrib || {profits: [], losses: [], totalProfit: 0, totalLoss: 0};
+        renderContributionPane('profit', report.profits || [], report.totalProfit || 0, true, text, border);
+        renderContributionPane('loss', report.losses || [], report.totalLoss || 0, false, text, border);
+    }
+
+    function renderContributionPane(prefix, rows, total, profit, text, border) {
+        const totalEl = document.getElementById(prefix + 'Total');
+        if (totalEl) totalEl.textContent = (profit ? '' : '-') + '¥' + Math.abs(Number(total) || 0).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const chartEl = document.getElementById(prefix + 'Chart');
+        const listEl = document.getElementById(prefix + 'List');
+        const palette = profit
+            ? ['#d94b4b', '#e15759', '#f28e2b', '#edc948', '#b07aa1', '#9c755f', '#e07b39', '#c44e52', '#e17c7c', '#a94b4b', '#8c8c8c']
+            : ['#2f8f68', '#17c964', '#59a14f', '#76b7b2', '#4e79a7', '#6b8e23', '#3a7d5c', '#2e8b57', '#5f9ea0', '#4f7942', '#8c8c8c'];
+        if (chartEl && rows.length) {
+            const c = echarts.init(chartEl);
             c.setOption({
-                tooltip: {formatter: p => `${p.name}<br/>已实现盈亏：<b>${p.data.realPnl >= 0 ? '+' : ''}${fmt(p.data.realPnl, 2)}</b>`},
-                series: [{type: 'pie', radius: ['38%', '68%'], center: ['38%', '50%'], avoidLabelOverlap: true,
+                tooltip: {
+                    formatter: p => {
+                        const x = p.data.raw;
+                        return `<b>${p.name}</b><br/>${profit ? '已实现盈利' : '已实现亏损'}：<span style="color:${x.pnl >= 0 ? '#dc2626' : '#059669'}"><b>${x.pnl >= 0 ? '+' : ''}${fmt(x.pnl, 2)}</b></span><br/>`
+                            + `${profit ? '已实现盈利' : '已实现亏损'}占比：${fmt(x.sharePct, 2)}%<br/>`
+                            + `标的净值贡献：<span style="color:${x.navContribution >= 0 ? '#dc2626' : '#059669'}">${x.navContribution >= 0 ? '+' : ''}${fmt(x.navContribution, 4)}</span>`;
+                    }
+                },
+                series: [{type: 'pie', radius: ['42%', '70%'], center: ['50%', '52%'], avoidLabelOverlap: true,
                     itemStyle: {borderColor: 'var(--panel)', borderWidth: 1},
-                    label: {show: false}, data: rows.map((x, i) => ({name: (x.stockName || x.stockCode), value: Math.abs(x.pnl), realPnl: x.pnl, itemStyle: {color: palette[i % palette.length]}}))}]
+                    label: {show: false}, data: rows.map((x, i) => ({
+                        name: x.stockName || x.stockCode || '其他', value: Math.abs(x.pnl), raw: x,
+                        itemStyle: {color: palette[i % palette.length]}
+                    }))}]
             });
             aggCharts.push(c);
+        } else if (chartEl) {
+            chartEl.innerHTML = '<div class="muted small" style="padding:20px">暂无数据</div>';
+        }
+        if (listEl) {
+            listEl.innerHTML = rows.length ? rows.map(x => `<div class="contrib-row">
+                <span class="contrib-name">${esc(x.stockName || x.stockCode || '其他')}</span>
+                <b class="${x.pnl >= 0 ? 'pos' : 'neg'}">${x.pnl >= 0 ? '+' : ''}${fmt(x.pnl, 2)}</b>
+                <span>${profit ? '盈利' : '亏损'}占比 <b>${fmt(x.sharePct, 2)}%</b></span>
+                <span>净值贡献 <b class="${x.navContribution >= 0 ? 'pos' : 'neg'}">${x.navContribution >= 0 ? '+' : ''}${fmt(x.navContribution, 4)}</b></span>
+            </div>`).join('') : '';
         }
     }
 

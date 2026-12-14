@@ -1058,7 +1058,58 @@ sellChart     true
 contribChart  true
 ```
 
-### 2.31 详情页 Tab
+### 2.31 标的盈利/亏损贡献
+
+改造为两个独立模块：
+
+```text
+盈利贡献：盈利 Top10 + 其他
+亏损贡献：亏损 Top10 + 其他
+```
+
+新增字段：
+
+```text
+总盈利（区间）
+总亏损（区间）
+已实现盈利/亏损占比
+标的净值贡献 = pnl / initialCapital
+```
+
+接口：
+
+```http
+GET /api/backtest/v2/analysis/contribution
+```
+
+返回：
+
+```text
+totalProfit
+totalLoss
+profits[]
+losses[]
+```
+
+实测：
+
+```text
+总盈利  ¥3,761,796.10
+总亏损  -¥3,626,609.45
+盈利标的 11 个（含其他）
+亏损标的 11 个（含其他）
+```
+
+Tooltip：
+
+```text
+翰宇药业
+已实现盈利：+104,988.92
+已实现盈利占比：2.79%
+标的净值贡献：+0.1050
+```
+
+### 2.32 详情页 Tab
 
 已验证：
 
