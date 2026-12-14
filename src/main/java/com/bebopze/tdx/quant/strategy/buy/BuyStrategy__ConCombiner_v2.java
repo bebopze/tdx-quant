@@ -2,20 +2,22 @@ package com.bebopze.tdx.quant.strategy.buy;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
-import java.util.stream.Stream;
 import java.util.function.Consumer;
-import java.util.stream.StreamSupport;
 
 
 /**
  * B策略组合
+ *
+ * <p>
+ * 流式生成：{@link #forEachCombination(int, Consumer)} —— 内存 O(1)，顺序确定，结果天然去重。
+ * 每组选 0 或 1 个，最终条件数 >= N。
+ * 去重规则：[MAx多] 包含 [上MAx]，同时出现时保留 [MAx多]（AND 语义）。
+ * </p>
  *
  * @author: bebopze
  * @date: 2026/11/25
@@ -82,19 +84,24 @@ public class BuyStrategy__ConCombiner_v2 {
 
 
     /**
-     * [MA20多] 包含 [上MA20]     ->     上MA20  需要和  MA20多  去重
-     *
-     * @return
+     * 强 -> 弱：[MAx多] 包含 [上MAx]
      */
     public static Map<String, String> distinct_conMap() {
         Map<String, String> distinct_conMap = Maps.newHashMap();
-
         for (String k3 : conKeyList_3) {
-            // [MA20多] 包含 [上MA20]     ->     上MA20  需要和  MA20多  去重
             distinct_conMap.put(k3, "上" + k3.replace("多", ""));
         }
-
         return distinct_conMap;
+    }
+
+
+    /**
+     * 弱 -> 强
+     */
+    public static Map<String, String> weakToStrong_conMap() {
+        Map<String, String> m = Maps.newHashMap();
+        distinct_conMap().forEach((strong, weak) -> m.put(weak, strong));
+        return m;
     }
 
 
@@ -142,9 +149,9 @@ public class BuyStrategy__ConCombiner_v2 {
 
 
         // 随机组 -> OR
-        for (String or_key : OR_conKeySet) {
+        for (String key : OR_conKeySet) {
             // 任意条件 为 true，则返回 true
-            if (Boolean.TRUE.equals(conMap.get(or_key))) {
+            if (Boolean.TRUE.equals(conMap.get(key))) {
                 return true;
             }
         }
@@ -159,158 +166,104 @@ public class BuyStrategy__ConCombiner_v2 {
 
 
     /**
-     * 全量物化阈值：超过后必须使用 stream，拒绝 OOM。
+     * 流式遍历所有组合（内存 O(1)）
+     *
+     * <ul>
+     *   <li>每组选 0 或 1 个，最终条件数 >= N</li>
+     *   <li>天然去重：选 [上MAx] 时若 [MAx多] 已在组合中则跳过</li>
+     *   <li>顺序确定：按 ALL_GROUPS 嵌套顺序，combo 内部按组顺序（LinkedHashSet）</li>
+     * </ul>
+     *
+     * @param N        最少条件数（>=1）
+     * @param consumer 消费每个组合；combo 为 LinkedHashSet，每次调用传入新对象
      */
-    private static final long MAX_MATERIALIZE = 100_000L;
+    public static void forEachCombination(int N, Consumer<Set<String>> consumer) {
+        // 至少 1 个
+        N = Math.max(1, N);
+
+        Map<String, String> strongToWeak = distinct_conMap();
+        Map<String, String> weakToStrong = weakToStrong_conMap();
+
+
+        dfs(ALL_GROUPS, 0, new LinkedHashSet<>(), N, strongToWeak, weakToStrong, consumer);
+    }
+
+
+    private static void dfs(List<List<String>> groups, int gi,
+                            Set<String> current, int N,
+                            Map<String, String> strongToWeak,
+                            Map<String, String> weakToStrong,
+                            Consumer<Set<String>> consumer) {
+
+
+        if (gi == groups.size()) {
+            if (current.size() >= N) {
+                consumer.accept(new LinkedHashSet<>(current));
+            }
+            return;
+        }
+
+
+        // 剪枝：剩余每组最多选 1 个
+        int remaining = groups.size() - gi;
+        if (current.size() + remaining < N) {
+            return;
+        }
+
+
+        // 本组不选
+        dfs(groups, gi + 1, current, N, strongToWeak, weakToStrong, consumer);
+
+
+        // 本组选一个（跳过与已选有包含关系的）
+        for (String opt : groups.get(gi)) {
+            if (hasInclusionConflict(opt, current, strongToWeak, weakToStrong)) {
+                continue;
+            }
+            current.add(opt);
+            dfs(groups, gi + 1, current, N, strongToWeak, weakToStrong, consumer);
+            current.remove(opt);
+        }
+    }
 
 
     /**
-     * 兼容旧接口：返回所有组合。
-     *
-     * <p>当组合数超过 {@link #MAX_MATERIALIZE} 时直接拒绝，避免把数百万/上千万个 Set 全部堆进内存。
-     * 调用方应改用 {@link #generateCombinationStream(int)} 做流式消费。</p>
+     * 判断 opt 与 current 中已选项是否存在包含关系（强/弱同时出现）
      */
+    private static boolean hasInclusionConflict(String opt, Set<String> current,
+                                                Map<String, String> strongToWeak,
+                                                Map<String, String> weakToStrong) {
+
+        // opt 是强项，其弱项已在
+        String weakOfOpt = strongToWeak.get(opt);
+        if (weakOfOpt != null && current.contains(weakOfOpt)) {
+            return true;
+        }
+
+        // opt 是弱项，其强项已在
+        String strongOfOpt = weakToStrong.get(opt);
+        return strongOfOpt != null && current.contains(strongOfOpt);
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    /**
+     * ⚠️ 兼容入口：返回全量 List，内存 O(结果数)，1582 万组合请勿直接调用
+     * 优先使用 {@link #forEachCombination(int, Consumer)}。
+     */
+    @Deprecated
     public static List<Set<String>> generateCombinations() {
         return generateCombinations(1);
     }
 
-
+    @Deprecated
     public static List<Set<String>> generateCombinations(int N) {
-        N = Math.max(1, N);
-
-        long count = countCombinations(N);
-        if (count > MAX_MATERIALIZE) {
-            throw new IllegalStateException("BuyStrategy__ConCombiner_v2 组合数过大：" + count + "，禁止全量物化，请使用 generateCombinationStream(" + N + ") 流式处理");
-        }
-
-        return generateCombinationStream(N).toList();
+        List<Set<String>> result = Lists.newArrayList();
+        forEachCombination(N, result::add);
+        return result;
     }
-
-
-    /**
-     * 流式生成组合：不把全部组合放进内存。
-     *
-     * <p>9 组条件全量笛卡尔积约 1580 万种（N>=3 约 1581 万），必须由消费者逐步 take。</p>
-     */
-    public static Stream<Set<String>> generateCombinationStream(int N) {
-        final int minCount = Math.max(1, N);
-        final List<List<String>> groups = conditionGroups();
-        final Map<String, String> distinct_conMap = distinct_conMap();
-        final int[] indices = new int[groups.size()];
-        final boolean[] exhausted = {false};
-
-        Spliterator<Set<String>> spliterator = new Spliterators.AbstractSpliterator<>(Long.MAX_VALUE, Spliterator.ORDERED) {
-            @Override
-            public boolean tryAdvance(Consumer<? super Set<String>> action) {
-                while (!exhausted[0]) {
-                    // 保持“组顺序 + 组内顺序”的确定性；每个组合使用有序 Set
-                    Set<String> combo = new LinkedHashSet<>();
-                    for (int g = 0; g < groups.size(); g++) {
-                        String v = groups.get(g).get(indices[g]);
-                        if (v != null) combo.add(v);
-                    }
-                    advance(indices, groups, exhausted);
-                    if (combo.size() >= minCount && !hasDistinctConflict(combo, distinct_conMap)) {
-                        action.accept(combo);
-                        return true;
-                    }
-                }
-                return false;
-            }
-        };
-        return StreamSupport.stream(spliterator, false);
-    }
-
-
-    /**
-     * 条件组（每组 index=0 为 null，表示本组不选）。
-     */
-    private static List<List<String>> conditionGroups() {
-        List<List<String>> groups = new ArrayList<>();
-
-        for (List<String> source : ALL_GROUPS) {
-
-
-            // 每组增加一个 null 表示“不选”
-            List<String> g = new ArrayList<>(source);
-            g.add(0, null); // null 表示本组不选
-
-            groups.add(g);
-        }
-
-        return groups;
-    }
-
-    private static void advance(int[] indices, List<List<String>> groups, boolean[] exhausted) {
-        for (int g = groups.size() - 1; g >= 0; g--) {
-            indices[g]++;
-            if (indices[g] < groups.get(g).size()) return;
-            indices[g] = 0;
-        }
-        exhausted[0] = true;
-    }
-
-
-    /**
-     * 计算满足“去重后选中条件数 >= N”的唯一组合数。
-     *
-     * <p>g3（MAxx多）与 g4（上MAxx）成对冲突；合并统计“不双选”的组合数，避免全量物化。</p>
-     */
-    public static long countCombinations(int N) {
-        N = Math.max(1, N);
-        int g3 = conKeyList_3.size();
-        int g4 = conKeyList_4.size();
-        int conflictPairs = Math.min(g3, g4);
-
-        Map<Integer, Long> dp = new HashMap<>();
-        // 合并组：0 个；1 个（g3 或 g4）；2 个（两端任选但不能成对冲突）
-        dp.put(0, 1L);
-        dp.put(1, (long) (g3 + g4));
-        dp.put(2, (long) g3 * g4 - conflictPairs);
-
-        List<List<String>> groups = conditionGroups();
-        for (int gi = 0; gi < groups.size(); gi++) {
-            if (gi == 2 || gi == 3) continue;
-            int options = groups.get(gi).size() - 1;
-            Map<Integer, Long> nd = new HashMap<>();
-            for (Map.Entry<Integer, Long> e : dp.entrySet()) {
-                nd.merge(e.getKey(), e.getValue(), Long::sum);
-                if (options > 0) nd.merge(e.getKey() + 1, e.getValue() * options, Long::sum);
-            }
-            dp = nd;
-        }
-        long total = 0;
-        for (Map.Entry<Integer, Long> e : dp.entrySet()) {
-            if (e.getKey() >= N) total += e.getValue();
-        }
-        return total;
-    }
-
-
-    /**
-     * 只判断当前组合是否同时包含 MAxx多 与对应的 上MAxx，不修改组合，也不产生重复元素。
-     *
-     * - [MA20多] 包含 [上MA20]     ->     上MA20  需要和  MA20多  去重
-     *
-     * @param combo           组合
-     * @param distinct_conMap 去重映射
-     */
-    private static boolean hasDistinctConflict(Set<String> combo, Map<String, String> distinct_conMap) {
-        for (String k : combo) {
-
-            // 如果 combo 中包含 k 的去重项，则移除 k 的去重项
-            String distinctKey = distinct_conMap.get(k);
-            if (StringUtils.isNotBlank(distinctKey) && combo.contains(distinctKey)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-
-    // 去重前 N=1：15,818,399；去重后 N=1：14,695,199
-    // 去重前 N=3：15,816,924；去重后 N=3：14,693,736
-    // 采用“跳过双选组合”的规范形式，流式不物化全部组合，避免 HashSet<Set> OOM。
 
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -319,14 +272,18 @@ public class BuyStrategy__ConCombiner_v2 {
     public static void main(String[] args) {
 
         int N = 1;
-        long count = countCombinations(N);
-        System.out.println("去重后组合数（N>=" + N + "）：" + count);
+        long[] count = {0};
 
 
-        long count_N = generateCombinationStream(N).count();
-        generateCombinationStream(N).limit(20).forEach(System.out::println);
-        System.out.println("流式实际组合数：" + count_N);
+        forEachCombination(N, combo -> {
+            count[0]++;
+            if (count[0] <= 20) {
+                System.out.println(combo);
+            }
+        });
+
+
+        System.out.println("\n共生成 " + count[0] + " 种组合（去重后 >= " + N + "）");
     }
-
 
 }
