@@ -697,6 +697,7 @@
             },
             chartMode: 'equity',
             legendSelected: {},
+            selectedDate: daily.length ? dstr(daily[daily.length - 1].tradeDate) : '',
             rangeTradeCounts: {},
             tab: 'positions',
             page: 1,
@@ -726,7 +727,7 @@
             ].map(([k, v, c]) => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('')}</div></div></div>
               <div class="layout" style="margin-top:12px">
                 <div class="card"><div class="card-hd"><span>净值 K 线图</span><div class="tabs" id="chartTabs" style="border:0"><button data-mode="equity" class="on">净值</button><button data-mode="drawdown">回撤</button><button data-mode="daily">日收益</button></div></div>
-                  <div class="card-bd"><div id="phaseBar" class="phase-strip">全区间 · ${detail.range.start} ~ ${detail.range.end}</div><div id="detailChart" class="chart" style="height:330px"></div><div class="muted small" style="margin-top:6px">点击图上任意日期，自动定位所属「底→顶 / 顶→底」区间</div></div>
+                  <div class="card-bd"><div id="phaseBar" class="phase-strip">全区间 · ${detail.range.start} ~ ${detail.range.end}</div><div id="detailChart" class="chart" style="height:330px"></div><div class="muted small" style="margin-top:6px">点击日期定位区间 · 滚轮 / +/- 缩放 · ←/→ 平移 · 0 重置</div></div>
                 </div>
                 <div class="card"><div class="card-hd"><span>核心风险指标</span><span class="muted small" id="riskRangeLabel">全区间</span></div><div class="card-bd" id="riskGrid"></div></div>
               </div>
@@ -806,6 +807,7 @@
             return;
         }
         d.range = {start, end, kind};
+        if (!d.selectedDate || d.selectedDate < start || d.selectedDate > end) d.selectedDate = start;
         const m = phaseMetrics(d.daily, start, end);
         d.metrics = m;
         $('#rangeStart').value = start;
@@ -857,6 +859,7 @@
         const d = window.__detailPage;
         if (!d || !date) return;
         d.date = date;
+        d.selectedDate = date;
         const input = $('#dDate');
         if (input) input.value = date;
         d.page = 1;
@@ -1259,6 +1262,82 @@
         }
     }
 
+    function chartZoomWindow(c, d) {
+        const n = d.daily.length;
+        const dz = (c.getOption().dataZoom || [])[0] || {start: 0, end: 100};
+        let s = Math.round((Number(dz.start) || 0) / 100 * (n - 1));
+        let e = Math.round((Number(dz.end) === undefined ? 100 : Number(dz.end)) / 100 * (n - 1));
+        s = Math.max(0, Math.min(n - 1, s));
+        e = Math.max(s, Math.min(n - 1, e));
+        return {s, e, n};
+    }
+
+    function selectedChartIndex(d) {
+        const i = d.daily.findIndex(x => dstr(x.tradeDate) === d.selectedDate);
+        return i >= 0 ? i : Math.max(0, d.daily.length - 1);
+    }
+
+    function chartZoomAtSelection(c, d, factor) {
+        const w = chartZoomWindow(c, d);
+        const n = w.n;
+        if (!n) return;
+        const oldSpan = w.e - w.s + 1;
+        const span = Math.max(20, Math.min(n, Math.round(oldSpan * factor)));
+        const center = selectedChartIndex(d);
+        let s = Math.round(center - (span - 1) / 2);
+        s = Math.max(0, Math.min(n - span, s));
+        const e = s + span - 1;
+        c.dispatchAction({type: 'dataZoom', start: s / Math.max(1, n - 1) * 100, end: e / Math.max(1, n - 1) * 100});
+    }
+
+    function chartPan(c, d, dir) {
+        const w = chartZoomWindow(c, d);
+        const n = w.n;
+        if (!n) return;
+        const span = w.e - w.s + 1;
+        if (span >= n) return;
+        const shift = Math.max(5, Math.round(span * 0.15));
+        let s = Math.max(0, Math.min(n - span, w.s + dir * shift));
+        c.dispatchAction({
+            type: 'dataZoom',
+            start: s / Math.max(1, n - 1) * 100,
+            end: (s + span - 1) / Math.max(1, n - 1) * 100
+        });
+    }
+
+    function bindChartZoom(el, c, d) {
+        if (el._v2Wheel) el.removeEventListener('wheel', el._v2Wheel, true);
+        if (el._v2Key) el.removeEventListener('keydown', el._v2Key);
+        if (el._v2Focus) el.removeEventListener('mousedown', el._v2Focus);
+        el.tabIndex = 0;
+        el._v2Wheel = e => {
+            e.preventDefault();
+            chartZoomAtSelection(c, d, e.deltaY > 0 ? 1.35 : 0.72);
+        };
+        el._v2Key = e => {
+            if (e.key === '+' || e.key === '=' || e.key === 'Add') {
+                e.preventDefault();
+                chartZoomAtSelection(c, d, 0.7);
+            } else if (e.key === '-' || e.key === '_' || e.key === 'Subtract') {
+                e.preventDefault();
+                chartZoomAtSelection(c, d, 1.4);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                chartPan(c, d, -1);
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                chartPan(c, d, 1);
+            } else if (e.key === '0' || e.key === 'Home') {
+                e.preventDefault();
+                c.dispatchAction({type: 'dataZoom', start: 0, end: 100});
+            }
+        };
+        el._v2Focus = () => el.focus();
+        el.addEventListener('wheel', el._v2Wheel, {passive: false, capture: true});
+        el.addEventListener('keydown', el._v2Key);
+        el.addEventListener('mousedown', el._v2Focus);
+    }
+
     function renderChart() {
         const d = window.__detailPage;
         const el = document.getElementById('detailChart');
@@ -1297,12 +1376,16 @@
         const isDd = mode === 'drawdown';
         const mkSeries = (name, data, color, isMargin) => {
             const lineColor = isDd && !isMargin ? '#ff4d4f' : color;
+            const seriesData = mode === 'daily'
+                ? data.map(v => ({value: v, itemStyle: {color: v >= 0 ? up : down}}))
+                : data;
             const s = {
-                name, type: mode === 'daily' ? 'bar' : 'line', data,
+                name, type: mode === 'daily' ? 'bar' : 'line', data: seriesData,
+                color: lineColor,
                 symbol: mode === 'daily' ? undefined : 'circle', symbolSize: mode === 'daily' ? undefined : 2,
                 showSymbol: false, triggerLineEvent: mode !== 'daily',
                 lineStyle: {color: lineColor, width: isMargin ? 1.4 : 1.6},
-                itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : {color: lineColor},
+                itemStyle: mode === 'daily' ? {color: lineColor} : {color: lineColor},
                 areaStyle: mode === 'equity' && !isMargin ? {color, opacity: .05}
                     : (isDd && !isMargin ? {color: 'rgba(255,77,79,.12)', opacity: 1} : undefined),
                 barGap: mode === 'daily' ? '15%' : undefined
@@ -1334,7 +1417,7 @@
             return `<span style="color:${color}">${text}</span>`;
         };
         c.setOption({
-            grid: {left: 48, right: 18, top: 34, bottom: 30},
+            grid: {left: 48, right: 18, top: 34, bottom: 58},
             legend: {
                 top: 0,
                 right: 0,
@@ -1352,15 +1435,15 @@
                     if (!x) return '';
                     if (mode === 'drawdown') {
                         return `<b>${dstr(x.tradeDate)}</b><br/>
-                        <span style="color:#4e79a7">●</span> 普通账户回撤：${fmt(dd[idx], 2)}%<br/>
-                        <span style="color:#ff4d4f">●</span> 融资账户回撤：${fmt(marginDd[idx], 2)}%`;
+                        <span style="color:#ff4d4f">●</span> 普通账户回撤：<span style="color:#ff4d4f">${fmt(dd[idx], 2)}%</span><br/>
+                        <span style="color:#4e79a7">●</span> 融资账户回撤：<span style="color:#4e79a7">${fmt(marginDd[idx], 2)}%</span>`;
                     }
                     if (mode === 'daily') {
                         const r = Number(x.dailyReturn) * 100;
                         const mr = Number(x.marginDailyReturn) * 100;
                         return `<b>${dstr(x.tradeDate)}</b><br/>
-                        <span style="color:${r >= 0 ? '#dc2626' : '#059669'}">●</span> 普通账户日收益：${fmtPct(r)}<br/>
-                        <span style="color:${mr >= 0 ? '#dc2626' : '#059669'}">●</span> 融资账户日收益：${fmtPct(mr)}`;
+                        <span style="color:#e15759">●</span> 普通账户日收益：<span style="color:${r > 0 ? '#dc2626' : r < 0 ? '#059669' : '#1f2d3d'}">${fmtPct(r)}</span><br/>
+                        <span style="color:#4e79a7">●</span> 融资账户日收益：<span style="color:${mr > 0 ? '#dc2626' : mr < 0 ? '#059669' : '#1f2d3d'}">${fmtPct(mr)}</span>`;
                     }
                     return `<b>${dstr(x.tradeDate)}</b><br/>
                     <span style="color:#e15759">●</span> 普通账户净值：${fmt(x.nav, 4)}<br/>
@@ -1388,11 +1471,23 @@
                 axisLabel: {color: muted, fontSize: 9, formatter: mode === 'equity' ? undefined : '{value}%'},
                 splitLine: {lineStyle: {color: border, opacity: .5}}
             },
+            dataZoom: [
+                {
+                    type: 'inside', xAxisIndex: 0, start: 0, end: 100,
+                    zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: true, filterMode: 'none'
+                },
+                {
+                    type: 'slider', xAxisIndex: 0, start: 0, end: 100, height: 18, bottom: 6,
+                    brushSelect: false, showDetail: false, borderColor: border, fillerColor: 'rgba(37,99,235,.12)',
+                    handleStyle: {color: '#2563eb'}, textStyle: {color: muted, fontSize: 8}
+                }
+            ],
             series: [mkSeries(names[0], ordinaryData, '#e15759', false), mkSeries(names[1], marginData, '#4e79a7', true)]
         });
         c.on('legendselectchanged', p => {
             d.legendSelected[mode] = p.selected;
         });
+        bindChartZoom(el, c, d);
         c.getZr().on('click', e => {
             // 点击顶部图例只做显示/隐藏，不触发日期区间联动
             if (e.offsetY < 34) return;
@@ -1402,6 +1497,7 @@
             const day = d.daily[idx];
             if (!day) return;
             const ds = dstr(day.tradeDate);
+            d.selectedDate = ds;
             const phase = d.phases.find(x => ds >= x.start && ds <= x.end);
             // 延后到当前点击事件派发完成后重绘，避免在 ECharts 事件回调里 dispose 图表
             setTimeout(() => {
