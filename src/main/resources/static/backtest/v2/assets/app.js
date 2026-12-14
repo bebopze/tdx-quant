@@ -935,8 +935,8 @@
             ['年化波动率', fmt(m.vol, 2) + '%', ''],
             ['夏普比率', fmt(m.sharpe, 3), cls(m.sharpe)],
             ['Calmar', fmt(m.calmar, 3), cls(m.calmar)],
-            ['日胜率', fmt(m.win, 2) + '%', ''],
-            ['盈亏比', fmt(m.profitFactor, 3), ''],
+            ['日胜率', fmt(m.win, 2) + '%', m.win >= 50 ? 'pos' : 'neg'],
+            ['盈亏比', fmt(m.profitFactor, 3), m.profitFactor >= 1 ? 'pos' : 'neg'],
             ['95% VaR', fmt(m.var95, 2) + '%', 'neg'],
             ['平均仓位', fmt(m.avgPos, 2) + '%', ''],
             ['区间天数', m.days + ' 天', '']
@@ -1312,15 +1312,15 @@
         el.tabIndex = 0;
         el._v2Wheel = e => {
             e.preventDefault();
-            chartZoomAtSelection(c, d, e.deltaY > 0 ? 1.35 : 0.72);
+            chartZoomAtSelection(c, d, e.deltaY > 0 ? 1.18 : 0.85);
         };
         el._v2Key = e => {
             if (e.key === '+' || e.key === '=' || e.key === 'Add') {
                 e.preventDefault();
-                chartZoomAtSelection(c, d, 0.7);
+                chartZoomAtSelection(c, d, 0.85);
             } else if (e.key === '-' || e.key === '_' || e.key === 'Subtract') {
                 e.preventDefault();
-                chartZoomAtSelection(c, d, 1.4);
+                chartZoomAtSelection(c, d, 1.18);
             } else if (e.key === 'ArrowLeft') {
                 e.preventDefault();
                 chartPan(c, d, -1);

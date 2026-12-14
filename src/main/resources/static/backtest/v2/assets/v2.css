@@ -1092,3 +1092,12 @@ td.num, th.num {
 .phase-bar.phase-full {
     border-left-color: var(--accent)
 }
+
+/* risk metric semantic colors override .risk-item b */
+.risk-item b.pos {
+    color: var(--up)
+}
+
+.risk-item b.neg {
+    color: var(--down)
+}
