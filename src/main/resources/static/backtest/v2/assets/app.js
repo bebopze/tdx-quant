@@ -552,11 +552,23 @@
             rows.push({
                 tradeDate: series.tradeDate[i],
                 nav: series.nav[i],
+                marginNav: series.marginNav[i],
                 dailyReturn: series.dailyReturn[i],
+                marginDailyReturn: series.marginDailyReturn[i],
+                profitLossAmount: series.profitLossAmount[i],
+                marginProfitLossAmount: series.marginProfitLossAmount[i],
                 capital: series.capital[i],
+                marginCapital: series.marginCapital ? series.marginCapital[i] : 0,
                 marketValue: series.marketValue[i],
+                marginMarketValue: series.marginMarketValue ? series.marginMarketValue[i] : 0,
                 avlCapital: series.avlCapital[i],
+                marginAvlCapital: series.marginAvlCapital ? series.marginAvlCapital[i] : 0,
+                buyCapital: series.buyCapital[i],
+                marginBuyCapital: series.marginBuyCapital ? series.marginBuyCapital[i] : 0,
+                sellCapital: series.sellCapital[i],
+                marginSellCapital: series.marginSellCapital ? series.marginSellCapital[i] : 0,
                 positionPct: series.positionPct[i],
+                positionLimitPct: series.positionLimitPct[i],
                 posCount: series.posCount[i]
             });
         }
@@ -710,7 +722,7 @@
                 ['盈亏比', fmt(t.profitFactor, 3), cls(t.profitFactor)]
             ].map(([k, v, c]) => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('')}</div></div></div>
               <div class="layout" style="margin-top:12px">
-                <div class="card"><div class="card-hd"><span>净值、回撤与日收益</span><div class="tabs" id="chartTabs" style="border:0"><button data-mode="equity" class="on">净值</button><button data-mode="drawdown">回撤</button><button data-mode="daily">日收益</button></div></div>
+                <div class="card"><div class="card-hd"><span>净值 K 线图</span><div class="tabs" id="chartTabs" style="border:0"><button data-mode="equity" class="on">净值</button><button data-mode="drawdown">回撤</button><button data-mode="daily">日收益</button></div></div>
                   <div class="card-bd"><div id="phaseBar" class="phase-strip">全区间 · ${detail.range.start} ~ ${detail.range.end}</div><div id="detailChart" class="chart" style="height:330px"></div><div class="muted small" style="margin-top:6px">点击图上任意日期，自动定位所属「底→顶 / 顶→底」区间</div></div>
                 </div>
                 <div class="card"><div class="card-hd"><span>核心风险指标</span><span class="muted small" id="riskRangeLabel">全区间</span></div><div class="card-bd" id="riskGrid"></div></div>
@@ -804,6 +816,19 @@
         renderRangeKpis(d);
         renderRisk(d);
         renderChart();
+    }
+
+    function setTableDate(date) {
+        const d = window.__detailPage;
+        if (!d || !date) return;
+        d.date = date;
+        const input = $('#dDate');
+        if (input) input.value = date;
+        d.page = 1;
+        // 图表点击联动列表：当前在持仓/清仓/交易时立即刷新；其他 tab 保留日期供切换后使用
+        if (d.tab === 'positions' || d.tab === 'clears' || d.tab === 'trades') {
+            renderDetailTable();
+        }
     }
 
     function bindRangeControls() {
@@ -1215,35 +1240,71 @@
             up = css.getPropertyValue('--up').trim(), down = css.getPropertyValue('--down').trim();
         const dates = d.daily.map(x => dstr(x.tradeDate).slice(5));
         const navs = d.daily.map(x => Number(x.nav));
-        const dd = [];
-        let peak = -Infinity;
+        const marginNavs = d.daily.map(x => Number(x.marginNav || 0));
+        const dd = [], marginDd = [];
+        let peak = -Infinity, marginPeak = -Infinity;
         navs.forEach(v => {
             peak = Math.max(peak, v);
             dd.push(-(1 - v / peak) * 100);
         });
+        marginNavs.forEach(v => {
+            marginPeak = Math.max(marginPeak, v);
+            marginDd.push(-(1 - v / marginPeak) * 100);
+        });
         const rr = d.daily.map(x => (Number(x.dailyReturn) || 0) * 100);
+        const marginRr = d.daily.map(x => (Number(x.marginDailyReturn) || 0) * 100);
         const mode = d.chartMode;
-        const data = mode === 'equity' ? navs : mode === 'drawdown' ? dd : rr;
-        const series = {
-            name: mode === 'equity' ? '净值' : mode === 'drawdown' ? '回撤%' : '日收益%',
-            type: mode === 'daily' ? 'bar' : 'line',
-            data, symbol: mode === 'daily' ? undefined : 'circle', symbolSize: mode === 'daily' ? undefined : 2,
-            showSymbol: false, triggerLineEvent: mode !== 'daily',
-            lineStyle: {color: mode === 'drawdown' ? down : accent, width: 1.6},
-            areaStyle: mode === 'equity' ? {color: accent, opacity: .07} : undefined,
-            itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : undefined
-        };
-        if (d.range.kind !== 'FULL') {
-            const s = d.range.start.slice(5), e = d.range.end.slice(5);
-            series.markArea = {
-                silent: true,
-                itemStyle: {color: accent, opacity: .10},
-                data: [[{xAxis: s}, {xAxis: e}]]
+        const ordinaryData = mode === 'equity' ? navs : mode === 'drawdown' ? dd : rr;
+        const marginData = mode === 'equity' ? marginNavs : mode === 'drawdown' ? marginDd : marginRr;
+        const names = mode === 'equity' ? ['普通账户净值', '融资账户净值']
+            : mode === 'drawdown' ? ['普通账户回撤', '融资账户回撤']
+                : ['普通账户日收益', '融资账户日收益'];
+        const mkSeries = (name, data, color, isMargin) => {
+            const s = {
+                name, type: mode === 'daily' ? 'bar' : 'line', data,
+                symbol: mode === 'daily' ? undefined : 'circle', symbolSize: mode === 'daily' ? undefined : 2,
+                showSymbol: false, triggerLineEvent: mode !== 'daily',
+                lineStyle: {color, width: isMargin ? 1.4 : 1.6},
+                itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : {color},
+                areaStyle: mode === 'equity' && !isMargin ? {color, opacity: .05} : undefined,
+                barGap: mode === 'daily' ? '15%' : undefined
             };
-        }
+            if (d.range.kind !== 'FULL') {
+                s.markArea = {
+                    silent: true, itemStyle: {color: accent, opacity: .08},
+                    data: [[{xAxis: d.range.start.slice(5)}, {xAxis: d.range.end.slice(5)}]]
+                };
+            }
+            return s;
+        };
         const c = echarts.init(el);
+        const fmtMoney = v => (Number(v) < 0 ? '-¥' : '¥') + Math.abs(Number(v) || 0).toLocaleString('zh-CN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        const fmtPct = v => (Number(v) >= 0 ? '+' : '') + fmt(Number(v) || 0, 2) + '%';
         c.setOption({
-            grid: {left: 48, right: 16, top: 18, bottom: 28}, tooltip: {trigger: 'axis'},
+            grid: {left: 48, right: 18, top: 34, bottom: 30},
+            legend: {top: 0, right: 0, textStyle: {color: muted, fontSize: 10}, data: names},
+            tooltip: {
+                trigger: 'axis', backgroundColor: 'rgba(255,255,255,.98)', borderColor: border,
+                textStyle: {color: '#1f2d3d', fontSize: 10}, extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.1)',
+                formatter: params => {
+                    if (!params || !params.length) return '';
+                    const x = d.daily[params[0].dataIndex];
+                    if (!x) return '';
+                    return `<b>${dstr(x.tradeDate)}</b><br/>
+                    <span style="color:#e15759">●</span> 普通账户净值：${fmt(x.nav, 4)} &nbsp; <span style="color:#4e79a7">●</span> 融资账户净值：${fmt(x.marginNav, 4)}<br/>
+                    日收益率：${fmtPct(Number(x.dailyReturn) * 100)} / ${fmtPct(Number(x.marginDailyReturn) * 100)}<br/>
+                    盈亏额：${fmtMoney(x.profitLossAmount)} / ${fmtMoney(x.marginProfitLossAmount)}<br/>
+                    总资金：${fmtMoney(x.capital)} / ${fmtMoney(x.marginCapital)}<br/>
+                    市值：${fmtMoney(x.marketValue)} / ${fmtMoney(x.marginMarketValue)}<br/>
+                    仓位：${fmt(x.positionPct, 2)}% / ${fmt(x.positionPct, 2)}%<br/>
+                    上限：${fmt(x.positionLimitPct, 2)}% / ${fmt(x.positionLimitPct, 2)}%<br/>
+                    可用：${fmtMoney(x.avlCapital)} / ${fmtMoney(x.marginAvlCapital)}<br/>
+                    买入：${fmtMoney(x.buyCapital)} / ${fmtMoney(x.marginBuyCapital)} &nbsp; 卖出：${fmtMoney(x.sellCapital)} / ${fmtMoney(x.marginSellCapital)}`;
+                }
+            },
             xAxis: {
                 type: 'category',
                 data: dates,
@@ -1255,7 +1316,7 @@
                 axisLabel: {color: muted, fontSize: 9},
                 splitLine: {lineStyle: {color: border, opacity: .5}}
             },
-            series: [series]
+            series: [mkSeries(names[0], ordinaryData, '#e15759', false), mkSeries(names[1], marginData, '#4e79a7', true)]
         });
         c.getZr().on('click', e => {
             const point = c.convertFromPixel({seriesIndex: 0}, [e.offsetX, e.offsetY]);
@@ -1266,6 +1327,7 @@
             const ds = dstr(day.tradeDate);
             const phase = d.phases.find(x => ds >= x.start && ds <= x.end);
             if (phase) setRange(phase.start, phase.end, 'PHASE');
+            setTableDate(ds);
         });
         charts.push(c);
     }

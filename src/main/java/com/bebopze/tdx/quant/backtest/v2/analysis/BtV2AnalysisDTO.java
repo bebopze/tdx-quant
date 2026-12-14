@@ -68,6 +68,12 @@ public final class BtV2AnalysisDTO {
         private double[] buyCapital;
         private double[] sellCapital;
 
+        private double[] marginCapital;
+        private double[] marginMarketValue;
+        private double[] marginAvlCapital;
+        private double[] marginBuyCapital;
+        private double[] marginSellCapital;
+
         private double[] positionPct;
         private double[] positionLimitPct;
         private int[] posCount;
@@ -105,7 +111,9 @@ public final class BtV2AnalysisDTO {
         private int size;
         private List<T> list;
 
-        /** 当前筛选区间的汇总（不受分页影响） */
+        /**
+         * 当前筛选区间的汇总（不受分页影响）
+         */
         private ListSummary summary;
 
         public static <T> Page<T> of(long total, int page, int size, List<T> list) {
@@ -125,7 +133,9 @@ public final class BtV2AnalysisDTO {
     }
 
 
-    /** 列表合计栏。 */
+    /**
+     * 列表合计栏。
+     */
     @Data
     public static class ListSummary {
         private long count;

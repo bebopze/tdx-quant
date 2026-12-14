@@ -731,7 +731,75 @@ CSS：
 请求后 520px
 ```
 
-### 2.22 详情页 Tab
+### 2.22 净值图双账户与提示字段
+
+详情页净值图支持：
+
+```text
+普通账户净值
+融资账户净值
+```
+
+图例点击可隐藏/显示对应账户。
+
+Tooltip 字段：
+
+```text
+日期
+普通账户净值 / 融资账户净值
+日收益率
+盈亏额
+总资金
+市值
+仓位
+上限
+可用
+买入 / 卖出
+```
+
+实测 tooltip：
+
+```text
+2024-06-04
+普通账户净值：1.7284   融资账户净值：2.5645
+日收益率：+0.00% / +0.00%
+盈亏额：¥0.00 / ¥0.00
+总资金：¥1,728,443.7 ...
+```
+
+Series 新增融资账户字段：
+
+```text
+marginCapital
+marginMarketValue
+marginAvlCapital
+marginBuyCapital
+marginSellCapital
+```
+
+### 2.23 图表日期联动列表
+
+点击净值图任意日期：
+
+```text
+更新区间统计区间
+更新日期控件 #dDate
+更新当前列表日期
+重新请求每日持仓 / 每日清仓 / 每日交易
+```
+
+实测点击图中 `2026-06-04`：
+
+```text
+#dDate = 2026-06-04
+当前 Tab = 每日持仓
+首行交易日 = 2026-06-04
+共 6 条
+```
+
+切换其他日期 Tab 时沿用该日期。
+
+### 2.24 详情页 Tab
 
 已验证：
 
@@ -761,7 +829,7 @@ scoreSortN              100
 singleStockMaxPosPct    5
 singleStockMinBuyPosPct 0.5
 singleStockMaxBuyAvlPct 100
-strategyPosPct        1
+strategyPosPct          100
 cSsfDeviationPct        5.0
 ztFlag                  null
 marketPosLimitFlag      true

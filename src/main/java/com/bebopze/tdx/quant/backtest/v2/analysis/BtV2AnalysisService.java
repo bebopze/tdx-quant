@@ -146,6 +146,11 @@ public class BtV2AnalysisService {
         dto.setAvlCapital(new double[n]);
         dto.setBuyCapital(new double[n]);
         dto.setSellCapital(new double[n]);
+        dto.setMarginCapital(new double[n]);
+        dto.setMarginMarketValue(new double[n]);
+        dto.setMarginAvlCapital(new double[n]);
+        dto.setMarginBuyCapital(new double[n]);
+        dto.setMarginSellCapital(new double[n]);
         dto.setPositionPct(new double[n]);
         dto.setPositionLimitPct(new double[n]);
         dto.setPosCount(new int[n]);
@@ -182,6 +187,11 @@ public class BtV2AnalysisService {
             dto.getAvlCapital()[i] = round(capital * dv(e.getAvlCapital()) / dbCapital, 2);
             dto.getBuyCapital()[i] = round(capital * dv(e.getBuyCapital()) / dbCapital, 2);
             dto.getSellCapital()[i] = round(capital * dv(e.getSellCapital()) / dbCapital, 2);
+            dto.getMarginCapital()[i] = round(marginCapital, 2);
+            dto.getMarginMarketValue()[i] = round(marginCapital * dv(e.getMarketValue()) / dbCapital, 2);
+            dto.getMarginAvlCapital()[i] = round(marginCapital * dv(e.getAvlCapital()) / dbCapital, 2);
+            dto.getMarginBuyCapital()[i] = round(marginCapital * dv(e.getBuyCapital()) / dbCapital, 2);
+            dto.getMarginSellCapital()[i] = round(marginCapital * dv(e.getSellCapital()) / dbCapital, 2);
             dto.getProfitLossAmount()[i] = round(capital * dv(e.getProfitLossAmount()) / dbCapital, 2);
             dto.getMarginProfitLossAmount()[i] = round(marginCapital * dv(e.getProfitLossAmount()) / dbCapital, 2);
             dto.getPositionPct()[i] = round(dv(e.getPositionPct()), 2);
@@ -236,7 +246,7 @@ public class BtV2AnalysisService {
             Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
             list = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
             list = list.stream().filter(x -> type == (x.getPositionType() == null ? 1 : x.getPositionType()))
-                    .collect(Collectors.toList());
+                       .collect(Collectors.toList());
         }
         list.sort(positionComparator(sortBy, sortDir));
         int total = list.size();
@@ -330,7 +340,8 @@ public class BtV2AnalysisService {
             avl += x.getAvlQuantity() == null ? 0 : x.getAvlQuantity();
             double c = dv(x.getAvgCostPrice()) * q;
             double m = dv(x.getMarketValue());
-            cost += c; mv += m;
+            cost += c;
+            mv += m;
             pnl += dv(x.getCapTotalPnl());
             today += dv(x.getCapTodayPnl());
             pct += dv(x.getPositionPct());
@@ -374,39 +385,39 @@ public class BtV2AnalysisService {
         String key = sortBy == null ? "tradeDate" : sortBy;
         Comparator<BtPositionRecordDO> c = switch (key) {
             case "stockCode" -> Comparator.comparing(BtPositionRecordDO::getStockCode,
-                    Comparator.nullsLast(String::compareTo));
+                                                     Comparator.nullsLast(String::compareTo));
             case "stockName" -> Comparator.comparing(BtPositionRecordDO::getStockName,
-                    Comparator.nullsLast(String::compareTo));
+                                                     Comparator.nullsLast(String::compareTo));
             case "topBlockSet" -> Comparator.comparing(BtPositionRecordDO::getTopBlockSet,
-                    Comparator.nullsLast(String::compareTo));
+                                                       Comparator.nullsLast(String::compareTo));
             case "avgCostPrice" -> Comparator.comparing(BtPositionRecordDO::getAvgCostPrice,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                        Comparator.nullsLast(BigDecimal::compareTo));
             case "closePrice" -> Comparator.comparing(BtPositionRecordDO::getClosePrice,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                      Comparator.nullsLast(BigDecimal::compareTo));
             case "quantity" -> Comparator.comparing(BtPositionRecordDO::getQuantity,
-                    Comparator.nullsLast(Integer::compareTo));
+                                                    Comparator.nullsLast(Integer::compareTo));
             case "avlQuantity" -> Comparator.comparing(BtPositionRecordDO::getAvlQuantity,
-                    Comparator.nullsLast(Integer::compareTo));
+                                                       Comparator.nullsLast(Integer::compareTo));
             case "marketValue" -> Comparator.comparing(BtPositionRecordDO::getMarketValue,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                       Comparator.nullsLast(BigDecimal::compareTo));
             case "positionPct" -> Comparator.comparing(BtPositionRecordDO::getPositionPct,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                       Comparator.nullsLast(BigDecimal::compareTo));
             case "capTotalPnl" -> Comparator.comparing(BtPositionRecordDO::getCapTotalPnl,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                       Comparator.nullsLast(BigDecimal::compareTo));
             case "capTotalPnlPct" -> Comparator.comparing(BtPositionRecordDO::getCapTotalPnlPct,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                          Comparator.nullsLast(BigDecimal::compareTo));
             case "capTodayPnl" -> Comparator.comparing(BtPositionRecordDO::getCapTodayPnl,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                       Comparator.nullsLast(BigDecimal::compareTo));
             case "capTodayPnlPct" -> Comparator.comparing(BtPositionRecordDO::getCapTodayPnlPct,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                          Comparator.nullsLast(BigDecimal::compareTo));
             case "changePct" -> Comparator.comparing(BtPositionRecordDO::getChangePct,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                     Comparator.nullsLast(BigDecimal::compareTo));
             case "buyDate" -> Comparator.comparing(BtPositionRecordDO::getBuyDate,
-                    Comparator.nullsLast(LocalDate::compareTo));
+                                                   Comparator.nullsLast(LocalDate::compareTo));
             case "holdingDays" -> Comparator.comparing(BtPositionRecordDO::getHoldingDays,
-                    Comparator.nullsLast(Integer::compareTo));
+                                                       Comparator.nullsLast(Integer::compareTo));
             default -> Comparator.comparing(BtPositionRecordDO::getTradeDate,
-                    Comparator.nullsLast(LocalDate::compareTo));
+                                            Comparator.nullsLast(LocalDate::compareTo));
         };
         c = c.thenComparing(x -> x.getId() == null ? 0L : x.getId());
         return "desc".equalsIgnoreCase(dir) ? c.reversed() : c;
@@ -416,25 +427,25 @@ public class BtV2AnalysisService {
         String key = sortBy == null ? "tradeDate" : sortBy;
         Comparator<BtTradeRecordDO> c = switch (key) {
             case "tradeType" -> Comparator.comparing(BtTradeRecordDO::getTradeType,
-                    Comparator.nullsLast(Integer::compareTo));
+                                                     Comparator.nullsLast(Integer::compareTo));
             case "tradeSignalDesc" -> Comparator.comparing(BtTradeRecordDO::getTradeSignalDesc,
-                    Comparator.nullsLast(String::compareTo));
+                                                           Comparator.nullsLast(String::compareTo));
             case "stockCode" -> Comparator.comparing(BtTradeRecordDO::getStockCode,
-                    Comparator.nullsLast(String::compareTo));
+                                                     Comparator.nullsLast(String::compareTo));
             case "stockName" -> Comparator.comparing(BtTradeRecordDO::getStockName,
-                    Comparator.nullsLast(String::compareTo));
+                                                     Comparator.nullsLast(String::compareTo));
             case "price" -> Comparator.comparing(BtTradeRecordDO::getPrice,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                 Comparator.nullsLast(BigDecimal::compareTo));
             case "quantity" -> Comparator.comparing(BtTradeRecordDO::getQuantity,
-                    Comparator.nullsLast(Integer::compareTo));
+                                                    Comparator.nullsLast(Integer::compareTo));
             case "amount" -> Comparator.comparing(BtTradeRecordDO::getAmount,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                  Comparator.nullsLast(BigDecimal::compareTo));
             case "positionPct" -> Comparator.comparing(BtTradeRecordDO::getPositionPct,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                                       Comparator.nullsLast(BigDecimal::compareTo));
             case "fee" -> Comparator.comparing(BtTradeRecordDO::getFee,
-                    Comparator.nullsLast(BigDecimal::compareTo));
+                                               Comparator.nullsLast(BigDecimal::compareTo));
             default -> Comparator.comparing(BtTradeRecordDO::getTradeDate,
-                    Comparator.nullsLast(LocalDate::compareTo));
+                                            Comparator.nullsLast(LocalDate::compareTo));
         };
         c = c.thenComparing(x -> x.getId() == null ? 0L : x.getId());
         return "desc".equalsIgnoreCase(dir) ? c.reversed() : c;
