@@ -1019,3 +1019,76 @@ td.num, th.num {
 #detailTable {
     min-height: 120px
 }
+
+/* rich phase summary bar */
+.phase-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    background: var(--panel-2);
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    font-size: 10px;
+    color: var(--muted)
+}
+
+.phase-bar b {
+    font-family: var(--mono);
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 700
+}
+
+.phase-bar .ph-type {
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap
+}
+
+.phase-bar .ph-item {
+    white-space: nowrap
+}
+
+.phase-bar .ph-item strong {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--text);
+    margin-left: 2px
+}
+
+.phase-bar .ph-close {
+    margin-left: auto;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 10px
+}
+
+.phase-bar .ph-close:hover {
+    color: var(--accent)
+}
+
+.phase-bar.phase-bull {
+    border-left-color: #ff4d4f;
+    background: color-mix(in srgb, #ff4d4f 5%, var(--panel-2))
+}
+
+.phase-bar.phase-bull .ph-type {
+    color: #ff4d4f
+}
+
+.phase-bar.phase-bear {
+    border-left-color: #17c964;
+    background: color-mix(in srgb, #17c964 5%, var(--panel-2))
+}
+
+.phase-bar.phase-bear .ph-type {
+    color: #17c964
+}
+
+.phase-bar.phase-full {
+    border-left-color: var(--accent)
+}

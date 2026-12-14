@@ -697,6 +697,7 @@
             },
             chartMode: 'equity',
             legendSelected: {},
+            rangeTradeCounts: {},
             tab: 'positions',
             page: 1,
             pageSize: 100,
@@ -812,12 +813,44 @@
         const phase = d.phases.find(p => p.start === start && p.end === end);
         const rangeLabel = kind === 'FULL' ? '全区间' : (phase ? phase.label : '自定义区间');
         $('#rangeType').textContent = rangeLabel;
-        $('#phaseBar').innerHTML = `<b>${start} ~ ${end}</b><span>${rangeLabel}</span>${kind === 'FULL' ? '' : '<button class="btn" id="phaseClear" style="padding:2px 7px;margin-left:auto">清除联动 ×</button>'}`;
-        const clear = $('#phaseClear');
-        if (clear) clear.onclick = () => setRange(d.daily[0] ? dstr(d.daily[0].tradeDate) : d.range.start, d.daily[d.daily.length - 1] ? dstr(d.daily[d.daily.length - 1].tradeDate) : d.range.end, 'FULL');
+        renderPhaseBar(d, start, end, kind, phase, m);
         renderRangeKpis(d);
         renderRisk(d);
         renderChart();
+    }
+
+    function renderPhaseBar(d, start, end, kind, phase, m) {
+        const type = kind === 'FULL' ? 'FULL' : (phase ? phase.type : 'MANUAL');
+        const typeLabel = kind === 'FULL' ? '全区间' : phase ? (phase.type === 'UP' ? '中期底 → 顶' : '中期顶 → 底') : '自定义区间';
+        const signalCount = d.phases.filter(p => p.start >= start && p.end <= end).length;
+        const cls = type === 'UP' ? 'phase-bull' : type === 'DOWN' ? 'phase-bear' : 'phase-full';
+        const retCls = m.ret >= 0 ? 'pos' : 'neg';
+        const cached = d.rangeTradeCounts[start + '~' + end];
+        $('#phaseBar').className = 'phase-bar ' + cls;
+        $('#phaseBar').innerHTML = `<b>${start} ~ ${end}</b>
+            <span class="ph-type">${typeLabel}</span>
+            <span class="ph-item">阶段收益 <strong class="${retCls}">${fmt(m.ret, 2)}%</strong></span>
+            <span class="ph-item">最大回撤 <strong style="color:var(--up)">-${fmt(Math.abs(m.maxDd), 2)}%</strong></span>
+            <span class="ph-item">交易 <strong id="phaseTradeCount">${cached === undefined ? '…' : fmt(cached, 0)}</strong></span>
+            <span class="ph-item">信号 <strong>${signalCount}</strong></span>
+            ${kind === 'FULL' ? '' : '<span class="ph-close" id="phaseClear">清除联动 ×</span>'}`;
+        const clear = $('#phaseClear');
+        if (clear) clear.onclick = () => setRange(d.daily[0] ? dstr(d.daily[0].tradeDate) : d.range.start, d.daily[d.daily.length - 1] ? dstr(d.daily[d.daily.length - 1].tradeDate) : d.range.end, 'FULL');
+        if (cached === undefined) {
+            const seq = (d.rangeCountSeq = (d.rangeCountSeq || 0) + 1);
+            call(`/api/backtest/v2/analysis/trades?taskId=${d.task.id}&startDate=${start}&endDate=${end}&page=1&size=1`)
+                .then(p => {
+                    const total = p.total || 0;
+                    d.rangeTradeCounts[start + '~' + end] = total;
+                    if (seq === d.rangeCountSeq && d.range.start === start && d.range.end === end) {
+                        const el = document.getElementById('phaseTradeCount');
+                        if (el) el.textContent = fmt(total, 0);
+                    }
+                }).catch(() => {
+                const el = document.getElementById('phaseTradeCount');
+                if (el) el.textContent = '—';
+            });
+        }
     }
 
     function setTableDate(date) {
@@ -1261,14 +1294,17 @@
         const names = mode === 'equity' ? ['普通账户净值', '融资账户净值']
             : mode === 'drawdown' ? ['普通账户回撤', '融资账户回撤']
                 : ['普通账户日收益', '融资账户日收益'];
+        const isDd = mode === 'drawdown';
         const mkSeries = (name, data, color, isMargin) => {
+            const lineColor = isDd && !isMargin ? '#ff4d4f' : color;
             const s = {
                 name, type: mode === 'daily' ? 'bar' : 'line', data,
                 symbol: mode === 'daily' ? undefined : 'circle', symbolSize: mode === 'daily' ? undefined : 2,
                 showSymbol: false, triggerLineEvent: mode !== 'daily',
-                lineStyle: {color, width: isMargin ? 1.4 : 1.6},
-                itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : {color},
-                areaStyle: mode === 'equity' && !isMargin ? {color, opacity: .05} : undefined,
+                lineStyle: {color: lineColor, width: isMargin ? 1.4 : 1.6},
+                itemStyle: mode === 'daily' ? {color: p => p.value >= 0 ? up : down} : {color: lineColor},
+                areaStyle: mode === 'equity' && !isMargin ? {color, opacity: .05}
+                    : (isDd && !isMargin ? {color: 'rgba(255,77,79,.12)', opacity: 1} : undefined),
                 barGap: mode === 'daily' ? '15%' : undefined
             };
             if (d.range.kind !== 'FULL') {
@@ -1292,14 +1328,33 @@
         };
         c.setOption({
             grid: {left: 48, right: 18, top: 34, bottom: 30},
-            legend: {top: 0, right: 0, textStyle: {color: muted, fontSize: 10}, data: names, selected: d.legendSelected[mode] || {}},
+            legend: {
+                top: 0,
+                right: 0,
+                textStyle: {color: muted, fontSize: 10},
+                data: names,
+                selected: d.legendSelected[mode] || {}
+            },
             tooltip: {
                 trigger: 'axis', backgroundColor: 'rgba(255,255,255,.98)', borderColor: border,
                 textStyle: {color: '#1f2d3d', fontSize: 10}, extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.1)',
                 formatter: params => {
                     if (!params || !params.length) return '';
-                    const x = d.daily[params[0].dataIndex];
+                    const idx = params[0].dataIndex;
+                    const x = d.daily[idx];
                     if (!x) return '';
+                    if (mode === 'drawdown') {
+                        return `<b>${dstr(x.tradeDate)}</b><br/>
+                        <span style="color:#4e79a7">●</span> 普通账户回撤：${fmt(dd[idx], 2)}%<br/>
+                        <span style="color:#ff4d4f">●</span> 融资账户回撤：${fmt(marginDd[idx], 2)}%`;
+                    }
+                    if (mode === 'daily') {
+                        const r = Number(x.dailyReturn) * 100;
+                        const mr = Number(x.marginDailyReturn) * 100;
+                        return `<b>${dstr(x.tradeDate)}</b><br/>
+                        <span style="color:${r >= 0 ? '#dc2626' : '#059669'}">●</span> 普通账户日收益：${fmtPct(r)}<br/>
+                        <span style="color:${mr >= 0 ? '#dc2626' : '#059669'}">●</span> 融资账户日收益：${fmtPct(mr)}`;
+                    }
                     return `<b>${dstr(x.tradeDate)}</b><br/>
                     <span style="color:#e15759">●</span> 普通账户净值：${fmt(x.nav, 4)}<br/>
                     <span style="color:#4e79a7">●</span> 融资账户净值：${fmt(x.marginNav, 4)}<br/>
@@ -1323,7 +1378,7 @@
             },
             yAxis: {
                 scale: true,
-                axisLabel: {color: muted, fontSize: 9},
+                axisLabel: {color: muted, fontSize: 9, formatter: mode === 'equity' ? undefined : '{value}%'},
                 splitLine: {lineStyle: {color: border, opacity: .5}}
             },
             series: [mkSeries(names[0], ordinaryData, '#e15759', false), mkSeries(names[1], marginData, '#4e79a7', true)]
