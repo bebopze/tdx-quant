@@ -695,7 +695,43 @@ sortDir=asc|desc
 仓位      84.21%
 ```
 
-### 2.21 详情页 Tab
+### 2.21 列表请求闪烁修复
+
+原因：
+
+```text
+renderDetailTable 请求开始时
+→ 把 #detailTable 替换成“加载中”空 div
+→ 表格高度瞬间塌陷
+→ 页面滚动位置/图表区域发生跳动
+→ 看起来像信号事件、K线区域全屏闪烁
+```
+
+修复：
+
+```text
+请求期间保留旧表格高度
+只加 loading 透明度
+请求完成后再替换 tbody/table
+不再清空分页条
+```
+
+CSS：
+
+```text
+#detailTable.table-loading { opacity: .45; pointer-events: none; }
+#detailTable { min-height: 120px; }
+```
+
+实测翻页期间表格高度保持不变：
+
+```text
+请求前 520px
+请求中 520px
+请求后 520px
+```
+
+### 2.22 详情页 Tab
 
 已验证：
 

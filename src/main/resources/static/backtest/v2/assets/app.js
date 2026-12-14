@@ -934,8 +934,12 @@
         if (!cols) return;
         const seq = (d.reqSeq = (d.reqSeq || 0) + 1);
         $('#dCount').textContent = '查询中…';
-        $('#detailTable').innerHTML = '<div class="muted" style="padding:16px">加载中…</div>';
-        $('#dPager').innerHTML = '';
+        // 保留旧表格高度，避免请求期间表格塌陷造成整页滚动/闪烁
+        if (d.tableRows && d.tableRows.length) {
+            $('#detailTable').classList.add('table-loading');
+        } else {
+            $('#detailTable').innerHTML = '<div class="muted" style="padding:16px">加载中…</div>';
+        }
         let rows = [], total = 0, serverPage = d.page;
         try {
             if (d.tab === 'equity') {
@@ -988,6 +992,7 @@
             }
             d.tableRows = rows;
             d.tableTotal = total;
+            $('#detailTable').classList.remove('table-loading');
             const pages = Math.max(1, Math.ceil(total / d.pageSize));
             if (d.page > pages) d.page = pages;
             const pageRows = rows;
@@ -997,25 +1002,42 @@
             const sort = d.sort[d.tab] || {by: '', dir: 'asc'};
             const sortable = d.tab === 'positions' || d.tab === 'clears' || d.tab === 'trades';
             const summary = d.tableSummary;
-            const money = v => v === null || v === undefined ? '—' : (Number(v) < 0 ? '-¥' : '¥') + Math.abs(Number(v)).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            const money = v => v === null || v === undefined ? '—' : (Number(v) < 0 ? '-¥' : '¥') + Math.abs(Number(v)).toLocaleString('zh-CN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
             const pct = v => v === null || v === undefined ? '—' : fmt(v, 2) + '%';
             const totalFor = (k) => {
                 if (!summary) return '';
                 switch (k) {
-                    case 'stockCode': return `${summary.count || 0} 条`;
-                    case 'quantity': return fmt(summary.quantity, 0);
-                    case 'avlQuantity': return fmt(summary.avlQuantity, 0);
-                    case 'marketValue': return money(summary.marketValue);
-                    case 'amount': return money(summary.amount);
-                    case 'fee': return money(summary.fee);
-                    case 'positionPct': return pct(summary.positionPct);
-                    case 'capTotalPnl': return money(summary.capTotalPnl);
-                    case 'capTotalPnlPct': return pct(summary.capTotalPnlPct);
-                    case 'capTodayPnl': return money(summary.capTodayPnl);
-                    case 'capTodayPnlPct': return pct(summary.capTodayPnlPct);
-                    case 'changePct': return pct(summary.changePct);
-                    case 'holdingDays': return fmt(summary.avgHoldingDays, 2);
-                    default: return '';
+                    case 'stockCode':
+                        return `${summary.count || 0} 条`;
+                    case 'quantity':
+                        return fmt(summary.quantity, 0);
+                    case 'avlQuantity':
+                        return fmt(summary.avlQuantity, 0);
+                    case 'marketValue':
+                        return money(summary.marketValue);
+                    case 'amount':
+                        return money(summary.amount);
+                    case 'fee':
+                        return money(summary.fee);
+                    case 'positionPct':
+                        return pct(summary.positionPct);
+                    case 'capTotalPnl':
+                        return money(summary.capTotalPnl);
+                    case 'capTotalPnlPct':
+                        return pct(summary.capTotalPnlPct);
+                    case 'capTodayPnl':
+                        return money(summary.capTodayPnl);
+                    case 'capTodayPnlPct':
+                        return pct(summary.capTodayPnlPct);
+                    case 'changePct':
+                        return pct(summary.changePct);
+                    case 'holdingDays':
+                        return fmt(summary.avgHoldingDays, 2);
+                    default:
+                        return '';
                 }
             };
             const totalClass = k => ['capTotalPnl', 'capTotalPnlPct', 'capTodayPnl', 'capTodayPnlPct', 'changePct'].includes(k) && summary && Number(summary[k]) !== 0 ? cls(Number(summary[k])) : '';
@@ -1101,6 +1123,7 @@
             });
         } catch (e) {
             if (seq !== d.reqSeq) return;
+            $('#detailTable').classList.remove('table-loading');
             $('#dCount').textContent = '';
             $('#detailTable').innerHTML = `<div class="alert bad">查询失败：${esc(e.message || e)}</div>`;
         }

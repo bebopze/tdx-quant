@@ -994,6 +994,28 @@ td.num, th.num {
     color: var(--accent);
     font-size: 9px
 }
+
 /* detail table total row */
-#detailTable tr.total-row td{background:var(--panel-2);font-weight:700;border-top:1px solid var(--border);font-family:var(--mono);font-size:10px}
-#detailTable tr.total-row td:first-child{font-family:var(--sans);color:var(--text)}
+#detailTable tr.total-row td {
+    background: var(--panel-2);
+    font-weight: 700;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px
+}
+
+#detailTable tr.total-row td:first-child {
+    font-family: var(--sans);
+    color: var(--text)
+}
+
+/* keep table height stable during API refresh */
+#detailTable.table-loading {
+    opacity: .45;
+    pointer-events: none;
+    transition: opacity .12s ease
+}
+
+#detailTable {
+    min-height: 120px
+}
