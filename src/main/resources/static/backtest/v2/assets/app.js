@@ -1273,7 +1273,7 @@
         const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue('--muted').trim(),
             border = css.getPropertyValue('--border').trim(), accent = css.getPropertyValue('--accent').trim(),
             up = css.getPropertyValue('--up').trim(), down = css.getPropertyValue('--down').trim();
-        const dates = d.daily.map(x => dstr(x.tradeDate).slice(5));
+        const dates = d.daily.map(x => dstr(x.tradeDate));
         const navs = d.daily.map(x => Number(x.nav));
         const marginNavs = d.daily.map(x => Number(x.marginNav || 0));
         const dd = [], marginDd = [];
@@ -1308,9 +1308,16 @@
                 barGap: mode === 'daily' ? '15%' : undefined
             };
             if (d.range.kind !== 'FULL') {
+                const p = d.phases.find(x => x.start === d.range.start && x.end === d.range.end);
+                const areaLine = p && p.type === 'UP' ? '#ff4d4f' : p && p.type === 'DOWN' ? '#17c964' : accent;
+                const areaFill = p && p.type === 'UP' ? 'rgba(255,77,79,.14)' : p && p.type === 'DOWN' ? 'rgba(23,201,100,.14)' : 'rgba(59,130,246,.08)';
                 s.markArea = {
-                    silent: true, itemStyle: {color: accent, opacity: .08},
-                    data: [[{xAxis: d.range.start.slice(5)}, {xAxis: d.range.end.slice(5)}]]
+                    silent: true, itemStyle: {color: areaFill},
+                    label: !isMargin && p ? {
+                        show: true, position: 'insideTop', color: areaLine, fontSize: 9,
+                        formatter: p.type === 'UP' ? '底→顶' : '顶→底'
+                    } : {show: false},
+                    data: [[{xAxis: d.range.start}, {xAxis: d.range.end}]]
                 };
             }
             return s;
@@ -1373,7 +1380,7 @@
             xAxis: {
                 type: 'category',
                 data: dates,
-                axisLabel: {color: muted, fontSize: 9},
+                axisLabel: {color: muted, fontSize: 9, formatter: v => String(v).slice(5)},
                 axisLine: {lineStyle: {color: border}}
             },
             yAxis: {
