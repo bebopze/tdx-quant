@@ -1022,7 +1022,43 @@ Calmar      1.251      rgb(220,38,38)
 95% VaR    -0.99%     rgb(5,150,105)
 ```
 
-### 2.30 详情页 Tab
+### 2.30 详情页聚合分析模块
+
+新增 3 个模块：
+
+```text
+月度收益热力图（红涨绿跌）
+卖出原因分布（触发笔数）
+标的收益贡献（已实现盈亏）
+```
+
+接口：
+
+```http
+GET /api/backtest/v2/analysis/monthly-returns
+GET /api/backtest/v2/analysis/sell-reasons
+GET /api/backtest/v2/analysis/contribution
+```
+
+均按当前日期区间聚合，不返回全量明细。
+
+实测全区间：
+
+```text
+月度收益  120 条
+卖出原因  2 类
+贡献标的  30 个
+```
+
+图表实例：
+
+```text
+monthlyChart  true
+sellChart     true
+contribChart  true
+```
+
+### 2.31 详情页 Tab
 
 已验证：
 

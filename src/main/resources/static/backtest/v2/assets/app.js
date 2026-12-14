@@ -17,6 +17,7 @@
     }[c]));
     const cls = v => Number(v) > 0 ? 'pos' : (Number(v) < 0 ? 'neg' : '');
     let charts = [];
+  let aggCharts = [];
     let toastTimer = 0;
     let planTimer = 0;
     let dsTimer = 0;
@@ -699,6 +700,7 @@
             legendSelected: {},
             selectedDate: daily.length ? dstr(daily[daily.length - 1].tradeDate) : '',
             rangeTradeCounts: {},
+            aggCache: {},
             tab: 'positions',
             page: 1,
             pageSize: 100,
@@ -736,6 +738,11 @@
                 <div class="kpis" id="rangeKpis" style="margin-top:10px;grid-template-columns:repeat(7,minmax(0,1fr))"></div>
               </div></div>
               <div class="card" style="margin-top:12px"><div class="card-hd"><span>信号事件</span><span class="muted small">净值顶底确认 · ${phases.length} 段</span></div><div class="card-bd"><div id="signalList" class="signal-list"></div></div></div>
+              <div class="agg-grid">
+                <div class="card"><div class="card-hd"><span>月度收益热力图</span><span class="muted small">红涨绿跌</span></div><div class="card-bd"><div id="monthlyChart" class="agg-chart"></div></div></div>
+                <div class="card"><div class="card-hd"><span>卖出原因分布</span><span class="muted small">触发笔数</span></div><div class="card-bd"><div id="sellChart" class="agg-chart"></div></div></div>
+                <div class="card"><div class="card-hd"><span>标的收益贡献</span><span class="muted small">已实现盈亏</span></div><div class="card-bd"><div id="contribChart" class="agg-chart"></div></div></div>
+              </div>
               <section class="card table-card" style="margin-top:12px">
                 <div class="detail-table-head">
                   <div class="tabs" id="detailTabs"><button data-tab="positions" class="on">每日持仓 <span class="badge" data-count="positions">—</span></button><button data-tab="clears">每日清仓 <span class="badge" data-count="clears">—</span></button><button data-tab="trades">每日交易 <span class="badge" data-count="trades">—</span></button><button data-tab="equity">每日净值 <span class="badge" data-count="equity">${daily.length}</span></button><button data-tab="signals">信号事件 <span class="badge" data-count="signals">${phases.length}</span></button><button data-tab="params">参数与日志</button><button data-tab="stock">个股 K 线 / B/S</button></div>
@@ -819,6 +826,7 @@
         renderRangeKpis(d);
         renderRisk(d);
         renderChart();
+        loadAggregates(d, start, end);
     }
 
     function renderPhaseBar(d, start, end, kind, phase, m) {
@@ -1338,6 +1346,87 @@
         el.addEventListener('mousedown', el._v2Focus);
     }
 
+    async function loadAggregates(d, start, end) {
+        const key = start + '~' + end;
+        if (d.aggCache[key]) { renderAggregateCharts(d.aggCache[key]); return; }
+        try {
+            const [monthly, reasons, contrib] = await Promise.all([
+                call(`/api/backtest/v2/analysis/monthly-returns?taskId=${d.task.id}&startDate=${start}&endDate=${end}`),
+                call(`/api/backtest/v2/analysis/sell-reasons?taskId=${d.task.id}&startDate=${start}&endDate=${end}`),
+                call(`/api/backtest/v2/analysis/contribution?taskId=${d.task.id}&startDate=${start}&endDate=${end}`)
+            ]);
+            const data = {monthly: monthly || [], reasons: reasons || [], contrib: contrib || []};
+            d.aggCache[key] = data;
+            if (d.range.start === start && d.range.end === end) renderAggregateCharts(data);
+        } catch (e) {
+            console.warn('聚合数据加载失败', e);
+        }
+    }
+
+    function renderAggregateCharts(data) {
+        aggCharts.forEach(c => { try { c.dispose(); } catch (e) {} });
+        aggCharts = [];
+        if (!window.echarts) return;
+        const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue('--muted').trim(),
+            border = css.getPropertyValue('--border').trim(), accent = css.getPropertyValue('--accent').trim(),
+            up = css.getPropertyValue('--up').trim(), down = css.getPropertyValue('--down').trim();
+        const text = css.getPropertyValue('--text').trim();
+
+        // 1) 月度收益热力图
+        const mEl = document.getElementById('monthlyChart');
+        if (mEl) {
+            const years = [...new Set(data.monthly.map(x => x.year))].sort((a, b) => a - b);
+            const monthVals = {};
+            data.monthly.forEach(x => { monthVals[x.year + '-' + x.month] = Number(x.returnPct) || 0; });
+            const cells = [];
+            years.forEach((y, yi) => {
+                for (let m = 1; m <= 12; m++) {
+                    const v = monthVals[y + '-' + m];
+                    if (v !== undefined) cells.push({value: [m - 1, yi, v], itemStyle: {color: v >= 0 ? 'rgba(220,38,38,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')' : 'rgba(5,150,105,' + Math.min(.75, .18 + Math.abs(v) / 20) + ')'}});
+                }
+            });
+            const c = echarts.init(mEl);
+            c.setOption({
+                grid: {left: 42, right: 10, top: 8, bottom: 24},
+                tooltip: {formatter: p => `${years[p.value[1]]}-${String(p.value[0] + 1).padStart(2, '0')}<br/><b>${fmt(p.value[2], 2)}%</b>`},
+                xAxis: {type: 'category', data: ['01','02','03','04','05','06','07','08','09','10','11','12'], axisLabel: {color: muted, fontSize: 8}, axisLine: {lineStyle: {color: border}}, splitArea: {show: false}},
+                yAxis: {type: 'category', data: years, axisLabel: {color: muted, fontSize: 8}, axisLine: {lineStyle: {color: border}}},
+                series: [{type: 'heatmap', data: cells, label: {show: true, color: '#fff', fontSize: 7, formatter: p => fmt(p.value[2], 1)}, emphasis: {itemStyle: {shadowBlur: 6, shadowColor: 'rgba(0,0,0,.2)'}}}]
+            });
+            aggCharts.push(c);
+        }
+
+        // 2) 卖出原因分布
+        const sEl = document.getElementById('sellChart');
+        if (sEl) {
+            const rows = data.reasons.slice(0, 10).reverse();
+            const c = echarts.init(sEl);
+            c.setOption({
+                grid: {left: 92, right: 20, top: 6, bottom: 10},
+                tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}},
+                xAxis: {type: 'value', axisLabel: {color: muted, fontSize: 8}, splitLine: {lineStyle: {color: border, opacity: .4}}},
+                yAxis: {type: 'category', data: rows.map(x => x.reason), axisLabel: {color: text, fontSize: 8, width: 86, overflow: 'truncate'}, axisLine: {lineStyle: {color: border}}},
+                series: [{type: 'bar', data: rows.map(x => x.count), barWidth: 9, itemStyle: {color: accent, borderRadius: [0, 3, 3, 0]}, label: {show: true, position: 'right', color: text, fontSize: 8}}]
+            });
+            aggCharts.push(c);
+        }
+
+        // 3) 标的收益贡献
+        const cEl = document.getElementById('contribChart');
+        if (cEl) {
+            const rows = data.contrib.slice(0, 8);
+            const palette = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#9c755f'];
+            const c = echarts.init(cEl);
+            c.setOption({
+                tooltip: {formatter: p => `${p.name}<br/>已实现盈亏：<b>${p.data.realPnl >= 0 ? '+' : ''}${fmt(p.data.realPnl, 2)}</b>`},
+                series: [{type: 'pie', radius: ['38%', '68%'], center: ['38%', '50%'], avoidLabelOverlap: true,
+                    itemStyle: {borderColor: 'var(--panel)', borderWidth: 1},
+                    label: {show: false}, data: rows.map((x, i) => ({name: (x.stockName || x.stockCode), value: Math.abs(x.pnl), realPnl: x.pnl, itemStyle: {color: palette[i % palette.length]}}))}]
+            });
+            aggCharts.push(c);
+        }
+    }
+
     function renderChart() {
         const d = window.__detailPage;
         const el = document.getElementById('detailChart');
@@ -1754,11 +1843,11 @@
         });
     }
 
-    window.addEventListener('resize', () => charts.forEach(c => {
+    window.addEventListener('resize', () => {aggCharts.forEach(c => {try{c.resize()}catch(e){}}); charts.forEach(c => {
         try {
             c.resize()
         } catch (e) {
         }
-    }));
+    });});
     boot();
 })();

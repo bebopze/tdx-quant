@@ -18,6 +18,7 @@ import org.springframework.util.Assert;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -221,6 +222,117 @@ public class BtV2AnalysisService {
         dto.setTrades(nullSafe(btTradeRecordService.listByTaskIdAndTradeDate(taskId, tradeDate)));
 
         return dto;
+    }
+
+
+    // =================================================================================================================
+    // 聚合：月度收益 / 卖出原因 / 标的贡献
+
+    public List<BtV2AnalysisDTO.MonthlyReturn> monthlyReturns(Long taskId, LocalDate startDate, LocalDate endDate) {
+        BtTaskDO task = requireTask(taskId);
+        LocalDate start = startDate == null ? task.getStartDate() : startDate;
+        LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
+        Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
+        List<BtDailyReturnDO> rows = nullSafe(btDailyReturnService.listByTaskIdAndTradeDateRange(taskId, start, end));
+        Map<YearMonth, Double> factors = new TreeMap<>();
+        for (BtDailyReturnDO x : rows) {
+            if (x.getTradeDate() == null) continue;
+            double r = dv(x.getDailyReturn());
+            factors.merge(YearMonth.from(x.getTradeDate()), 1 + r, (a, b) -> a * b);
+        }
+        List<BtV2AnalysisDTO.MonthlyReturn> list = new ArrayList<>();
+        factors.forEach((ym, f) -> {
+            BtV2AnalysisDTO.MonthlyReturn d = new BtV2AnalysisDTO.MonthlyReturn();
+            d.setYear(ym.getYear());
+            d.setMonth(ym.getMonthValue());
+            d.setReturnPct(round((f - 1) * 100, 2));
+            list.add(d);
+        });
+        return list;
+    }
+
+    public List<BtV2AnalysisDTO.SellReason> sellReasons(Long taskId, LocalDate startDate, LocalDate endDate) {
+        BtTaskDO task = requireTask(taskId);
+        LocalDate start = startDate == null ? task.getStartDate() : startDate;
+        LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
+        Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
+        List<BtTradeRecordDO> rows = nullSafe(btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
+        Map<String, Long> counts = new HashMap<>();
+        for (BtTradeRecordDO x : rows) {
+            if (x.getTradeType() == null || x.getTradeType() != 2) continue;
+            String reason = x.getTradeSignalDesc() == null || x.getTradeSignalDesc().isBlank()
+                    ? "未知" : x.getTradeSignalDesc();
+            counts.merge(reason, 1L, Long::sum);
+        }
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(e -> {
+                    BtV2AnalysisDTO.SellReason d = new BtV2AnalysisDTO.SellReason();
+                    d.setReason(e.getKey());
+                    d.setCount(e.getValue());
+                    return d;
+                }).collect(Collectors.toList());
+    }
+
+    public BtV2AnalysisDTO.ContributionReport contribution(Long taskId, LocalDate startDate, LocalDate endDate) {
+        BtTaskDO task = requireTask(taskId);
+        LocalDate start = startDate == null ? task.getStartDate() : startDate;
+        LocalDate end = endDate == null ? min(task.getEndDate(), LocalDate.now()) : endDate;
+        Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
+        List<BtPositionRecordDO> rows = nullSafe(btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
+        Map<String, BtV2AnalysisDTO.Contribution> map = new HashMap<>();
+        for (BtPositionRecordDO x : rows) {
+            if (x.getPositionType() == null || x.getPositionType() != 2) continue;
+            String code = x.getStockCode() == null ? "" : x.getStockCode();
+            BtV2AnalysisDTO.Contribution d = map.computeIfAbsent(code, k -> {
+                BtV2AnalysisDTO.Contribution n = new BtV2AnalysisDTO.Contribution();
+                n.setStockCode(x.getStockCode());
+                n.setStockName(x.getStockName());
+                n.setPnl(0);
+                return n;
+            });
+            d.setPnl(round(d.getPnl() + dv(x.getCapTotalPnl()), 2));
+        }
+        double initial = dv(task.getInitialCapital());
+        double totalProfit = 0, totalLoss = 0;
+        List<BtV2AnalysisDTO.Contribution> profits = new ArrayList<>();
+        List<BtV2AnalysisDTO.Contribution> losses = new ArrayList<>();
+        for (BtV2AnalysisDTO.Contribution x : map.values()) {
+            if (x.getPnl() > 0) { profits.add(x); totalProfit += x.getPnl(); }
+            else if (x.getPnl() < 0) { losses.add(x); totalLoss += x.getPnl(); }
+        }
+        profits.sort(Comparator.comparingDouble(BtV2AnalysisDTO.Contribution::getPnl).reversed());
+        losses.sort(Comparator.comparingDouble(BtV2AnalysisDTO.Contribution::getPnl));
+        BtV2AnalysisDTO.ContributionReport report = new BtV2AnalysisDTO.ContributionReport();
+        report.setTotalProfit(round(totalProfit, 2));
+        report.setTotalLoss(round(totalLoss, 2));
+        report.setProfits(capContribution(profits, totalProfit, initial, true));
+        report.setLosses(capContribution(losses, totalLoss, initial, false));
+        return report;
+    }
+
+    private static List<BtV2AnalysisDTO.Contribution> capContribution(
+            List<BtV2AnalysisDTO.Contribution> all, double total, double initial, boolean profit) {
+        List<BtV2AnalysisDTO.Contribution> result = new ArrayList<>();
+        int n = Math.min(10, all.size());
+        double otherPnl = 0;
+        for (int i = 0; i < n; i++) {
+            BtV2AnalysisDTO.Contribution x = all.get(i);
+            x.setSharePct(round(total == 0 ? 0 : Math.abs(x.getPnl()) / Math.abs(total) * 100, 2));
+            x.setNavContribution(round(initial == 0 ? 0 : x.getPnl() / initial, 4));
+            result.add(x);
+        }
+        for (int i = n; i < all.size(); i++) otherPnl += all.get(i).getPnl();
+        if (all.size() > n) {
+            BtV2AnalysisDTO.Contribution other = new BtV2AnalysisDTO.Contribution();
+            other.setStockCode("");
+            other.setStockName("其他");
+            other.setPnl(round(otherPnl, 2));
+            other.setSharePct(round(total == 0 ? 0 : Math.abs(otherPnl) / Math.abs(total) * 100, 2));
+            other.setNavContribution(round(initial == 0 ? 0 : otherPnl / initial, 4));
+            result.add(other);
+        }
+        return result;
     }
 
 

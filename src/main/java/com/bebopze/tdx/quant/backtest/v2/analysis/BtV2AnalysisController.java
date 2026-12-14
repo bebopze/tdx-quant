@@ -70,6 +70,33 @@ public class BtV2AnalysisController {
     }
 
 
+    @Operation(summary = "月度收益", description = "按日期窗口聚合月度复合收益")
+    @GetMapping("/monthly-returns")
+    public Result<java.util.List<BtV2AnalysisDTO.MonthlyReturn>> monthlyReturns(
+            @RequestParam Long taskId,
+            @RequestParam(required = false) java.time.LocalDate startDate,
+            @RequestParam(required = false) java.time.LocalDate endDate) {
+        return Result.SUC(analysisService.monthlyReturns(taskId, startDate, endDate));
+    }
+
+    @Operation(summary = "卖出原因分布", description = "按日期窗口聚合卖出信号")
+    @GetMapping("/sell-reasons")
+    public Result<java.util.List<BtV2AnalysisDTO.SellReason>> sellReasons(
+            @RequestParam Long taskId,
+            @RequestParam(required = false) java.time.LocalDate startDate,
+            @RequestParam(required = false) java.time.LocalDate endDate) {
+        return Result.SUC(analysisService.sellReasons(taskId, startDate, endDate));
+    }
+
+    @Operation(summary = "标的收益贡献", description = "按日期窗口聚合已清仓标的盈亏")
+    @GetMapping("/contribution")
+    public Result<BtV2AnalysisDTO.ContributionReport> contribution(
+            @RequestParam Long taskId,
+            @RequestParam(required = false) java.time.LocalDate startDate,
+            @RequestParam(required = false) java.time.LocalDate endDate) {
+        return Result.SUC(analysisService.contribution(taskId, startDate, endDate));
+    }
+
     @Operation(summary = "持仓分页", description = "按交易日或日期窗口独立查询持仓，不返回全量")
     @GetMapping("/positions")
     public Result<BtV2AnalysisDTO.Page<com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO>> positions(

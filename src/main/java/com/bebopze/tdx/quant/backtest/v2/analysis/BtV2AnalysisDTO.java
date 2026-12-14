@@ -133,6 +133,43 @@ public final class BtV2AnalysisDTO {
     }
 
 
+    /** 月度收益。 */
+    @Data
+    public static class MonthlyReturn {
+        private int year;
+        private int month;
+        private double returnPct;
+    }
+
+    /** 卖出原因分布。 */
+    @Data
+    public static class SellReason {
+        private String reason;
+        private long count;
+    }
+
+    /** 标的收益贡献。 */
+    @Data
+    public static class Contribution {
+        private String stockCode;
+        private String stockName;
+        private double pnl;
+        /** 盈利/亏损占比，% */
+        private double sharePct;
+        /** 标的对净值贡献 = pnl / initialCapital */
+        private double navContribution;
+    }
+
+    /** 标的盈利/亏损贡献报表。 */
+    @Data
+    public static class ContributionReport {
+        private double totalProfit;
+        private double totalLoss;
+        private List<Contribution> profits = new java.util.ArrayList<>();
+        private List<Contribution> losses = new java.util.ArrayList<>();
+    }
+
+
     /**
      * 列表合计栏。
      */

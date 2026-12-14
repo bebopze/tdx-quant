@@ -1100,4 +1100,7 @@ td.num, th.num {
 
 .risk-item b.neg {
     color: var(--down)
-}
+}/* detail aggregate cards */
+.agg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.agg-chart{height:220px;width:100%}
+@media(max-width:1100px){.agg-grid{grid-template-columns:1fr}}
