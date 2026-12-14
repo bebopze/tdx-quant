@@ -541,6 +541,7 @@
             loadDetailJob(task);
             await loadStockDefault(id);
         } catch (e) {
+            window.__detailError = e;
             $('#detailBody').innerHTML = `<div class="alert bad">加载详情失败：${esc(e.message || e)}</div>`;
         }
     }
@@ -695,6 +696,7 @@
                 end: daily.length ? dstr(daily[daily.length - 1].tradeDate) : dstr(t.endDate)
             },
             chartMode: 'equity',
+            legendSelected: {},
             tab: 'positions',
             page: 1,
             pageSize: 100,
@@ -1283,9 +1285,14 @@
             maximumFractionDigits: 2
         });
         const fmtPct = v => (Number(v) >= 0 ? '+' : '') + fmt(Number(v) || 0, 2) + '%';
+        const pnl = (v, text) => {
+            const n = Number(v);
+            const color = n > 0 ? '#dc2626' : n < 0 ? '#059669' : '#1f2d3d';
+            return `<span style="color:${color}">${text}</span>`;
+        };
         c.setOption({
             grid: {left: 48, right: 18, top: 34, bottom: 30},
-            legend: {top: 0, right: 0, textStyle: {color: muted, fontSize: 10}, data: names},
+            legend: {top: 0, right: 0, textStyle: {color: muted, fontSize: 10}, data: names, selected: d.legendSelected[mode] || {}},
             tooltip: {
                 trigger: 'axis', backgroundColor: 'rgba(255,255,255,.98)', borderColor: border,
                 textStyle: {color: '#1f2d3d', fontSize: 10}, extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.1)',
@@ -1294,15 +1301,18 @@
                     const x = d.daily[params[0].dataIndex];
                     if (!x) return '';
                     return `<b>${dstr(x.tradeDate)}</b><br/>
-                    <span style="color:#e15759">●</span> 普通账户净值：${fmt(x.nav, 4)} &nbsp; <span style="color:#4e79a7">●</span> 融资账户净值：${fmt(x.marginNav, 4)}<br/>
-                    日收益率：${fmtPct(Number(x.dailyReturn) * 100)} / ${fmtPct(Number(x.marginDailyReturn) * 100)}<br/>
-                    盈亏额：${fmtMoney(x.profitLossAmount)} / ${fmtMoney(x.marginProfitLossAmount)}<br/>
+                    <span style="color:#e15759">●</span> 普通账户净值：${fmt(x.nav, 4)}<br/>
+                    <span style="color:#4e79a7">●</span> 融资账户净值：${fmt(x.marginNav, 4)}<br/>
+                    - <br/>
+                    日收益率：${pnl(Number(x.dailyReturn), fmtPct(Number(x.dailyReturn) * 100))} / ${pnl(Number(x.marginDailyReturn), fmtPct(Number(x.marginDailyReturn) * 100))}<br/>
+                    盈亏额：${pnl(x.profitLossAmount, fmtMoney(x.profitLossAmount))} / ${pnl(x.marginProfitLossAmount, fmtMoney(x.marginProfitLossAmount))}<br/>
                     总资金：${fmtMoney(x.capital)} / ${fmtMoney(x.marginCapital)}<br/>
                     市值：${fmtMoney(x.marketValue)} / ${fmtMoney(x.marginMarketValue)}<br/>
                     仓位：${fmt(x.positionPct, 2)}% / ${fmt(x.positionPct, 2)}%<br/>
                     上限：${fmt(x.positionLimitPct, 2)}% / ${fmt(x.positionLimitPct, 2)}%<br/>
                     可用：${fmtMoney(x.avlCapital)} / ${fmtMoney(x.marginAvlCapital)}<br/>
-                    买入：${fmtMoney(x.buyCapital)} / ${fmtMoney(x.marginBuyCapital)} &nbsp; 卖出：${fmtMoney(x.sellCapital)} / ${fmtMoney(x.marginSellCapital)}`;
+                    买入：${fmtMoney(x.buyCapital)} / ${fmtMoney(x.marginBuyCapital)}<br/>
+                    卖出：${fmtMoney(x.sellCapital)} / ${fmtMoney(x.marginSellCapital)}`;
                 }
             },
             xAxis: {
@@ -1318,7 +1328,12 @@
             },
             series: [mkSeries(names[0], ordinaryData, '#e15759', false), mkSeries(names[1], marginData, '#4e79a7', true)]
         });
+        c.on('legendselectchanged', p => {
+            d.legendSelected[mode] = p.selected;
+        });
         c.getZr().on('click', e => {
+            // 点击顶部图例只做显示/隐藏，不触发日期区间联动
+            if (e.offsetY < 34) return;
             const point = c.convertFromPixel({seriesIndex: 0}, [e.offsetX, e.offsetY]);
             if (!point || point[0] === undefined || point[0] === null) return;
             const idx = Math.max(0, Math.min(d.daily.length - 1, Math.round(Number(point[0]))));
@@ -1326,8 +1341,11 @@
             if (!day) return;
             const ds = dstr(day.tradeDate);
             const phase = d.phases.find(x => ds >= x.start && ds <= x.end);
-            if (phase) setRange(phase.start, phase.end, 'PHASE');
-            setTableDate(ds);
+            // 延后到当前点击事件派发完成后重绘，避免在 ECharts 事件回调里 dispose 图表
+            setTimeout(() => {
+                if (phase) setRange(phase.start, phase.end, 'PHASE');
+                setTableDate(ds);
+            }, 0);
         });
         charts.push(c);
     }
