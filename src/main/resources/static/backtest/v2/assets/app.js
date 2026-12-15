@@ -107,7 +107,7 @@
 
     async function updateSide() {
         try {
-            const d = await call('/dataset/plan?startDate=2017-01-01&endDate=2026-12-13&types=1,2');
+            const d = await call('/dataset/plan?startDate=2017-01-01&endDate=' + encodeURIComponent(today()) + '&types=1,2');
             $('#sideData').textContent = d.lastDate || '—';
             $('#sideDataset').textContent = d.exists ? `${d.stocks} / ${d.days} 天` : '未构建';
             $('#topGates').textContent = d.exists ? 'gates ✓' : 'gates ✕';
@@ -130,7 +130,7 @@
             <label class="field"><span>股票类型</span><select id="btStockType"><option value="1">1 · A股</option><option value="2">2 · ETF</option><option value="3">3 · 板块</option></select></label>
             <label class="field"><span>初始资金</span><input id="initialCapital" type="number" min="10000" max="1000000000000" step="10000" value="1000000"></label>
             <label class="field"><span>开始日期</span><input id="startDate" type="date" value="2017-01-01"></label>
-            <label class="field"><span>结束日期</span><input id="endDate" type="date" value="2026-12-13"></label>
+            <label class="field"><span>结束日期</span><input id="endDate" type="date" value="${today()}"></label>
             <label class="field"><span>批次号（可空）</span><input id="batchNo" type="number" min="1" step="1" placeholder="自动生成"></label>
             <label class="field"><span>TOP N 明细</span><input id="topN" type="number" value="10" min="1" max="100"></label>
             <label class="field"><span>创建人</span><input id="creator" value="bebopze"></label>
@@ -1856,7 +1856,7 @@
 
     async function renderDataset() {
         $('#screen').innerHTML = hero('ZST 数据集管理', '构建、校验 gates、更新到目标交易日；更新期间请勿关闭页面', '<button class="btn" id="btnPlan">查询状态</button><button class="btn" id="btnLatest">使用最新交易日</button><button class="btn" id="btnBuild">构建 / 更新</button><button class="btn primary" id="btnGates">构建 gates</button>') + `
-      <div class="grid3" style="margin-bottom:12px"><label class="field"><span>开始日期</span><input id="dsStart" type="date" value="2017-01-01"></label><label class="field"><span>目标结束日</span><input id="dsEnd" type="date" value="2026-12-13"></label><label class="field"><span>类型</span><input id="dsTypes" value="1,2"></label></div>
+      <div class="grid3" style="margin-bottom:12px"><label class="field"><span>开始日期</span><input id="dsStart" type="date" value="2017-01-01"></label><label class="field"><span>目标结束日</span><input id="dsEnd" type="date" value="${today()}"></label><label class="field"><span>类型</span><input id="dsTypes" value="1,2"></label></div>
       <div id="dsStatus" class="alert">查询中…</div><div id="dsBody" class="dataset-grid" style="margin-top:12px"></div>`;
         const t = today();
         $('#dsStart').max = t;
@@ -1880,10 +1880,12 @@
         try {
             const d = await call(`/dataset/plan?startDate=${$('#dsStart').value}&endDate=${$('#dsEnd').value}&types=${$('#dsTypes').value}`);
             const warn = d.warning ? ' · ' + d.warning : '';
-            $('#dsStatus').className = 'alert ' + (d.exists ? (d.warning ? '' : 'good') : 'bad');
-            $('#dsStatus').textContent = d.exists ? `数据集已存在 · ${d.stocks} 只 / ${d.days} 天 · ${d.lastDate} · ${(d.diskBytes / 1024 / 1024 / 1024).toFixed(2)} GB${warn}` : '数据集不存在，请点击「构建 / 更新」';
+            const stale = d.exists && d.latestTradeDate && d.lastDate && d.lastDate < d.latestTradeDate;
+            const staleMsg = stale ? ` · 数据集落后数据库最新交易日 ${d.latestTradeDate}（当前 ${d.lastDate}），请点击「构建 / 更新」` : '';
+            $('#dsStatus').className = 'alert ' + (!d.exists ? 'bad' : (d.warning || stale ? 'bad' : 'good'));
+            $('#dsStatus').textContent = d.exists ? `数据集已存在 · ${d.stocks} 只 / ${d.days} 天 · ${d.lastDate} · ${(d.diskBytes / 1024 / 1024 / 1024).toFixed(2)} GB${warn}${staleMsg}` : '数据集不存在，请点击「构建 / 更新」';
             if (showToast) toast(d.exists ? '数据集状态已刷新' : '数据集不存在', !d.exists);
-            $('#dsBody').innerHTML = `<div class="dataset-card"><h4>数据集 <span class="badge ${d.exists ? 'ok' : 'err'}">${d.exists ? 'READY' : 'MISSING'}</span></h4><div class="mono small">${esc(d.dir)}</div><div class="kv"><span>schema</span><b>v${d.schemaVersion || '—'}</b></div><div class="kv"><span>recordBytes</span><b>${d.recordBytes || '—'}</b></div><div class="kv"><span>chunkDays</span><b>${d.chunkDays || '—'}</b></div></div><div class="dataset-card"><h4>分区 <span class="badge">${d.days || 0} 天</span></h4><div class="kv"><span>首日</span><b>${d.firstDate || '—'}</b></div><div class="kv"><span>最后日</span><b>${d.lastDate || '—'}</b></div><div class="kv"><span>构建日</span><b>${d.buildDate || '—'}</b></div></div><div class="dataset-card"><h4>操作顺序</h4><div class="small muted" style="line-height:1.8">1. 构建 ZST<br>2. 构建 gates<br>3. 创建任务<br><br>同目录存在 meta/gates 后才能执行。</div></div>`;
+            $('#dsBody').innerHTML = `<div class="dataset-card"><h4>数据集 <span class="badge ${d.exists ? 'ok' : 'err'}">${d.exists ? 'READY' : 'MISSING'}</span></h4><div class="mono small">${esc(d.dir)}</div><div class="kv"><span>schema</span><b>v${d.schemaVersion || '—'}</b></div><div class="kv"><span>recordBytes</span><b>${d.recordBytes || '—'}</b></div><div class="kv"><span>chunkDays</span><b>${d.chunkDays || '—'}</b></div></div><div class="dataset-card"><h4>分区 <span class="badge">${d.days || 0} 天</span></h4><div class="kv"><span>首日</span><b>${d.firstDate || '—'}</b></div><div class="kv"><span>最后日</span><b>${d.lastDate || '—'}</b></div><div class="kv"><span>DB 最新行情</span><b>${d.latestTradeDate || '—'}</b></div><div class="kv"><span>构建日</span><b>${d.buildDate || '—'}</b></div></div><div class="dataset-card"><h4>操作顺序</h4><div class="small muted" style="line-height:1.8">1. 构建 ZST<br>2. 构建 gates<br>3. 创建任务<br><br>同目录存在 meta/gates 后才能执行。</div></div>`;
         } catch (e) {
             fail('查询数据集失败', e);
         }

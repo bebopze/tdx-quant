@@ -73,6 +73,13 @@ public class BtV2EngineController {
         Set<Integer> typeSet = parseTypes(types);
 
         Map<String, Object> m = new LinkedHashMap<>();
+        LocalDate latestTradeDate = null;
+        try {
+            latestTradeDate = dataService.dataInfo().getStock_tradeDate();
+        } catch (Exception e) {
+            log.warn("获取数据库最新交易日失败：{}", e.getMessage());
+        }
+        m.put("latestTradeDate", latestTradeDate == null ? null : latestTradeDate.toString());
         Path exactDir = datasetBuilder.datasetDir(start, end, typeSet);
         Path resolvedDir = datasetBuilder.findContaining(start, end, typeSet);
         m.put("requestedDir", exactDir.toString());
@@ -93,6 +100,10 @@ public class BtV2EngineController {
                 m.put("buildDate", ds.buildDate().toString());
                 m.put("firstDate", String.valueOf(ds.calendar().firstDate()));
                 m.put("lastDate", String.valueOf(ds.calendar().lastDate()));
+                if (latestTradeDate != null) {
+                    m.put("datasetStale", ds.calendar().lastDate().isBefore(latestTradeDate));
+                    m.put("latestTradeDate", latestTradeDate.toString());
+                }
                 boolean covers = !ds.calendar().lastDate().isBefore(end);
                 m.put("dataCoversEnd", covers);
                 if (!covers) {

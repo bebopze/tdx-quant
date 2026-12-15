@@ -178,13 +178,13 @@ public class BtV2DatasetBuilder {
         }
 
         return buildStatic(dir, ymd, types,
-                           (afterId, ts, limit) -> baseStockMapper.listByCursor(2, ts, afterId, limit),
+                           (afterId, ts, limit) -> baseStockMapper.listByCursor(3, ts, afterId, limit),
                            force);
     }
 
 
     public int[] loadCalendar(LocalDate start, LocalDate end) {
-        BaseBlockDO indexBlock = baseBlockService.getByCodeAndUpdateType(TdxConst.INDEX_BLOCK, 2);
+        BaseBlockDO indexBlock = baseBlockService.getByCodeAndUpdateType(TdxConst.INDEX_BLOCK, 3);
         if (indexBlock == null) {
             throw new IllegalStateException("指数板块不存在：" + TdxConst.INDEX_BLOCK);
         }
@@ -272,20 +272,16 @@ public class BtV2DatasetBuilder {
                     scanned++;
 
                     byte[] klineRaw = decompress(stockDO.getKlineHis(), stockDO.getKlineHisRawLen());
-                    if (klineRaw == null || klineRaw.length == 0) {
-                        skippedNoKline++;
-                        continue;
-                    }
-                    List<String> klineRows = JSON.parseArray(new String(klineRaw, StandardCharsets.UTF_8), String.class);
-                    if (klineRows == null || klineRows.isEmpty()) {
+                    byte[] klineNdRaw = decompress(stockDO.getKlineNd(), stockDO.getKlineNdRawLen());
+                    List<String> klineRows = mergeJsonRows(klineRaw, klineNdRaw);
+                    if (klineRows.isEmpty()) {
                         skippedNoKline++;
                         continue;
                     }
 
                     byte[] extRaw = decompress(stockDO.getExtDataHis(), stockDO.getExtDataHisRawLen());
-                    List<String> extRows = extRaw == null || extRaw.length == 0
-                            ? Collections.emptyList()
-                            : JSON.parseArray(new String(extRaw, StandardCharsets.UTF_8), String.class);
+                    byte[] extNdRaw = decompress(stockDO.getExtDataNd(), stockDO.getExtDataNdRawLen());
+                    List<String> extRows = mergeJsonRows(extRaw, extNdRaw);
 
                     if (!extColsChecked && !extRows.isEmpty()) {
                         BtV2Schema.validateExtColumns(BtV2Codec.countColumns(extRows.get(0)));
@@ -366,6 +362,27 @@ public class BtV2DatasetBuilder {
         return typeSet == null || typeSet.isEmpty()
                 ? new LinkedHashSet<>(List.of(1, 2))
                 : new LinkedHashSet<>(typeSet);
+    }
+
+
+    /**
+     * 合并历史与近N日数据：HIS 在前、ND 在后；同日以 ND 后写覆盖（mapRowsToDays 取最后一行）。
+     */
+    private static List<String> mergeJsonRows(byte[] hisRaw, byte[] ndRaw) {
+        List<String> out = new ArrayList<>();
+        appendJsonRows(out, hisRaw);
+        appendJsonRows(out, ndRaw);
+        return out;
+    }
+
+    private static void appendJsonRows(List<String> out, byte[] raw) {
+        if (raw == null || raw.length == 0) return;
+        try {
+            List<String> rows = JSON.parseArray(new String(raw, StandardCharsets.UTF_8), String.class);
+            if (rows != null) out.addAll(rows);
+        } catch (Exception e) {
+            log.warn("解析股票 K 线 ND/HIS 数据失败，跳过：{}", e.getMessage());
+        }
     }
 
 
