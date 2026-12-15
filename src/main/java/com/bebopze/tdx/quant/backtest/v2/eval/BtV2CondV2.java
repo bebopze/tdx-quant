@@ -28,6 +28,9 @@ import static com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.*;
  */
 public final class BtV2CondV2 {
 
+    public static final double DEFAULT_PLL_PCT = 3.0;
+    public static final int DEFAULT_PLL_MODE = 1;
+
 
     private BtV2CondV2() {
     }
@@ -37,9 +40,9 @@ public final class BtV2CondV2 {
     // 名称
 
     private static final String[] BUY_G1 = {
-            "C_SSF_偏离率<2.5", "C_MA5_偏离率<2.5", "C_MA10_偏离率<2.5", "C_MA20_偏离率<2.5",
-            "C_MA30_偏离率<2.5", "C_MA50_偏离率<2.5", "C_MA60_偏离率<2.5", "C_MA100_偏离率<2.5",
-            "C_MA120_偏离率<2.5", "C_MA150_偏离率<2.5", "C_MA200_偏离率<2.5", "C_MA250_偏离率<2.5"
+            "C_SSF_偏离率<3", "C_MA5_偏离率<3", "C_MA10_偏离率<3", "C_MA20_偏离率<3",
+            "C_MA30_偏离率<3", "C_MA50_偏离率<3", "C_MA60_偏离率<3", "C_MA100_偏离率<3",
+            "C_MA120_偏离率<3", "C_MA150_偏离率<3", "C_MA200_偏离率<3", "C_MA250_偏离率<3"
     };
     private static final String[] BUY_G2 = {"XZZB", "BSQJ"};
     private static final String[] BUY_G3 = {
@@ -53,7 +56,8 @@ public final class BtV2CondV2 {
     private static final String[] BUY_G5 = {"N60日新高", "N100日新高", "历史新高", "百日新高"};
     private static final String[] BUY_G6 = {"月多", "均线预萌出", "均线萌出", "小均线多头", "大均线多头", "均线大多头", "均线极多头"};
     private static final String[] BUY_G7 = {"RPS红", "RPS一线红", "RPS双线红", "RPS三线红"};
-    private static final String[] BUY_G8 = {"首次三线红", "口袋支点"};
+    private static final String[] BUY_G8 = {"中期涨幅<35", "中期涨幅<50", "中期涨幅<100"};
+    private static final String[] BUY_G9 = {"首次三线红", "口袋支点"};
 
     private static final String[] SELL_G1 = {
             "H_SSF_偏离率>25", "H_MA5_偏离率>15", "H_MA10_偏离率>25", "H_MA20_偏离率>30",
@@ -85,15 +89,15 @@ public final class BtV2CondV2 {
     /**
      * 与组合器一致的最低条件数
      */
-    public static final int BUY_MIN_COND = 2;
+    public static final int BUY_MIN_COND = 1;
     public static final int SELL_MIN_COND = 1;
 
 
     static {
-        BUY_GROUPS = toGroups(BUY_G1, BUY_G2, BUY_G3, BUY_G4, BUY_G5, BUY_G6, BUY_G7, BUY_G8);
+        BUY_GROUPS = toGroups(BUY_G1, BUY_G2, BUY_G3, BUY_G4, BUY_G5, BUY_G6, BUY_G7, BUY_G8, BUY_G9);
         SELL_GROUPS = toGroups(SELL_G1, SELL_G2, SELL_G3, SELL_G4, SELL_G5);
 
-        BUY_NAMES = flatten(BUY_GROUPS, BUY_G1, BUY_G2, BUY_G3, BUY_G4, BUY_G5, BUY_G6, BUY_G7, BUY_G8);
+        BUY_NAMES = flatten(BUY_GROUPS, BUY_G1, BUY_G2, BUY_G3, BUY_G4, BUY_G5, BUY_G6, BUY_G7, BUY_G8, BUY_G9);
         SELL_NAMES = flatten(SELL_GROUPS, SELL_G1, SELL_G2, SELL_G3, SELL_G4, SELL_G5);
 
         BUY_COUNT = BUY_NAMES.length;
@@ -113,6 +117,10 @@ public final class BtV2CondV2 {
      * @param out  out[0]=buy bits；out[1]=sell market bits
      */
     public static void eval(BtV2DaySnapshot t, BtV2DaySnapshot prev, int s, long[] out) {
+        eval(t, prev, s, out, DEFAULT_PLL_MODE, DEFAULT_PLL_PCT);
+    }
+
+    public static void eval(BtV2DaySnapshot t, BtV2DaySnapshot prev, int s, long[] out, int pllMode, double pllPct) {
         long b = 0L;
         long sl = 0L;
 
@@ -125,14 +133,14 @@ public final class BtV2CondV2 {
         double close = t.close[s];
         long f = t.flags[s];
 
-        // ---------------------------------------------------------------- buy g1：C_* 偏离率 < 2.5
+        // ---------------------------------------------------------------- buy g1：C_* 偏离率（模式 1 绝对值 / 模式 2 原值）
         int bit = 0;
-        if (t.devC_SSF[s] < 2.5) b |= 1L << bit;
+        if (belowDev(t.devC_SSF[s], pllMode, pllPct)) b |= 1L << bit;
         bit++;
         double[][] cDev = {t.devC_MA5, t.devC_MA10, t.devC_MA20, t.devC_MA30, t.devC_MA50,
                 t.devC_MA60, t.devC_MA100, t.devC_MA120, t.devC_MA150, t.devC_MA200, t.devC_MA250};
         for (double[] arr : cDev) {
-            if (arr[s] < 2.5) b |= 1L << bit;
+            if (belowDev(arr[s], pllMode, pllPct)) b |= 1L << bit;
             bit++;
         }
 
@@ -192,7 +200,12 @@ public final class BtV2CondV2 {
         b = put(b, bit++, (f & (1L << FLAG_RPS_RED_2)) != 0);
         b = put(b, bit++, (f & (1L << FLAG_RPS_RED_3)) != 0);
 
-        // g8 经典买点
+        // g8 中期涨幅
+        b = put(b, bit++, t.gainN20[s] < 35);
+        b = put(b, bit++, t.gainN20[s] < 50);
+        b = put(b, bit++, t.gainN20[s] < 100);
+
+        // g9 经典买点
         b = put(b, bit++, (f & (1L << FLAG_RPS_RED_3_FIRST)) != 0);
         b = put(b, bit++, (f & (1L << FLAG_POCKET_PIVOT)) != 0);
 
@@ -250,6 +263,16 @@ public final class BtV2CondV2 {
 
     // =================================================================================================================
     // helpers
+
+    private static boolean belowDev(double dev, int pllMode, double pllPct) {
+        if (Double.isNaN(dev) || Double.isNaN(pllPct) || Double.isInfinite(dev) || Double.isInfinite(pllPct)) {
+            return false;
+        }
+        if (pllMode == 2) {
+            return dev >= 0 && dev < pllPct;
+        }
+        return Math.abs(dev) < Math.abs(pllPct);
+    }
 
     private static long put(long bits, int bit, boolean v) {
         return v ? (bits | (1L << bit)) : bits;
@@ -314,7 +337,7 @@ public final class BtV2CondV2 {
     // 一致性校验（反射读取两个组合器的私有组列表）
 
     public static void validateAgainstCombiners() throws Exception {
-        check(BuyStrategyMeta.NAME, buyGroupSizes(), new int[]{12, 2, 12, 12, 4, 7, 4, 2},
+        check(BuyStrategyMeta.NAME, buyGroupSizes(), new int[]{12, 2, 12, 12, 4, 7, 4, 3, 2},
               BUY_GROUPS, 0);
         checkSell();
     }
@@ -360,7 +383,8 @@ public final class BtV2CondV2 {
                 readListSize(BuyStrategyMeta.NAME, "conKeyList_5"),
                 readListSize(BuyStrategyMeta.NAME, "conKeyList_6"),
                 readListSize(BuyStrategyMeta.NAME, "conKeyList_7"),
-                readListSize(BuyStrategyMeta.NAME, "conKeyList_8")};
+                readListSize(BuyStrategyMeta.NAME, "conKeyList_8"),
+                readListSize(BuyStrategyMeta.NAME, "conKeyList_9")};
     }
 
     private static int[] sellGroupSizes() throws Exception {
@@ -451,7 +475,7 @@ public final class BtV2CondV2 {
 
 
     public static String describe() {
-        return String.format("BtV2CondV2{buy=%d(8组), sellMarket=%d(5组), sellAccount=%d}",
+        return String.format("BtV2CondV2{buy=%d(9组), sellMarket=%d(5组), sellAccount=%d}",
                              BUY_COUNT, SELL_MARKET_COUNT, SELL_ACCOUNT_NAMES.length);
     }
 

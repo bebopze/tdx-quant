@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>结果详情 · 个股回测 V3</title>
+    <link rel="stylesheet" href="../v2/assets/v2.css">
+    <link rel="stylesheet" href="assets/v3.css">
+</head>
+<body>
+<script>
+    // V3 的 TOP N 组合仍以 bt_task 保存，完整详情页复用 V2 页面（不改动 V2）。
+    const id = new URLSearchParams(location.search).get('id');
+    location.replace(id ? '../v2/detail.html?id=' + encodeURIComponent(id) : 'list.html');
+</script>
+</body>
+</html>

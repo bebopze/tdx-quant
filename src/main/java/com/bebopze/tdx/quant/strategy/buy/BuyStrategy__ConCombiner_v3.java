@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * @date: 2026/11/25
  */
 @Slf4j
-public class BuyStrategy__ConCombiner_v2 {
+public class BuyStrategy__ConCombiner_v3 {
 
 
     // 以下指标 均为     ->     boolean 类型（true-满足条件 / false-不满足条件）
@@ -78,6 +78,15 @@ public class BuyStrategy__ConCombiner_v2 {
      */
     private static final List<List<String>> ALL_GROUPS = List.of(conKeyList_1, conKeyList_2, conKeyList_3, conKeyList_4,
                                                                  conKeyList_5, conKeyList_6, conKeyList_7, conKeyList_8, conKeyList_9);
+
+
+    // ----------------------------------------------- 必选组（AND）------------------------------------------------------
+
+
+    // XZZB,SSF多,C_SSF_偏离率<5,中期涨幅<100,MA200多
+
+
+    // private static final List<String> REQUIRED_conKeyList = Lists.newArrayList("XZZB", "SSF多", "C_SSF_偏离率<5", "中期涨幅<100", "MA200多");
 
 
     // -----------------------------------------------------------------------------------------------------------------

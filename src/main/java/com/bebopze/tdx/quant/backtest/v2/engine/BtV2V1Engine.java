@@ -31,6 +31,8 @@ import static com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Schema.*;
 @Component
 public class BtV2V1Engine {
 
+    private List<BtV2Recorder> detailRecorders;
+
 
     public record ComboResult(String buyStrategy,
                               int signalCount,
@@ -70,7 +72,7 @@ public class BtV2V1Engine {
                            LocalDate startDate,
                            LocalDate endDate,
                            BtV2EngineConfig cfg) throws IOException {
-        return run(ds, gates, combos, startDate, endDate, cfg, null);
+        return run(ds, gates, combos, startDate, endDate, cfg, (BtV2Recorder) null);
     }
 
 
@@ -110,6 +112,9 @@ public class BtV2V1Engine {
         long[] bits = new long[n];
         long[] bitsV2 = new long[n];
         long[] cv2 = new long[2];
+        int words = (n + 63) / 64;
+        long[][] condBitsets = cfg.useCondV2 ? new long[BtV2CondV2.BUY_COUNT][words] : null;
+        long[] hitBits = cfg.v3FastCandidates ? new long[words] : null;
         int[] pool = new int[n];
         int[] cand = new int[n];
         int[] bList = new int[n + 1024];
@@ -122,8 +127,10 @@ public class BtV2V1Engine {
 
         Book[] books = new Book[combos.size()];
         for (int i = 0; i < books.length; i++) {
-            books[i] = new Book(cfg, combos.get(i).buyStrategy(), n, is20cm, isEtf,
-                                booksRecorder(recorder, combos.size(), i));
+            BtV2Recorder br = detailRecorders != null
+                    ? (i < detailRecorders.size() ? detailRecorders.get(i) : null)
+                    : booksRecorder(recorder, combos.size(), i);
+            books[i] = new Book(cfg, combos.get(i).buyStrategy(), n, is20cm, isEtf, br);
             books[i].startDate(startDate);
         }
 
@@ -148,18 +155,33 @@ public class BtV2V1Engine {
 
             if (cfg.useCondV2) {
                 for (int s = 0; s < n; s++) {
-                    BtV2CondV2.eval(today, prev, s, cv2);
+                    BtV2CondV2.eval(today, prev, s, cv2, cfg.pllDeviationMode, cfg.pllPct);
                     bitsV2[s] = cv2[0];
+                }
+                if (cfg.v3FastCandidates) {
+                    for (long[] row : condBitsets) Arrays.fill(row, 0L);
+                    for (int s = 0; s < n; s++) {
+                        long v = bitsV2[s];
+                        int word = s >>> 6;
+                        long mask = 1L << (s & 63);
+                        while (v != 0L) {
+                            int bit = Long.numberOfTrailingZeros(v);
+                            condBitsets[bit][word] |= mask;
+                            v &= v - 1;
+                        }
+                    }
                 }
             }
 
             long[] bsrc = cfg.useCondV2 ? bitsV2 : bits;
 
             int poolSize = 0;
-            for (int s = 0; s < n; s++) {
-                long b = bsrc[s];
-                if (b != 0L && (b & poolMask) == poolMask) {
-                    pool[poolSize++] = s;
+            if (!cfg.v3FastCandidates) {
+                for (int s = 0; s < n; s++) {
+                    long b = bsrc[s];
+                    if (b != 0L && (b & poolMask) == poolMask) {
+                        pool[poolSize++] = s;
+                    }
                 }
             }
 
@@ -189,10 +211,33 @@ public class BtV2V1Engine {
 
                 // 4、买入（B）
                 int hitCount = 0;
-                for (int k = 0; k < poolSize; k++) {
-                    int s = pool[k];
-                    if ((bsrc[s] & combo.mask()) == combo.mask()) {
-                        cand[hitCount++] = s;
+                if (cfg.v3FastCandidates) {
+                    Arrays.fill(hitBits, -1L);
+                    long cm = combo.mask();
+                    while (cm != 0L) {
+                        int bit = Long.numberOfTrailingZeros(cm);
+                        long[] cb = condBitsets[bit];
+                        for (int w = 0; w < words; w++) {
+                            hitBits[w] &= cb[w];
+                        }
+                        cm &= cm - 1;
+                    }
+                    for (int w = 0; w < words; w++) {
+                        long v = hitBits[w];
+                        int base = w << 6;
+                        while (v != 0L) {
+                            int b = Long.numberOfTrailingZeros(v);
+                            int s = base + b;
+                            if (s < n) cand[hitCount++] = s;
+                            v &= v - 1;
+                        }
+                    }
+                } else {
+                    for (int k = 0; k < poolSize; k++) {
+                        int s = pool[k];
+                        if ((bsrc[s] & combo.mask()) == combo.mask()) {
+                            cand[hitCount++] = s;
+                        }
                     }
                 }
                 book.signalCount += hitCount;
@@ -229,6 +274,24 @@ public class BtV2V1Engine {
                                elapsed, gates != null, results);
     }
 
+
+    /**
+     * TOP N 批量重放：每个组合对应一个 recorder（需要一一对应 combos 顺序）。
+     */
+    public SweepResult run(BtV2Dataset ds,
+                           BtV2Gates gates,
+                           List<MaskedCombo> combos,
+                           LocalDate startDate,
+                           LocalDate endDate,
+                           BtV2EngineConfig cfg,
+                           List<BtV2Recorder> recorders) throws IOException {
+        this.detailRecorders = recorders;
+        try {
+            return run(ds, gates, combos, startDate, endDate, cfg, (BtV2Recorder) null);
+        } finally {
+            this.detailRecorders = null;
+        }
+    }
 
     /**
      * 信号轨迹（对账用）：dayIdx → 命中股票 ordinal

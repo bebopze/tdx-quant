@@ -121,6 +121,18 @@ public class BtV2EngineConfig {
     public boolean useCondV2 = false;
 
     /**
+     * V3 快速候选：按组合条件位图求交，不再用所有组合的交集 poolMask。
+     * 必需 useCondV2=true。
+     */
+    public boolean v3FastCandidates = false;
+
+    /** 偏离率模式：1-绝对值；2-原值 */
+    public int pllDeviationMode = 1;
+
+    /** 偏离率阈值 */
+    public double pllPct = 3.0;
+
+    /**
      * 熊市/大盘底 是否回落 ETF 策略（纯 B 组合测试时应关闭）
      */
     public boolean etfFallback = true;
