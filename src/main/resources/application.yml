@@ -88,3 +88,14 @@ server.compression.enabled: true
 server.compression.mime-types: application/json,text/html,text/plain,application/javascript,text/css,application/xml
 # 触发压缩的最小响应大小（单位：字节，1024 即 1KB）
 server.compression.min-response-size: 1024
+
+
+
+# 自动下单（默认只读/DRY_RUN；LIVE 必须在启动参数显式开启）
+auto-order:
+  live-enabled: false
+  scheduler-enabled: true
+  poll-ms: 2000
+  verify-attempts: 5
+  verify-delay-ms: 200
+  missed-grace-seconds: 300

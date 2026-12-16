@@ -346,32 +346,35 @@ public final class BtV2CondV2 {
     private static void checkSell() throws Exception {
         int[] actual = sellGroupSizes();
         int[] expect = {8, 2, 12, 1, 12, 1, 1};
+
         if (!Arrays.equals(actual, expect)) {
-            throw new IllegalStateException(String.format(
-                    "%s 条件组大小 %s 与 v2 注册表 %s 不一致，请同步 BtV2CondV2",
-                    SellStrategyMeta.NAME, Arrays.toString(actual), Arrays.toString(expect)));
+            throw new IllegalStateException(String.format("%s 条件组大小 %s 与 v2 注册表 %s 不一致，请同步 BtV2CondV2",
+                                                          SellStrategyMeta.NAME, Arrays.toString(actual), Arrays.toString(expect)));
         }
+
         // 前 5 组 = 市场条件（35），后 2 组 = 账户级盈亏（2）
         int market = 0;
         for (int[] g : SELL_GROUPS) {
             market += g.length;
         }
+
         if (market + SELL_ACCOUNT_NAMES.length != actual[0] + actual[1] + actual[2] + actual[3]
                 + actual[4] + actual[5] + actual[6]) {
+
             throw new IllegalStateException(SellStrategyMeta.NAME + " 条件总数不一致："
-                                                     + (market + SELL_ACCOUNT_NAMES.length) + " != "
-                                                     + (actual[0] + actual[1] + actual[2] + actual[3]
-                                                        + actual[4] + actual[5] + actual[6]));
+                                                    + (market + SELL_ACCOUNT_NAMES.length) + " != "
+                                                    + (actual[0] + actual[1] + actual[2] + actual[3] + actual[4] + actual[5] + actual[6])
+            );
         }
     }
 
 
     private static final class BuyStrategyMeta {
-        static final String NAME = "com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner_v2";
+        static final String NAME = "com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner_v3";
     }
 
     private static final class SellStrategyMeta {
-        static final String NAME = "com.bebopze.tdx.quant.strategy.sell.SellStrategy__ConCombiner_v2";
+        static final String NAME = "com.bebopze.tdx.quant.strategy.sell.SellStrategy__ConCombiner_v3";
     }
 
 

@@ -46,9 +46,9 @@ public class QueryCreditNewPosResp implements Serializable {
 
     // 可取资金
     private BigDecimal accessmoney;
-    // 剩余额度（ = 融资授信 - 已融资 ）
+    // 剩余额度（ = 融资授信 - 已融资 ）    ->     此字段 无实际BS意义（券商给的最大 融资授信）
     private BigDecimal acreditavl;
-    // 可用资金（担）
+    // 可用资金（担）    ->     实时 可用担保余额
     private BigDecimal avalmoney;
     private BigDecimal clearCount;
     // 当日盈亏
@@ -62,7 +62,7 @@ public class QueryCreditNewPosResp implements Serializable {
     private List<Object> hitIPOs;
 
 
-    // 可用保证金（可融）
+    // 可用保证金（可融）    ->     实时 可用融资余额
     private BigDecimal marginavl;
     // 维持担保比例
     private BigDecimal marginrates;
