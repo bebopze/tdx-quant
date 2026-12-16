@@ -87,7 +87,11 @@ public class BtV3JobService {
                                      String keyword, Double minReturn, Double maxReturn) {
         int p = Math.max(1, page);
         int s = Math.max(10, Math.min(size, 200));
-        long total = repo.countResults(id, keyword, minReturn, maxReturn);
+        boolean noFilter = (keyword == null || keyword.isBlank()) && minReturn == null && maxReturn == null;
+        BtV3JobDTO job = repo.find(id);
+        long total = noFilter && job != null
+                ? (job.getCompletedCombos() > 0 ? job.getCompletedCombos() : job.getTotalCombos())
+                : repo.countResults(id, keyword, minReturn, maxReturn);
         BtV3ResultPageDTO out = new BtV3ResultPageDTO();
         out.setTotal(total);
         out.setPage(p);
@@ -116,9 +120,9 @@ public class BtV3JobService {
         BtV3JobDTO j = repo.find(id);
         Assert.notNull(j, "job 不存在");
         Assert.isTrue("PAUSED".equals(j.getStatus()) || "FAILED".equals(j.getStatus())
-                        || "INTERRUPTED".equals(j.getStatus())
-                        || ("RUNNING".equals(j.getStatus()) && !runner.isActive(id)),
-                "只有 PAUSED/INTERRUPTED/FAILED 或已中断的 RUNNING 状态可以恢复");
+                              || "INTERRUPTED".equals(j.getStatus())
+                              || ("RUNNING".equals(j.getStatus()) && !runner.isActive(id)),
+                      "只有 PAUSED/INTERRUPTED/FAILED 或已中断的 RUNNING 状态可以恢复");
         repo.resolveOpenIncidents(id);
         repo.updateJobStatus(id, "QUEUED", "RESUMING");
         repo.resetPause(id);

@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringJoiner;
 
 /**
  * V3 独立结果表（不兼容 V1/V2 的 bt_task 组合模型）。
@@ -31,121 +32,121 @@ public class BtV3JobRepository {
     public void ensureSchema() {
         try (Connection cn = dataSource.getConnection(); Statement st = cn.createStatement()) {
             st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_job (
-                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-                  task_name VARCHAR(255) NOT NULL,
-                  status VARCHAR(20) NOT NULL,
-                  phase VARCHAR(30) NOT NULL DEFAULT 'PREPARING',
-                  dataset_key VARCHAR(255) NOT NULL,
-                  start_date DATE NOT NULL,
-                  end_date DATE NOT NULL,
-                  chunk_size INT NOT NULL,
-                  total_combos BIGINT NOT NULL,
-                  total_chunks INT NOT NULL,
-                  completed_chunks INT NOT NULL DEFAULT 0,
-                  completed_combos BIGINT NOT NULL DEFAULT 0,
-                  threads INT NOT NULL,
-                  top_n INT NOT NULL,
-                  pll_pct DECIMAL(12,4) NOT NULL,
-                  pll_mode TINYINT NOT NULL,
-                  pause_requested TINYINT NOT NULL DEFAULT 0,
-                  current_chunk INT NOT NULL DEFAULT -1,
-                  current_day INT NOT NULL DEFAULT 0,
-                  error_message TEXT,
-                  request_json LONGTEXT NOT NULL,
-                  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  started_at DATETIME,
-                  paused_at DATETIME,
-                  finished_at DATETIME,
-                  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  PRIMARY KEY (id),
-                  KEY idx_bt_v3_job_status (status)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
+                               CREATE TABLE IF NOT EXISTS bt_v3_job (
+                                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                                 task_name VARCHAR(255) NOT NULL,
+                                 status VARCHAR(20) NOT NULL,
+                                 phase VARCHAR(30) NOT NULL DEFAULT 'PREPARING',
+                                 dataset_key VARCHAR(255) NOT NULL,
+                                 start_date DATE NOT NULL,
+                                 end_date DATE NOT NULL,
+                                 chunk_size INT NOT NULL,
+                                 total_combos BIGINT NOT NULL,
+                                 total_chunks INT NOT NULL,
+                                 completed_chunks INT NOT NULL DEFAULT 0,
+                                 completed_combos BIGINT NOT NULL DEFAULT 0,
+                                 threads INT NOT NULL,
+                                 top_n INT NOT NULL,
+                                 pll_pct DECIMAL(12,4) NOT NULL,
+                                 pll_mode TINYINT NOT NULL,
+                                 pause_requested TINYINT NOT NULL DEFAULT 0,
+                                 current_chunk INT NOT NULL DEFAULT -1,
+                                 current_day INT NOT NULL DEFAULT 0,
+                                 error_message TEXT,
+                                 request_json LONGTEXT NOT NULL,
+                                 created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 started_at DATETIME,
+                                 paused_at DATETIME,
+                                 finished_at DATETIME,
+                                 updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 PRIMARY KEY (id),
+                                 KEY idx_bt_v3_job_status (status)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
             );
             st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_job_chunk (
-                  job_id BIGINT UNSIGNED NOT NULL,
-                  chunk_id INT NOT NULL,
-                  combo_start INT NOT NULL,
-                  combo_end INT NOT NULL,
-                  status VARCHAR(20) NOT NULL,
-                  processed_combos INT NOT NULL DEFAULT 0,
-                  started_at DATETIME,
-                  finished_at DATETIME,
-                  error_message VARCHAR(1000),
-                  PRIMARY KEY (job_id, chunk_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
+                               CREATE TABLE IF NOT EXISTS bt_v3_job_chunk (
+                                 job_id BIGINT UNSIGNED NOT NULL,
+                                 chunk_id INT NOT NULL,
+                                 combo_start INT NOT NULL,
+                                 combo_end INT NOT NULL,
+                                 status VARCHAR(20) NOT NULL,
+                                 processed_combos INT NOT NULL DEFAULT 0,
+                                 started_at DATETIME,
+                                 finished_at DATETIME,
+                                 error_message VARCHAR(1000),
+                                 PRIMARY KEY (job_id, chunk_id)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
             );
             st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_combo_result (
-                  job_id BIGINT UNSIGNED NOT NULL,
-                  combo_id BIGINT UNSIGNED NOT NULL,
-                  combo_mask BIGINT UNSIGNED NOT NULL,
-                  total_return_pct DOUBLE NOT NULL,
-                  annual_return_pct DOUBLE NOT NULL,
-                  max_drawdown_pct DOUBLE NOT NULL,
-                  sharpe DOUBLE NOT NULL,
-                  win_pct DOUBLE NOT NULL,
-                  profit_factor DOUBLE NOT NULL,
-                  trades INT NOT NULL,
-                  holding_days INT NOT NULL,
-                  final_nav DOUBLE NOT NULL,
-                  total_trade_amount DOUBLE NOT NULL,
-                  days INT NOT NULL,
-                  fail_fast TINYINT NOT NULL,
-                  last_day_idx INT NOT NULL,
-                  signal_count INT NOT NULL,
-                  candidate_count INT NOT NULL,
-                  avg_position_pct DOUBLE NOT NULL,
-                  profit_days_pct DOUBLE NOT NULL,
-                  draw_days_pct DOUBLE NOT NULL,
-                  loss_days_pct DOUBLE NOT NULL,
-                  hold_pos_days_pct DOUBLE NOT NULL,
-                  avg_pos_when_hold_pct DOUBLE NOT NULL,
-                  PRIMARY KEY (job_id, combo_id),
-                  KEY idx_bt_v3_result_return (job_id, total_return_pct)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
-            );
-
-            st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_top_task (
-                  job_id BIGINT UNSIGNED NOT NULL,
-                  combo_id BIGINT UNSIGNED NOT NULL,
-                  task_id BIGINT UNSIGNED NOT NULL,
-                  status VARCHAR(20) NOT NULL,
-                  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  PRIMARY KEY (job_id, combo_id),
-                  KEY idx_bt_v3_top_task (task_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
+                               CREATE TABLE IF NOT EXISTS bt_v3_combo_result (
+                                 job_id BIGINT UNSIGNED NOT NULL,
+                                 combo_id BIGINT UNSIGNED NOT NULL,
+                                 combo_mask BIGINT UNSIGNED NOT NULL,
+                                 total_return_pct DOUBLE NOT NULL,
+                                 annual_return_pct DOUBLE NOT NULL,
+                                 max_drawdown_pct DOUBLE NOT NULL,
+                                 sharpe DOUBLE NOT NULL,
+                                 win_pct DOUBLE NOT NULL,
+                                 profit_factor DOUBLE NOT NULL,
+                                 trades INT NOT NULL,
+                                 holding_days INT NOT NULL,
+                                 final_nav DOUBLE NOT NULL,
+                                 total_trade_amount DOUBLE NOT NULL,
+                                 days INT NOT NULL,
+                                 fail_fast TINYINT NOT NULL,
+                                 last_day_idx INT NOT NULL,
+                                 signal_count INT NOT NULL,
+                                 candidate_count INT NOT NULL,
+                                 avg_position_pct DOUBLE NOT NULL,
+                                 profit_days_pct DOUBLE NOT NULL,
+                                 draw_days_pct DOUBLE NOT NULL,
+                                 loss_days_pct DOUBLE NOT NULL,
+                                 hold_pos_days_pct DOUBLE NOT NULL,
+                                 avg_pos_when_hold_pct DOUBLE NOT NULL,
+                                 PRIMARY KEY (job_id, combo_id),
+                                 KEY idx_bt_v3_result_return (job_id, total_return_pct)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
             );
 
             st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_job_incident (
-                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-                  job_id BIGINT UNSIGNED NOT NULL,
-                  type VARCHAR(20) NOT NULL,
-                  start_time DATETIME NOT NULL,
-                  end_time DATETIME,
-                  resolved_at DATETIME,
-                  reason VARCHAR(500),
-                  detail VARCHAR(1000),
-                  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  PRIMARY KEY (id),
-                  KEY idx_bt_v3_incident_job (job_id, id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
+                               CREATE TABLE IF NOT EXISTS bt_v3_top_task (
+                                 job_id BIGINT UNSIGNED NOT NULL,
+                                 combo_id BIGINT UNSIGNED NOT NULL,
+                                 task_id BIGINT UNSIGNED NOT NULL,
+                                 status VARCHAR(20) NOT NULL,
+                                 updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 PRIMARY KEY (job_id, combo_id),
+                                 KEY idx_bt_v3_top_task (task_id)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
+            );
+
+            st.execute("""
+                               CREATE TABLE IF NOT EXISTS bt_v3_job_incident (
+                                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                                 job_id BIGINT UNSIGNED NOT NULL,
+                                 type VARCHAR(20) NOT NULL,
+                                 start_time DATETIME NOT NULL,
+                                 end_time DATETIME,
+                                 resolved_at DATETIME,
+                                 reason VARCHAR(500),
+                                 detail VARCHAR(1000),
+                                 created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 PRIMARY KEY (id),
+                                 KEY idx_bt_v3_incident_job (job_id, id)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
             );
             st.execute("""
-                CREATE TABLE IF NOT EXISTS bt_v3_job_heartbeat (
-                  job_id BIGINT UNSIGNED NOT NULL,
-                  heartbeat_at DATETIME NOT NULL,
-                  PRIMARY KEY (job_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                """
+                               CREATE TABLE IF NOT EXISTS bt_v3_job_heartbeat (
+                                 job_id BIGINT UNSIGNED NOT NULL,
+                                 heartbeat_at DATETIME NOT NULL,
+                                 PRIMARY KEY (job_id)
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                               """
             );
         } catch (Exception e) {
             throw new IllegalStateException("V3 schema 初始化失败: " + e.getMessage(), e);
@@ -279,18 +280,22 @@ public class BtV3JobRepository {
 
     public void updateJobStatus(long jobId, String status, String phase) {
         exec("UPDATE bt_v3_job SET status=?, phase=?, updated_at=NOW() WHERE id=?",
-                ps -> { ps.setString(1, status); ps.setString(2, phase); ps.setLong(3, jobId); });
+             ps -> {
+                 ps.setString(1, status);
+                 ps.setString(2, phase);
+                 ps.setLong(3, jobId);
+             });
     }
 
     public void markRunning(long jobId) {
         exec("UPDATE bt_v3_job SET status='RUNNING', phase='RUNNING', started_at=COALESCE(started_at,NOW()), "
-                + "pause_requested=0, error_message=NULL, updated_at=NOW() WHERE id=?", ps -> ps.setLong(1, jobId));
+                     + "pause_requested=0, error_message=NULL, updated_at=NOW() WHERE id=?", ps -> ps.setLong(1, jobId));
         heartbeat(jobId);
     }
 
     public void requestPause(long jobId) {
         exec("UPDATE bt_v3_job SET pause_requested=1, status=CASE WHEN status='QUEUED' THEN 'PAUSED' ELSE 'PAUSING' END, "
-                + "updated_at=NOW() WHERE id=? AND status IN ('QUEUED','RUNNING','PAUSING')", ps -> ps.setLong(1, jobId));
+                     + "updated_at=NOW() WHERE id=? AND status IN ('QUEUED','RUNNING','PAUSING')", ps -> ps.setLong(1, jobId));
     }
 
 
@@ -313,50 +318,76 @@ public class BtV3JobRepository {
     public void markPaused(long jobId) {
         openIncident(jobId, "PAUSED", LocalDateTime.now(), null, "用户暂停；当前 chunk 完成后停止", "等待恢复");
         exec("UPDATE bt_v3_job SET status='PAUSED', phase='PAUSED', paused_at=NOW(), pause_requested=0, updated_at=NOW() WHERE id=?",
-                ps -> ps.setLong(1, jobId));
+             ps -> ps.setLong(1, jobId));
         heartbeat(jobId);
     }
 
     public void markCompleted(long jobId) {
         resolveOpenIncidents(jobId);
         exec("UPDATE bt_v3_job SET status='COMPLETED', phase='DONE', completed_chunks=total_chunks, "
-                + "completed_combos=total_combos, finished_at=NOW(), updated_at=NOW() WHERE id=?",
-                ps -> ps.setLong(1, jobId));
+                     + "completed_combos=total_combos, finished_at=NOW(), updated_at=NOW() WHERE id=?",
+             ps -> ps.setLong(1, jobId));
         heartbeat(jobId);
     }
 
     public void markFailed(long jobId, String message) {
         openIncident(jobId, "FAILED", LocalDateTime.now(), null, "任务执行失败：" + trim(message), "查看 error_message / 日志");
         exec("UPDATE bt_v3_job SET status='FAILED', phase='FAILED', error_message=?, updated_at=NOW() WHERE id=?",
-                ps -> { ps.setString(1, trim(message)); ps.setLong(2, jobId); });
+             ps -> {
+                 ps.setString(1, trim(message));
+                 ps.setLong(2, jobId);
+             });
         heartbeat(jobId);
     }
 
     public void markChunkRunning(long jobId, int chunkId, int comboStart, int comboEnd) {
         exec("UPDATE bt_v3_job_chunk SET status='RUNNING', started_at=NOW(), error_message=NULL "
-                + "WHERE job_id=? AND chunk_id=?", ps -> { ps.setLong(1, jobId); ps.setInt(2, chunkId); });
+                     + "WHERE job_id=? AND chunk_id=?", ps -> {
+            ps.setLong(1, jobId);
+            ps.setInt(2, chunkId);
+        });
         exec("UPDATE bt_v3_job SET current_chunk=?, current_day=0, updated_at=NOW() WHERE id=?",
-                ps -> { ps.setInt(1, chunkId); ps.setLong(2, jobId); });
+             ps -> {
+                 ps.setInt(1, chunkId);
+                 ps.setLong(2, jobId);
+             });
         heartbeat(jobId);
         exec("UPDATE bt_v3_job_chunk SET combo_start=?, combo_end=? WHERE job_id=? AND chunk_id=?",
-                ps -> { ps.setInt(1, comboStart); ps.setInt(2, comboEnd); ps.setLong(3, jobId); ps.setInt(4, chunkId); });
+             ps -> {
+                 ps.setInt(1, comboStart);
+                 ps.setInt(2, comboEnd);
+                 ps.setLong(3, jobId);
+                 ps.setInt(4, chunkId);
+             });
     }
 
     public void markChunkCompleted(long jobId, int chunkId, int processed) {
         exec("UPDATE bt_v3_job_chunk SET status='COMPLETED', processed_combos=?, finished_at=NOW() "
-                + "WHERE job_id=? AND chunk_id=?", ps -> { ps.setInt(1, processed); ps.setLong(2, jobId); ps.setInt(3, chunkId); });
+                     + "WHERE job_id=? AND chunk_id=?", ps -> {
+            ps.setInt(1, processed);
+            ps.setLong(2, jobId);
+            ps.setInt(3, chunkId);
+        });
         heartbeat(jobId);
     }
 
     public void markChunkFailed(long jobId, int chunkId, String message) {
         exec("UPDATE bt_v3_job_chunk SET status='FAILED', error_message=?, finished_at=NOW() "
-                + "WHERE job_id=? AND chunk_id=?", ps -> { ps.setString(1, trim(message)); ps.setLong(2, jobId); ps.setInt(3, chunkId); });
+                     + "WHERE job_id=? AND chunk_id=?", ps -> {
+            ps.setString(1, trim(message));
+            ps.setLong(2, jobId);
+            ps.setInt(3, chunkId);
+        });
     }
 
     public void updateCounts(long jobId) {
         exec("UPDATE bt_v3_job SET completed_chunks=(SELECT COUNT(*) FROM bt_v3_job_chunk WHERE job_id=? AND status='COMPLETED'), "
-                + "completed_combos=(SELECT COALESCE(SUM(processed_combos),0) FROM bt_v3_job_chunk WHERE job_id=? AND status='COMPLETED'), "
-                + "updated_at=NOW() WHERE id=?", ps -> { ps.setLong(1, jobId); ps.setLong(2, jobId); ps.setLong(3, jobId); });
+                     + "completed_combos=(SELECT COALESCE(SUM(processed_combos),0) FROM bt_v3_job_chunk WHERE job_id=? AND status='COMPLETED'), "
+                     + "updated_at=NOW() WHERE id=?", ps -> {
+            ps.setLong(1, jobId);
+            ps.setLong(2, jobId);
+            ps.setLong(3, jobId);
+        });
         heartbeat(jobId);
     }
 
@@ -371,7 +402,10 @@ public class BtV3JobRepository {
             cn.setAutoCommit(false);
             try {
                 try (PreparedStatement d = cn.prepareStatement(del)) {
-                    d.setLong(1, jobId); d.setInt(2, comboStart); d.setInt(3, comboEnd); d.executeUpdate();
+                    d.setLong(1, jobId);
+                    d.setInt(2, comboStart);
+                    d.setInt(3, comboEnd);
+                    d.executeUpdate();
                 }
                 try (PreparedStatement ps = cn.prepareStatement(sql)) {
                     int batch = 0;
@@ -403,7 +437,10 @@ public class BtV3JobRepository {
                         ps.setDouble(i++, r.holdPosDaysPct());
                         ps.setDouble(i++, r.avgPosWhenHoldPct());
                         ps.addBatch();
-                        if (++batch >= 5000) { ps.executeBatch(); batch = 0; }
+                        if (++batch >= 5000) {
+                            ps.executeBatch();
+                            batch = 0;
+                        }
                     }
                     if (batch > 0) ps.executeBatch();
                 }
@@ -419,7 +456,9 @@ public class BtV3JobRepository {
         }
     }
 
-    private interface Binder { void bind(PreparedStatement ps) throws Exception; }
+    private interface Binder {
+        void bind(PreparedStatement ps) throws Exception;
+    }
 
     private void exec(String sql, Binder binder) {
         try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql)) {
@@ -457,14 +496,15 @@ public class BtV3JobRepository {
             case "comboId" -> "r.combo_id";
             default -> "r.total_return_pct";
         };
+        // 默认按 total_return_pct 排序，走 idx_bt_v3_result_return(job_id,total_return_pct)；
+        // 不 LEFT JOIN TOP 表，避免排序阶段被额外关联拖慢。TOP taskId 在取回 50 行后单独补齐。
         StringBuilder sql = new StringBuilder("SELECT r.combo_id,r.combo_mask,r.total_return_pct,r.annual_return_pct,"
-                + "r.max_drawdown_pct,r.sharpe,r.win_pct,r.profit_factor,r.trades,r.holding_days,r.final_nav,r.days,t.task_id "
-                + "FROM bt_v3_combo_result r LEFT JOIN bt_v3_top_task t ON t.job_id=r.job_id AND t.combo_id=r.combo_id "
-                + "WHERE r.job_id=?");
+                                                      + "r.max_drawdown_pct,r.sharpe,r.win_pct,r.profit_factor,r.trades,r.holding_days,r.final_nav,r.days "
+                                                      + "FROM bt_v3_combo_result r WHERE r.job_id=?");
         List<Object> args = new ArrayList<>();
         args.add(jobId);
         appendResultFilters(sql, args, keyword, minReturn, maxReturn);
-        sql.append(" ORDER BY ").append(col).append(asc ? " ASC" : " DESC").append(", r.combo_id ASC LIMIT ? OFFSET ?");
+        sql.append(" ORDER BY ").append(col).append(asc ? " ASC" : " DESC").append(" LIMIT ? OFFSET ?");
         args.add(size);
         args.add(Math.max(0, page - 1) * size);
         List<BtV3ResultDTO> out = new ArrayList<>();
@@ -476,8 +516,6 @@ public class BtV3JobRepository {
                     x.setComboId(rs.getLong("combo_id"));
                     x.setComboMask(rs.getLong("combo_mask"));
                     x.setConditions(BtV3ComboSpace.comboName(x.getComboMask()));
-                    Long taskId = rs.getObject("task_id") == null ? null : rs.getLong("task_id");
-                    x.setTaskId(taskId);
                     x.setTotalReturnPct(rs.getDouble("total_return_pct"));
                     x.setAnnualReturnPct(rs.getDouble("annual_return_pct"));
                     x.setMaxDrawdownPct(rs.getDouble("max_drawdown_pct"));
@@ -494,7 +532,26 @@ public class BtV3JobRepository {
         } catch (Exception e) {
             throw new IllegalStateException("查询 V3 结果失败: " + e.getMessage(), e);
         }
+        attachTopTaskIds(jobId, out);
         return out;
+    }
+
+    private void attachTopTaskIds(long jobId, List<BtV3ResultDTO> rows) {
+        if (rows.isEmpty()) return;
+        StringJoiner joiner = new StringJoiner(",");
+        for (BtV3ResultDTO r : rows) joiner.add("?");
+        String sql = "SELECT combo_id,task_id FROM bt_v3_top_task WHERE job_id=? AND combo_id IN (" + joiner + ")";
+        java.util.Map<Long, Long> map = new java.util.HashMap<>();
+        try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setLong(1, jobId);
+            for (int i = 0; i < rows.size(); i++) ps.setLong(i + 2, rows.get(i).getComboId());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) map.put(rs.getLong(1), rs.getLong(2));
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("补齐 TOP taskId 失败: " + e.getMessage(), e);
+        }
+        for (BtV3ResultDTO r : rows) r.setTaskId(map.get(r.getComboId()));
     }
 
     private static void appendResultFilters(StringBuilder sql, List<Object> args,
@@ -571,10 +628,10 @@ public class BtV3JobRepository {
             String detail = "phase=" + j.getPhase() + ", currentChunk=" + j.getCurrentChunk()
                     + ", completedChunks=" + j.getCompletedChunks() + "/" + j.getTotalChunks();
             openIncident(id, "INTERRUPTED", start, now,
-                    "应用进程重启或异常退出，worker 心跳丢失", detail);
+                         "应用进程重启或异常退出，worker 心跳丢失", detail);
             exec("UPDATE bt_v3_job SET status='INTERRUPTED', phase='INTERRUPTED', pause_requested=0, "
-                            + "error_message='任务进程中断，已保留断点；请点击恢复执行', updated_at=NOW() WHERE id=?",
-                    ps -> ps.setLong(1, id));
+                         + "error_message='任务进程中断，已保留断点；请点击恢复执行', updated_at=NOW() WHERE id=?",
+                 ps -> ps.setLong(1, id));
         }
     }
 
@@ -582,8 +639,12 @@ public class BtV3JobRepository {
                              String reason, String detail) {
         String sql = "INSERT INTO bt_v3_job_incident(job_id,type,start_time,end_time,reason,detail) VALUES(?,?,?,?,?,?)";
         try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setLong(1, jobId); ps.setString(2, type); ps.setObject(3, start); ps.setObject(4, end);
-            ps.setString(5, trim(reason)); ps.setString(6, trim(detail));
+            ps.setLong(1, jobId);
+            ps.setString(2, type);
+            ps.setObject(3, start);
+            ps.setObject(4, end);
+            ps.setString(5, trim(reason));
+            ps.setString(6, trim(detail));
             ps.executeUpdate();
         } catch (Exception e) {
             throw new IllegalStateException("写入 V3 事件失败: " + e.getMessage(), e);
@@ -592,7 +653,7 @@ public class BtV3JobRepository {
 
     public void resolveOpenIncidents(long jobId) {
         exec("UPDATE bt_v3_job_incident SET resolved_at=NOW(), end_time=COALESCE(end_time,NOW()) "
-                + "WHERE job_id=? AND resolved_at IS NULL", ps -> ps.setLong(1, jobId));
+                     + "WHERE job_id=? AND resolved_at IS NULL", ps -> ps.setLong(1, jobId));
     }
 
     public List<BtV3JobIncidentDTO> incidents(long jobId) {
@@ -647,7 +708,8 @@ public class BtV3JobRepository {
                 + "hold_pos_days_pct,avg_pos_when_hold_pct FROM bt_v3_combo_result WHERE job_id=? "
                 + "ORDER BY total_return_pct DESC, combo_id LIMIT ?";
         try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setLong(1, jobId); ps.setInt(2, topN);
+            ps.setLong(1, jobId);
+            ps.setInt(2, topN);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     BtV3TopCombo x = new BtV3TopCombo();
@@ -687,7 +749,8 @@ public class BtV3JobRepository {
         try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(
                      "SELECT task_id FROM bt_v3_top_task WHERE job_id=? AND combo_id=?")) {
-            ps.setLong(1, jobId); ps.setLong(2, comboId);
+            ps.setLong(1, jobId);
+            ps.setLong(2, comboId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getLong(1) : null;
             }
@@ -700,7 +763,8 @@ public class BtV3JobRepository {
         try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(
                      "SELECT status FROM bt_v3_top_task WHERE job_id=? AND combo_id=?")) {
-            ps.setLong(1, jobId); ps.setLong(2, comboId);
+            ps.setLong(1, jobId);
+            ps.setLong(2, comboId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getString(1) : null;
             }
@@ -712,8 +776,13 @@ public class BtV3JobRepository {
     public void saveTopTask(long jobId, long comboId, long taskId, String status) {
         ensureSchema();
         exec("INSERT INTO bt_v3_top_task(job_id,combo_id,task_id,status,updated_at) VALUES(?,?,?,?,NOW()) "
-                + "ON DUPLICATE KEY UPDATE task_id=VALUES(task_id), status=VALUES(status), updated_at=NOW()",
-                ps -> { ps.setLong(1, jobId); ps.setLong(2, comboId); ps.setLong(3, taskId); ps.setString(4, status); });
+                     + "ON DUPLICATE KEY UPDATE task_id=VALUES(task_id), status=VALUES(status), updated_at=NOW()",
+             ps -> {
+                 ps.setLong(1, jobId);
+                 ps.setLong(2, comboId);
+                 ps.setLong(3, taskId);
+                 ps.setString(4, status);
+             });
     }
 
 
@@ -775,13 +844,16 @@ public class BtV3JobRepository {
     public void deleteTaskDetails(long taskId) {
         try (Connection cn = dataSource.getConnection()) {
             try (PreparedStatement ps = cn.prepareStatement("DELETE FROM bt_daily_return WHERE task_id=?")) {
-                ps.setLong(1, taskId); ps.executeUpdate();
+                ps.setLong(1, taskId);
+                ps.executeUpdate();
             }
             try (PreparedStatement ps = cn.prepareStatement("DELETE FROM bt_trade_record WHERE task_id=?")) {
-                ps.setLong(1, taskId); ps.executeUpdate();
+                ps.setLong(1, taskId);
+                ps.executeUpdate();
             }
             try (PreparedStatement ps = cn.prepareStatement("DELETE FROM bt_position_record WHERE task_id=?")) {
-                ps.setLong(1, taskId); ps.executeUpdate();
+                ps.setLong(1, taskId);
+                ps.executeUpdate();
             }
         } catch (Exception e) {
             throw new IllegalStateException("删除 TOP 明细失败: " + e.getMessage(), e);
