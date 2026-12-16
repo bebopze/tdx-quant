@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动下单 · 设计原型</title>
+    <style>
+        :root {
+            --bg: #f3f6fb;
+            --panel: #fff;
+            --panel2: #f7f9fc;
+            --text: #17233a;
+            --muted: #667085;
+            --border: #e1e8f0;
+            --accent: #2563eb;
+            --good: #0b7a53;
+            --warn: #a66a00;
+            --bad: #b42318;
+            --info: #1f6feb;
+            --mono: ui-monospace, SFMono-Regular, Menlo, monospace
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+        }
+
+        .wrap {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 18px
+        }
+
+        .top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 9px
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #0ea5e9);
+            color: #fff;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .brand b {
+            display: block
+        }
+
+        .brand small {
+            color: var(--muted)
+        }
+
+        .prototype {
+            background: #fff1f0;
+            border: 1px solid #f2a7a0;
+            color: #b42318;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 14px
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px
+        }
+
+        .tab {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--muted)
+        }
+
+        .tab.on {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: #eef5ff
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 12px
+        }
+
+        .hd {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .hd b {
+            font-size: 14px
+        }
+
+        .bd {
+            padding: 14px
+        }
+
+        .grid2 {
+            display: grid;
+            grid-template-columns:1.25fr 1fr;
+            gap: 12px
+        }
+
+        .grid3 {
+            display: grid;
+            grid-template-columns:repeat(3, minmax(0, 1fr));
+            gap: 10px
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center
+        }
+
+        .sp {
+            flex: 1
+        }
+
+        .btn {
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text);
+            border-radius: 7px;
+            padding: 7px 11px;
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff
+        }
+
+        .btn.danger {
+            color: var(--bad);
+            border-color: #f2a7a0
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: not-allowed
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--panel2)
+        }
+
+        .chip.live {
+            background: #fff1f0;
+            border-color: #f2a7a0;
+            color: var(--bad)
+        }
+
+        .chip.dry {
+            background: #eef5ff;
+            border-color: #9fc1f7;
+            color: var(--info)
+        }
+
+        .chip.on {
+            background: #ecfdf3;
+            border-color: #93d7b8;
+            color: var(--good)
+        }
+
+        .chip.paused {
+            background: #fff8e6;
+            border-color: #e6bd68;
+            color: var(--warn)
+        }
+
+        .plan {
+            display: grid;
+            grid-template-columns:1.5fr 1fr;
+            gap: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px
+        }
+
+        .plan h3 {
+            margin: 0 0 4px;
+            font-size: 14px
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .small {
+            font-size: 11px
+        }
+
+        .plan .left, .plan .right {
+            min-width: 0
+        }
+
+        .kv {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 4px 0;
+            font-size: 12px
+        }
+
+        .kv span {
+            color: var(--muted)
+        }
+
+        .kv b {
+            font-family: var(--mono)
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--muted)
+        }
+
+        .field input, .field select {
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 8px;
+            background: #fff;
+            color: var(--text);
+            font: inherit
+        }
+
+        .field input:focus, .field select:focus {
+            outline: 2px solid #bfdbfe;
+            border-color: var(--accent)
+        }
+
+        .alert {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-size: 12px;
+            line-height: 1.7;
+            background: var(--panel2);
+            margin: 9px 0
+        }
+
+        .alert.warn {
+            border-color: #e6bd68;
+            background: #fff8e6
+        }
+
+        .alert.bad {
+            border-color: #f2a7a0;
+            background: #fff1f0
+        }
+
+        .alert.good {
+            border-color: #7bd3b2;
+            background: #ecfdf3
+        }
+
+        .tabs2 {
+            display: flex;
+            gap: 6px;
+            margin: 10px 0;
+            flex-wrap: wrap
+        }
+
+        .t2 {
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 6px 10px;
+            cursor: pointer;
+            background: #fff;
+            font-size: 12px
+        }
+
+        .t2.on {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: #eef5ff
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px
+        }
+
+        .table th, .table td {
+            padding: 8px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            white-space: nowrap
+        }
+
+        .table th {
+            color: var(--muted);
+            font-size: 11px;
+            background: var(--panel2)
+        }
+
+        .table td.num {
+            text-align: right;
+            font-family: var(--mono)
+        }
+
+        .table td.wrapcell {
+            white-space: normal;
+            max-width: 350px
+        }
+
+        .timeline {
+            border-left: 2px solid var(--border);
+            margin-left: 8px;
+            padding-left: 16px
+        }
+
+        .tl {
+            position: relative;
+            margin-bottom: 10px
+        }
+
+        .tl:before {
+            content: "";
+            position: absolute;
+            left: -23px;
+            top: 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent)
+        }
+
+        .tl.fail:before {
+            background: var(--bad)
+        }
+
+        .tl.ok:before {
+            background: var(--good)
+        }
+
+        .tl .t {
+            font-family: var(--mono);
+            color: var(--muted);
+            font-size: 11px
+        }
+
+        .tl .m {
+            font-weight: 700
+        }
+
+        .tl .d {
+            color: var(--muted);
+            font-size: 11px
+        }
+
+        .status {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            font-weight: 700;
+            font-size: 12px
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #9aa8bb
+        }
+
+        .dot.good {
+            background: var(--good)
+        }
+
+        .dot.warn {
+            background: var(--warn)
+        }
+
+        .dot.bad {
+            background: var(--bad)
+        }
+
+        .hide {
+            display: none
+        }
+
+        .proto-foot {
+            color: var(--muted);
+            font-size: 11px;
+            margin-top: 10px
+        }
+
+        @media (max-width: 900px) {
+            .grid2, .plan {
+                grid-template-columns:1fr
+            }
+
+            .grid3 {
+                grid-template-columns:1fr 1fr
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <div class="brand">
+            <div class="logo">AO</div>
+            <div><b>自动下单中心</b><small>STOCK / OPTION · 企业级定时交易</small></div>
+        </div>
+        <span class="sp"></span>
+        <button class="btn" disabled>全局 Kill Switch</button>
+        <button class="btn primary">＋ 新建计划</button>
+    </div>
+    <div class="prototype">设计原型 · 仅 UI / 流程演示 · 不调用任何真实下单接口 · 所有订单为示例数据</div>
+    <div class="tabs">
+        <button class="tab on" data-tab="plans">计划中心</button>
+        <button class="tab" data-tab="create">新建计划</button>
+        <button class="tab" data-tab="job">执行监控</button>
+    </div>
+
+    <section id="tab-plans">
+        <div class="alert warn"><b>默认安全策略：</b>新计划默认 DRY_RUN；LIVE 需要二次确认。09:00 为触发准备时间，默认 09:30
+            提交，避免盘前返回 <code>CODE:12293 当前非交易时段</code>。
+        </div>
+        <div class="plan">
+            <div class="left">
+                <h3>股票持仓自动卖出-每日 <span class="chip on">ENABLED</span> <span class="chip dry">DRY_RUN</span>
+                </h3>
+                <div class="small muted">股票信用账户 · 卖出 · 全部持仓可用数量 · 每日</div>
+                <div class="kv"><span>下次触发</span><b>2026-12-17 09:00:00</b></div>
+                <div class="kv"><span>提交计划</span><b>09:30:00（连续竞价）</b></div>
+                <div class="kv"><span>最近执行</span><b>2026-12-16 09:00 · 0 笔（DRY_RUN）</b></div>
+            </div>
+            <div class="right">
+                <div class="kv"><span>卖出比例</span><b>100%</b></div>
+                <div class="kv"><span>价格策略</span><b>对手价限价</b></div>
+                <div class="kv"><span>单日上限</span><b>50 笔 / ¥100,000</b></div>
+                <div class="row" style="margin-top:8px">
+                    <button class="btn">预演</button>
+                    <button class="btn">查看</button>
+                    <button class="btn danger">暂停</button>
+                </div>
+            </div>
+        </div>
+        <div class="plan">
+            <div class="left">
+                <h3>期权权利仓自动卖出-每日 <span class="chip paused">PAUSED</span> <span class="chip live">LIVE</span>
+                </h3>
+                <div class="small muted">期权账户 · 卖出平仓（仅权利仓）· 排除义务仓 · 每日</div>
+                <div class="kv"><span>下次触发</span><b>—（已暂停）</b></div>
+                <div class="kv"><span>最近执行</span><b>2026-12-16 09:00 · 3 笔 · 1 失败</b></div>
+                <div class="alert bad" style="margin:6px 0 0">最近失败：CODE:12293 当前非交易时段 · 已熔断，等待人工确认
+                </div>
+            </div>
+            <div class="right">
+                <div class="kv"><span>卖出范围</span><b>权利仓</b></div>
+                <div class="kv"><span>最小卖出</span><b>1 张</b></div>
+                <div class="kv"><span>失败熔断</span><b>连续 1 次</b></div>
+                <div class="row" style="margin-top:8px">
+                    <button class="btn">预演</button>
+                    <button class="btn">恢复</button>
+                    <button class="btn">查看</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-create" class="hide">
+        <div class="card">
+            <div class="hd"><b>01 · 基本信息</b><span class="chip">步骤 1/4</span></div>
+            <div class="bd grid3">
+                <label class="field">计划名称<input value="股票持仓自动卖出-每日"></label>
+                <label class="field">资产类型<select>
+                    <option>股票</option>
+                    <option>期权</option>
+                </select></label>
+                <label class="field">交易方向<select>
+                    <option>卖出</option>
+                    <option>买入</option>
+                </select></label>
+                <label class="field">账户类型<select>
+                    <option>股票信用账户</option>
+                    <option>期权账户</option>
+                </select></label>
+                <label class="field">运行模式<select>
+                    <option>DRY_RUN（预演）</option>
+                    <option>LIVE（真实）</option>
+                </select></label>
+                <label class="field">交易类型<select>
+                    <option>担保卖出（3）</option>
+                    <option>融资买入（1）</option>
+                    <option>担保买入（2）</option>
+                </select></label>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>02 · 定时触发</b><span class="chip dry">默认 09:00</span></div>
+            <div class="bd">
+                <div class="grid3">
+                    <label class="field">调度方式<select>
+                        <option>每日</option>
+                        <option>Cron（5 段）</option>
+                    </select></label>
+                    <label class="field">触发时间<input type="time" value="09:00"></label>
+                    <label class="field">执行策略<select>
+                        <option>09:00 准备，09:30 提交（推荐）</option>
+                        <option>到达时间直接提交</option>
+                        <option>集合竞价提交</option>
+                    </select></label>
+                    <label class="field">提交时间<input type="time" value="09:30"></label>
+                    <label class="field">时区<select>
+                        <option>Asia/Shanghai</option>
+                    </select></label>
+                    <label class="field">Misfire<select>
+                        <option>跳过（不补单）</option>
+                        <option>等待下一次</option>
+                    </select></label>
+                </div>
+                <div class="alert good">下一次运行预览：2026-12-17 09:00 准备 → 09:30 提交；2026-12-18 09:00 准备 → 09:30
+                    提交；非交易日自动 SKIPPED。
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>03 · 下单方式</b><span class="chip dry">多种方式</span></div>
+            <div class="bd">
+                <div class="grid3">
+                    <label class="field">下单方式<select>
+                        <option>固定价格</option>
+                        <option>快捷分档</option>
+                        <option>网格交易</option>
+                    </select></label>
+                    <label class="field">价格模式<select>
+                        <option>固定价</option>
+                        <option>昨收价</option>
+                        <option>实时买一/卖一</option>
+                    </select></label>
+                    <label class="field">验证方式<select>
+                        <option>当日委托列表验证（推荐）</option>
+                    </select></label>
+                </div>
+                <div class="alert">快捷分档：复用 /quick/quickOption 的档位算法，但自动任务改用 bs 逐档下单并收集每档委托号；固定价：单笔
+                    bs；网格：价格触发状态机（后续阶段）。
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>03B · 网格交易（参考东方财富 APP）</b><span class="chip dry">条件单 · 持续监控</span></div>
+            <div class="bd">
+                <div class="alert">网格不是 09:00 一次性下单，而是有效期内、监控时段内按 level-1
+                    行情触发；触发不等于委托成功，更不保证成交。以下为产品设计示例，不是实际默认值。
+                </div>
+                <div class="grid3">
+                    <label class="field">标的 / 期权合约（示例）<input value="159516 半导体设备ETF国泰"></label>
+                    <label class="field">初始基准价<input value="0.532"></label>
+                    <label class="field">涨跌类型<select>
+                        <option>按百分比</option>
+                    </select></label>
+                    <label class="field">股价每涨（卖出）<input value="+50.00%"></label>
+                    <label class="field">股价每跌（买入）<input value="-10.00%"></label>
+                    <label class="field">卖出委托价<select>
+                        <option>即时买五价</option>
+                    </select></label>
+                    <label class="field">买入委托价<select>
+                        <option>即时卖五价</option>
+                    </select></label>
+                    <label class="field">买入方式<select>
+                        <option>融资-担保买入（优先融资）</option>
+                        <option>担保-融资买入（优先担保）</option>
+                        <option>融资买入（仅融资）</option>
+                        <option>担保买入（仅担保）</option>
+                    </select></label>
+                    <label class="field">卖出方式<select>
+                        <option>担保卖出</option>
+                    </select></label>
+                    <label class="field">卖出数量 / 买入数量<input value="100 / 100"></label>
+                    <label class="field">有效期限<input value="2026-12-16 ~ 2027-01-16"></label>
+                    <label class="field">价格区间<input value="下限 / 上限（选填）"></label>
+                    <label class="field">持仓区间<input value="最小持仓 / 最大持仓（选填）"></label>
+                    <label class="field">监控时段<input value="周一至周五 09:30 ~ 15:00"></label>
+                    <label class="field">倍数委托<select>
+                        <option>开启：跨越 N 格按 N 倍数量</option>
+                        <option>关闭</option>
+                    </select></label>
+                    <label class="field">委托数量优化<select>
+                        <option>开启：不足时按最大可买/可卖</option>
+                        <option>关闭</option>
+                    </select></label>
+                </div>
+                <div class="alert">价格区间：高出上限卖出休眠、低于下限买入休眠；持仓区间：持仓 + 在途买入 > 最大持仓 →
+                    买入休眠，持仓 - 在途卖出 < 最小持仓 → 卖出休眠；回到最新基准价可自动解除休眠（口径需确认）。
+                </div>
+                <div class="alert good"><b>买入方式：</b>融资-担保（优先融资）、担保-融资（优先担保）、仅融资、仅担保四个选项；卖出固定担保卖出。拆单时先提交第一优先级，再提交第二优先级；第一笔超时/UNKNOWN
+                    时禁止直接补第二笔，必须先查当日委托。融资余额按 marginavl，担保余额按 avalmoney；acreditavl
+                    剩余额度不计入可买资金。
+                </div>
+                <div class="alert good"><b>已确认口径：</b>同时支持股票/ETF、ETF期权（期权按合约权利金监控，仅权利仓、单合约、不展期）；基准价在触发时更新（不等待成交）；网格成功
+                    = 触发 + B/S 委托提交成功并在当日委托核对，**与是否成交无关**；同一标的多网格允许；监控窗口
+                    09:30~15:00，叠加午间休市。
+                </div>
+                <div class="alert warn">风控提示：有效期内可能触发多笔委托；同一标的多个条件单、智能
+                    T、人工委托可能突破持仓区间；应用必须持久化基准价、网格状态、在途数量和触发去重。
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>04 · 卖出规则</b></div>
+            <div class="bd grid3">
+                <label class="field">卖出范围<select>
+                    <option>全部可用持仓</option>
+                    <option>指定标的</option>
+                </select></label>
+                <label class="field">卖出比例 %<input value="100"></label>
+                <label class="field">最小卖出数量<input value="0"></label>
+                <label class="field">价格策略<select>
+                    <option>对手价限价</option>
+                    <option>最新价限价</option>
+                    <option>昨收价限价</option>
+                </select></label>
+                <label class="field">最大价格偏离 %<input value="2"></label>
+                <label class="field">期权范围<select>
+                    <option>仅权利仓</option>
+                    <option>全部（需另行定义义务仓）</option>
+                </select></label>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>05 · 风控与启用</b></div>
+            <div class="bd">
+                <div class="grid3">
+                    <label class="field">单日最大订单数<input value="50"></label>
+                    <label class="field">单日最大金额<input value="100000"></label>
+                    <label class="field">连续失败熔断<input value="3"></label>
+                </div>
+                <div class="alert bad">LIVE 模式将向真实券商下单。必须先完成 DRY_RUN 验证、二次确认，并设置账户/金额上限。
+                </div>
+                <div class="row">
+                    <button class="btn">保存草稿</button>
+                    <button class="btn">预演</button>
+                    <button class="btn primary">保存并启用</button>
+                    <button class="btn danger">切换到 LIVE（需确认）</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-job" class="hide">
+        <div class="card">
+            <div class="hd"><b>Job #AO-20261217-0001</b><span class="chip on">WAITING_SESSION</span><span
+                    class="chip dry">DRY_RUN</span></div>
+            <div class="bd">
+                <div class="row"><span class="status"><span class="dot good"></span>计划已触发</span><span
+                        class="sp"></span><span class="muted small">计划：股票持仓自动卖出-每日 · 触发 09:00:00 · 提交计划 09:30:00</span>
+                </div>
+                <div class="alert warn">当前 09:00:02，尚未到连续竞价。订单已准备，不会提交；09:30 自动进入
+                    VALIDATING/SUBMITTING。若到 09:30 仍非交易时段则 SKIPPED，不调用券商。
+                </div>
+            </div>
+        </div>
+        <div class="grid2">
+            <div class="card">
+                <div class="hd"><b>执行时间线</b></div>
+                <div class="bd">
+                    <div class="timeline">
+                        <div class="tl ok">
+                            <div class="t">09:00:00</div>
+                            <div class="m">SCHEDULED</div>
+                            <div class="d">交易日校验通过，创建 occurrence</div>
+                        </div>
+                        <div class="tl ok">
+                            <div class="t">09:00:01</div>
+                            <div class="m">POSITION_SNAPSHOT</div>
+                            <div class="d">股票可用持仓 31 只；期权权利仓 2 只</div>
+                        </div>
+                        <div class="tl">
+                            <div class="t">09:00:02</div>
+                            <div class="m">WAITING_SESSION</div>
+                            <div class="d">等待 09:30 连续竞价</div>
+                        </div>
+                        <div class="tl">
+                            <div class="t">09:30:00</div>
+                            <div class="m">ORDER_PREPARED</div>
+                            <div class="d">生成 31 笔订单预案</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="hd"><b>持仓快照</b></div>
+                <div class="bd">
+                    <div class="kv"><span>股票可用持仓</span><b>31 只</b></div>
+                    <div class="kv"><span>期权权利仓</span><b>2 只</b></div>
+                    <div class="kv"><span>义务仓</span><b>0 只</b></div>
+                    <div class="kv"><span>可用数量为 0</span><b>3 只（跳过）</b></div>
+                    <div class="alert">持仓在提交前会再次读取；最终数量以 broker 最新可用数量为准。</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>网格条件状态（示例）</b><span class="chip paused">SLEEP_PRICE_HIGH</span></div>
+            <div class="bd grid3">
+                <div class="kv"><span>当前基准价</span><b>0.532</b></div>
+                <div class="kv"><span>最新价</span><b>0.584</b></div>
+                <div class="kv"><span>网格状态</span><b>卖出休眠 / 买入监控</b></div>
+                <div class="kv"><span>持仓 / 在途</span><b>38,800 / 0</b></div>
+                <div class="kv"><span>最近触发</span><b>—</b></div>
+                <div class="kv"><span>有效期</span><b>2027-01-16</b></div>
+                <div class="kv"><span>网格成功</span><b>触发 + 提交核对</b></div>
+                <div class="kv"><span>成交状态</span><b>不影响成功</b></div>
+                <div class="kv"><span>基准价更新</span><b>触发时（不等成交）</b></div>
+                <div class="kv"><span>融资余额 marginavl</span><b>0.00（示例）</b></div>
+                <div class="kv"><span>担保余额 avalmoney</span><b>791.60（示例）</b></div>
+                <div class="kv"><span>剩余额度 acreditavl</span><b>不计入可买资金</b></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>订单项</b></div>
+            <div class="bd" style="overflow:auto">
+                <table class="table">
+                    <thead>
+                    <tr>
+                        <th>标的</th>
+                        <th>方向/类型</th>
+                        <th>可用</th>
+                        <th>计划卖出</th>
+                        <th>价格</th>
+                        <th>订单号</th>
+                        <th>状态</th>
+                        <th>错误</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td>600000 浦发银行</td>
+                        <td>卖出</td>
+                        <td class="num">1,000</td>
+                        <td class="num">1,000</td>
+                        <td class="num">8.92</td>
+                        <td>—</td>
+                        <td>PENDING</td>
+                        <td>—</td>
+                    </tr>
+                    <tr>
+                        <td>510050 50ETF</td>
+                        <td>卖出</td>
+                        <td class="num">2,000</td>
+                        <td class="num">2,000</td>
+                        <td class="num">2.781</td>
+                        <td>—</td>
+                        <td>PENDING</td>
+                        <td>—</td>
+                    </tr>
+                    <tr>
+                        <td>10012981 科创50购1月1700</td>
+                        <td>SELL_CLOSE（权利仓）</td>
+                        <td class="num">5</td>
+                        <td class="num">5</td>
+                        <td class="num">0.0176</td>
+                        <td>—</td>
+                        <td>PENDING</td>
+                        <td>—</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>成交验证：当日委托列表</b><span class="chip on">VERIFIED 3 / 3</span></div>
+            <div class="bd">
+                <div class="alert good">下单成功不等于成交成功。每笔 submit 后必须查询当日委托列表，按委托编号 + 合约 + 方向
+                    + 数量 + 时间匹配；未匹配不得标记成功，也不得自动重试 submit。
+                </div>
+                <table class="table">
+                    <thead>
+                    <tr>
+                        <th>订单项</th>
+                        <th>提交返回</th>
+                        <th>当日委托列表</th>
+                        <th>验证结果</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td>10012981 SELL_CLOSE</td>
+                        <td>Wtbh/Htxh 已回填</td>
+                        <td>已报</td>
+                        <td style="color:var(--good);font-weight:700">VERIFIED</td>
+                    </tr>
+                    <tr>
+                        <td>10012964 SELL_CLOSE</td>
+                        <td>Wtbh/Htxh 已回填</td>
+                        <td>已报</td>
+                        <td style="color:var(--good);font-weight:700">VERIFIED</td>
+                    </tr>
+                    <tr>
+                        <td>510050 SELL</td>
+                        <td>Wtbh/Htxh 已回填</td>
+                        <td>已报</td>
+                        <td style="color:var(--good);font-weight:700">VERIFIED</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <div class="proto-foot">原型说明：本页面没有任何 fetch/XHR，不接券商接口；正式实现前请确认账户类型、09:00/09:30
+        语义、卖出范围、LIVE 权限和风控上限。
+    </div>
+</div>
+<script>
+    document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === btn));
+        ['plans', 'create', 'job'].forEach(id => document.getElementById('tab-' + id).classList.toggle('hide', id !== btn.dataset.tab));
+    });
+</script>
+</body>
+</html>

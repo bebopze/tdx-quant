@@ -640,7 +640,7 @@
       <div class="card"><div class="card-hd"><b>查询与分页</b><span class="sp"></span>
         <button class="btn" id="resRefresh">刷新</button></div><div class="card-bd">
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
-          <input id="resKeyword" placeholder="条件关键词，如 RPS、MA20、口袋支点" style="min-width:210px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+          <input id="resKeyword" placeholder="B 条件 / 完整策略串，如 MA20 或 C_MA5_偏离率<3,XZZB,..." style="min-width:210px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
           <input id="resBatch" type="number" placeholder="批次" style="width:90px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
           <select id="resStatus" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px"><option value="">全部状态</option><option value="1">进行中</option><option value="2">完成</option><option value="3">待更新</option></select>
           <select id="resFail" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px"><option value="">全部</option><option value="1">已淘汰</option><option value="0">未淘汰</option></select>
@@ -654,6 +654,7 @@
           <label class="field" style="margin:0;min-width:100px"><span>每页</span><select id="resSize"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
         </div>
         <div class="v3-meta"><span>总组合 <b id="resTotal">—</b></span><span>页 <b id="resPage">—</b></span><span>每页 <b id="resSizeLabel">—</b></span><span class="hint" id="resHint"></span></div>
+        <div id="resMessage" class="alert bad" style="display:none;margin:8px 0"></div>
         <div class="tbl-wrap"><table class="sortable-table"><thead><tr>${COLS.map(([k, l]) => `<th class="${NUM.has(k) ? 'num' : ''}">${l}</th>`).join('')}</tr></thead><tbody id="resBody"><tr><td colspan="${COLS.length}" class="v3-empty">加载中…</td></tr></tbody></table></div>
         <div class="v3-actions">
           <button class="btn" id="resPrev">上一页</button>
@@ -752,6 +753,9 @@
                 $('#resNext').disabled = page >= totalPages;
                 $('#resDir').textContent = asc ? '升序' : '降序';
                 $('#resSort').value = sort;
+                const msg = d.message;
+                $('#resMessage').style.display = msg ? 'block' : 'none';
+                $('#resMessage').textContent = msg || '';
                 updateSortHeaders();
             } catch (e) {
                 $('#resBody').innerHTML = `<tr><td colspan="${COLS.length}" class="v3-empty">加载失败：${esc(e.message || e)}</td></tr>`;

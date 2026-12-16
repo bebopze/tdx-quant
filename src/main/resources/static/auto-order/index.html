@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动下单中心</title>
+    <script src="../js/config.js"></script>
+    <style>
+        :root {
+            --bg: #f3f6fb;
+            --panel: #fff;
+            --panel2: #f7f9fc;
+            --text: #17233a;
+            --muted: #667085;
+            --border: #e1e8f0;
+            --accent: #2563eb;
+            --good: #0b7a53;
+            --warn: #a66a00;
+            --bad: #b42318;
+            --info: #1f6feb;
+            --mono: ui-monospace, SFMono-Regular, Menlo, monospace
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none
+        }
+
+        .wrap {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 16px
+        }
+
+        .top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 9px
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #0ea5e9);
+            color: #fff;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .brand b {
+            display: block
+        }
+
+        .brand small {
+            color: var(--muted)
+        }
+
+        .sp {
+            flex: 1
+        }
+
+        .btn {
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text);
+            border-radius: 7px;
+            padding: 7px 11px;
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff
+        }
+
+        .btn.danger {
+            color: var(--bad);
+            border-color: #f2a7a0
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: not-allowed
+        }
+
+        .btn.small {
+            padding: 5px 8px;
+            font-size: 12px
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--panel2)
+        }
+
+        .chip.live {
+            background: #fff1f0;
+            border-color: #f2a7a0;
+            color: var(--bad)
+        }
+
+        .chip.dry {
+            background: #eef5ff;
+            border-color: #9fc1f7;
+            color: var(--info)
+        }
+
+        .chip.on {
+            background: #ecfdf3;
+            border-color: #93d7b8;
+            color: var(--good)
+        }
+
+        .chip.paused {
+            background: #fff8e6;
+            border-color: #e6bd68;
+            color: var(--warn)
+        }
+
+        .chip.off {
+            color: var(--muted)
+        }
+
+        .chip.bad {
+            background: #fff1f0;
+            border-color: #f2a7a0;
+            color: var(--bad)
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin: 10px 0
+        }
+
+        .tab {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--muted)
+        }
+
+        .tab.on {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: #eef5ff
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 12px
+        }
+
+        .hd {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .hd b {
+            font-size: 14px
+        }
+
+        .bd {
+            padding: 14px
+        }
+
+        .alert {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-size: 12px;
+            line-height: 1.7;
+            background: var(--panel2);
+            margin: 8px 0
+        }
+
+        .alert.warn {
+            border-color: #e6bd68;
+            background: #fff8e6
+        }
+
+        .alert.bad {
+            border-color: #f2a7a0;
+            background: #fff1f0
+        }
+
+        .alert.good {
+            border-color: #93d7b8;
+            background: #ecfdf3
+        }
+
+        .plan {
+            display: grid;
+            grid-template-columns:1.5fr 1fr;
+            gap: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px
+        }
+
+        .plan h3 {
+            margin: 0 0 4px;
+            font-size: 14px
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .small {
+            font-size: 11px
+        }
+
+        .kv {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 4px 0;
+            font-size: 12px
+        }
+
+        .kv span {
+            color: var(--muted)
+        }
+
+        .kv b {
+            font-family: var(--mono);
+            font-weight: 600;
+            text-align: right;
+            word-break: break-all
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--muted)
+        }
+
+        .field input, .field select, .field textarea {
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 8px;
+            background: #fff;
+            color: var(--text);
+            font: inherit
+        }
+
+        .field textarea {
+            min-height: 70px
+        }
+
+        .field input:focus, .field select:focus {
+            outline: 2px solid #bfdbfe;
+            border-color: var(--accent)
+        }
+
+        .grid2 {
+            display: grid;
+            grid-template-columns:1fr 1fr;
+            gap: 10px
+        }
+
+        .grid3 {
+            display: grid;
+            grid-template-columns:repeat(3, minmax(0, 1fr));
+            gap: 10px
+        }
+
+        .grid4 {
+            display: grid;
+            grid-template-columns:repeat(4, minmax(0, 1fr));
+            gap: 10px
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px
+        }
+
+        .table th, .table td {
+            padding: 7px 8px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: top
+        }
+
+        .table th {
+            color: var(--muted);
+            font-size: 11px;
+            background: var(--panel2);
+            white-space: nowrap
+        }
+
+        .table td.num {
+            text-align: right;
+            font-family: var(--mono)
+        }
+
+        .table td.wrapcell {
+            white-space: normal;
+            word-break: break-all;
+            max-width: 360px
+        }
+
+        .table input, .table select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 5px;
+            font: inherit
+        }
+
+        .timeline {
+            border-left: 2px solid var(--border);
+            margin-left: 8px;
+            padding-left: 16px
+        }
+
+        .tl {
+            position: relative;
+            margin-bottom: 9px
+        }
+
+        .tl:before {
+            content: "";
+            position: absolute;
+            left: -23px;
+            top: 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent)
+        }
+
+        .tl.fail:before {
+            background: var(--bad)
+        }
+
+        .tl.ok:before {
+            background: var(--good)
+        }
+
+        .tl .t {
+            font-family: var(--mono);
+            color: var(--muted);
+            font-size: 11px
+        }
+
+        .tl .m {
+            font-weight: 700
+        }
+
+        .tl .d {
+            color: var(--muted);
+            font-size: 11px
+        }
+
+        .hidden {
+            display: none
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            border: 1px solid var(--border);
+            background: var(--panel2)
+        }
+
+        .toast {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            max-width: 520px;
+            padding: 11px 14px;
+            border-radius: 9px;
+            background: #17233a;
+            color: #fff;
+            z-index: 99;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
+            white-space: pre-wrap
+        }
+
+        .toast.err {
+            background: #b42318
+        }
+
+        .toast.ok {
+            background: #0b7a53
+        }
+
+        .proto {
+            background: #fff8e6;
+            border: 1px solid #e6bd68;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 11px;
+            color: #7a4d00;
+            margin-bottom: 10px
+        }
+
+        details {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin: 8px 0
+        }
+
+        summary {
+            cursor: pointer;
+            font-weight: 700
+        }
+
+        .kill {
+            font-weight: 800
+        }
+
+        .kill.on {
+            color: var(--bad)
+        }
+
+        .kill.off {
+            color: var(--good)
+        }
+
+        @media (max-width: 1000px) {
+            .plan, .grid2 {
+                grid-template-columns:1fr
+            }
+
+            .grid3, .grid4 {
+                grid-template-columns:1fr 1fr
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <div class="brand">
+            <div class="logo">AO</div>
+            <div><b>自动下单中心</b><small>股票 / ETF / ETF 期权 · 企业级调度与审计</small></div>
+        </div>
+        <span class="sp"></span>
+        <span id="liveChip" class="chip off">LIVE：未开启</span>
+        <button id="killBtn" class="btn danger">Kill Switch</button>
+        <a class="btn" href="prototype.html" target="_blank">设计原型</a>
+    </div>
+    <div class="proto">生产页面 · 默认 DRY_RUN；LIVE 由服务端 <code>auto-order.live-enabled</code> 控制。所有订单提交后都会核对当日委托列表。
+    </div>
+    <div class="tabs">
+        <button class="tab on" data-tab="plans">计划中心</button>
+        <button class="tab" data-tab="editor">新建 / 编辑</button>
+        <button class="tab" data-tab="jobs">执行监控</button>
+    </div>
+
+    <section id="tab-plans">
+        <div class="card">
+            <div class="hd"><b>自动下单计划</b><span id="planCount" class="muted small"></span><span class="sp"></span>
+                <button class="btn small" id="reloadPlans">刷新</button>
+                <button class="btn primary small" id="newPlan">＋ 新建计划</button>
+            </div>
+            <div class="bd" id="planList">加载中…</div>
+        </div>
+        <div class="card">
+            <div class="hd"><b>控制说明</b></div>
+            <div class="bd small muted">Kill Switch 开启时调度器不会创建/提交任何新订单；等待中的 job 会被跳过。交易日历可在后端
+                <code>/api/auto-order/calendar</code> 维护。所有事件均可在计划/任务详情查看。
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-editor" class="hidden">
+        <div class="card">
+            <div class="hd"><b id="editorTitle">新建自动下单计划</b><span id="editorStatus"
+                                                                          class="chip off">DRAFT</span><span
+                    class="sp"></span>
+                <button class="btn small" id="resetForm">重置</button>
+            </div>
+            <div class="bd">
+                <div class="grid4">
+                    <label class="field">计划名称<input id="f-name" placeholder="例如 股票融资-担保买入网格"></label>
+                    <label class="field">资产类型<select id="f-asset">
+                        <option value="STOCK">股票 / ETF</option>
+                        <option value="OPTION">ETF 期权</option>
+                    </select></label>
+                    <label class="field">下单方式<select id="f-method">
+                        <option value="FIXED">固定价格</option>
+                        <option value="QUICK_TIER">快捷分档</option>
+                        <option value="GRID">网格交易</option>
+                    </select></label>
+                    <label class="field">运行模式<select id="f-mode">
+                        <option value="DRY_RUN">DRY_RUN（预演）</option>
+                        <option value="LIVE">LIVE（真实）</option>
+                    </select></label>
+                </div>
+                <div class="grid4" id="rowBasic">
+                    <label class="field">交易方向<select id="f-side">
+                        <option value="SELL">卖出</option>
+                        <option value="BUY">买入</option>
+                    </select></label>
+                    <label class="field">账户类型<select id="f-account">
+                        <option value="STOCK_MARGIN">股票信用账户</option>
+                        <option value="OPTION">期权账户</option>
+                    </select></label>
+                    <label class="field">买入方式<select id="f-buymode">
+                        <option value="ZY_ONLY">担保买入（仅担保）</option>
+                        <option value="RZ_ZY_PRIORITY">融资-担保买入</option>
+                        <option value="ZY_RZ_PRIORITY">担保-融资买入</option>
+                        <option value="RZ_ONLY">融资买入（仅融资）</option>
+                    </select></label>
+                    <label class="field">生效开始<input id="f-effective-from" type="date"></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="scheduleCard">
+            <div class="hd"><b>定时触发</b></div>
+            <div class="bd">
+                <div class="grid4">
+                    <label class="field">调度类型<select id="f-schedule">
+                        <option value="DAILY">每日</option>
+                        <option value="CRON">Cron</option>
+                    </select></label>
+                    <label class="field">触发时间<input id="f-trigger" type="time" value="09:00"></label>
+                    <label class="field">执行策略<select id="f-policy">
+                        <option value="PREPARE_THEN_SUBMIT">09:00 准备，09:30 提交</option>
+                        <option value="SUBMIT_AT_TRIGGER">到达时间直接提交</option>
+                        <option value="CALL_AUCTION_SUBMIT">集合竞价提交</option>
+                    </select></label>
+                    <label class="field">执行时间<input id="f-exec" type="time" value="09:30"></label>
+                    <label class="field">Cron 表达式<input id="f-cron" placeholder="0 0 9 * * MON-FRI"></label>
+                    <label class="field">生效结束<input id="f-effective-to" type="date"></label>
+                    <label class="field">时区<input id="f-timezone" value="Asia/Shanghai"></label>
+                </div>
+                <div class="alert">默认 09:00 触发准备，09:30 提交；直接提交到非交易时段会被后端拦截/跳过并记录，不会变成券商废单。交易日历优先使用
+                    ao_trade_calendar，未维护时按工作日兜底。
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="fixedCard">
+            <div class="hd"><b>固定价格</b></div>
+            <div class="bd">
+                <div class="grid4">
+                    <label class="field">固定价格<input id="f-fixed-price" type="number" step="0.0001"></label>
+                    <label class="field">卖出范围<select id="f-sell-all">
+                        <option value="true">全部可用持仓</option>
+                        <option value="false">仅指定目标</option>
+                    </select></label>
+                    <label class="field">卖出比例 %<input id="f-sell-ratio" type="number" value="100" min="1" max="100"></label>
+                </div>
+                <div class="alert">卖出会实时读取股票信用账户持仓（stkavl）或期权权利仓（Hykysl）；股票/ETF
+                    买入按所选融资/担保模式拆单。
+                </div>
+                <div id="targetWrap">
+                    <div class="row"><b>目标列表</b><span
+                            class="small muted">固定价买入必填；固定价卖出仅在“仅指定目标”时使用</span><span
+                            class="sp"></span>
+                        <button class="btn small" id="addTarget">＋ 添加目标</button>
+                    </div>
+                    <table class="table" style="margin-top:8px">
+                        <thead>
+                        <tr>
+                            <th>代码 / 合约</th>
+                            <th>名称</th>
+                            <th>ETF 代码</th>
+                            <th>ETF 名称</th>
+                            <th>数量</th>
+                            <th>金额</th>
+                            <th>指定价</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="targetBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="quickCard">
+            <div class="hd"><b>快捷分档（ETF 期权）</b></div>
+            <div class="bd">
+                <div class="grid4">
+                    <label class="field">期权合约 hybh<input id="f-q-hybh"></label>
+                    <label class="field">标的 ETF 代码<input id="f-q-etf"></label>
+                    <label class="field">标的 ETF 名称<input id="f-q-etfname"></label>
+                    <label class="field">交易类型<select id="f-q-type">
+                        <option value="SELL_CLOSE">卖出平仓 SELL_CLOSE</option>
+                        <option value="BUY_OPEN">买入开仓 BUY_OPEN</option>
+                    </select></label>
+                    <label class="field">基准价类型<select id="f-q-base">
+                        <option value="1">昨收价</option>
+                        <option value="2">实时买一价</option>
+                    </select></label>
+                    <label class="field">价格间隔 %<input id="f-q-range" type="number" step="0.01"></label>
+                    <label class="field">档数<input id="f-q-levels" type="number" value="5"></label>
+                    <label class="field">每档金额<input id="f-q-amount" type="number" step="0.01"></label>
+                    <label class="field">包含第1档<select id="f-q-first">
+                        <option value="false">否</option>
+                        <option value="true">是</option>
+                    </select></label>
+                </div>
+                <div class="alert">快捷分档复用原 quickOption 的价格/每档金额算法，但自动任务逐档调用 bs
+                    并逐档核对当日委托，不调用带副作用的 GET 快捷接口。
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="gridCard">
+            <div class="hd"><b>网格交易（股票 / ETF / ETF 期权）</b></div>
+            <div class="bd">
+                <div class="grid4">
+                    <label class="field">标的代码 / 合约代码<input id="f-g-code"></label>
+                    <label class="field">名称<input id="f-g-name"></label>
+                    <label class="field">期权 hybh<input id="f-g-hybh"></label>
+                    <label class="field">ETF 代码<input id="f-g-etf"></label>
+                    <label class="field">ETF 名称<input id="f-g-etfname"></label>
+                    <label class="field">初始基准价<input id="f-g-base" type="number" step="0.0001"></label>
+                    <label class="field">每涨 % 卖出<input id="f-g-up" type="number" step="0.01"></label>
+                    <label class="field">每跌 % 买入<input id="f-g-down" type="number" step="0.01"></label>
+                    <label class="field">卖出数量<input id="f-g-sellqty" type="number"></label>
+                    <label class="field">买入数量<input id="f-g-buyqty" type="number"></label>
+                    <label class="field">卖出委托价<select id="f-g-sellmode">
+                        <option value="BID5">即时买五价</option>
+                        <option value="LAST">最新价</option>
+                        <option value="PREV_CLOSE">昨收价</option>
+                    </select></label>
+                    <label class="field">买入委托价<select id="f-g-buymode">
+                        <option value="ASK5">即时卖五价</option>
+                        <option value="LAST">最新价</option>
+                        <option value="PREV_CLOSE">昨收价</option>
+                    </select></label>
+                    <label class="field">价格下限<input id="f-g-pmin" type="number" step="0.0001"></label>
+                    <label class="field">价格上限<input id="f-g-pmax" type="number" step="0.0001"></label>
+                    <label class="field">最小持仓<input id="f-g-posmin" type="number"></label>
+                    <label class="field">最大持仓<input id="f-g-posmax" type="number"></label>
+                    <label class="field">倍数委托<select id="f-g-mult">
+                        <option value="true">开启（跨越 N 格按 N 倍）</option>
+                        <option value="false">关闭</option>
+                    </select></label>
+                    <label class="field">委托数量优化<select id="f-g-opt">
+                        <option value="true">开启（不足按最大可买/可卖）</option>
+                        <option value="false">关闭</option>
+                    </select></label>
+                    <label class="field">有效开始<input id="f-g-vfrom" type="date"></label>
+                    <label class="field">有效结束<input id="f-g-vto" type="date"></label>
+                    <label class="field">监控开始<input id="f-g-ms" type="time" value="09:30"></label>
+                    <label class="field">监控结束<input id="f-g-me" type="time" value="15:00"></label>
+                    <label class="field">监控周期（1-7 逗号）<input id="f-g-days" value="1,2,3,4,5"></label>
+                    <label class="field">单次最大跨越格数<input id="f-g-maxgrids" type="number" value="10"></label>
+                </div>
+                <div class="alert">网格成功 = 条件触发 + B/S 委托提交成功 +
+                    当日委托核对，不要求成交；基准价在触发成功时推进。融资/担保买入方式使用上方“买入方式”。
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="hd"><b>风控</b></div>
+            <div class="bd grid4">
+                <label class="field">单日最大买入金额<input id="f-r-maxbuy" type="number" step="0.01"></label>
+                <label class="field">单笔最大金额<input id="f-r-maxsingle" type="number" step="0.01"></label>
+                <label class="field">单日最大订单数<input id="f-r-maxday" type="number" value="500"></label>
+                <label class="field">单 job 最大订单数<input id="f-r-maxjob" type="number" value="100"></label>
+                <label class="field">最大价格偏离 %<input id="f-r-deviation" type="number" value="10"></label>
+                <label class="field">连续失败熔断<input id="f-r-failures" type="number" value="3"></label>
+                <label class="field">行情最大延迟 ms<input id="f-r-age" type="number" value="60000"></label>
+                <label class="field">数量不足自动缩减<select id="f-r-opt">
+                    <option value="true">是</option>
+                    <option value="false">否</option>
+                </select></label>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:12px">
+            <button class="btn primary" id="savePlan">保存</button>
+            <button class="btn" id="savePreview">保存并预演</button>
+            <button class="btn" id="saveEnable">保存并启用</button>
+            <span class="small muted">编辑运行中的计划会被拒绝；LIVE 启用还要求服务端开启 auto-order.live-enabled。</span>
+        </div>
+        <div class="card hidden" id="previewCard">
+            <div class="hd"><b>预演结果</b><span class="sp"></span>
+                <button class="btn small" id="closePreview">关闭</button>
+            </div>
+            <div class="bd" id="previewBox"></div>
+        </div>
+    </section>
+
+    <section id="tab-jobs" class="hidden">
+        <div class="card">
+            <div class="hd"><b>执行监控</b><span class="sp"></span>
+                <button class="btn small" id="reloadJobs">刷新</button>
+            </div>
+            <div class="bd" id="jobList">加载中…</div>
+        </div>
+        <div class="card hidden" id="jobDetailCard">
+            <div class="hd"><b id="jobTitle">任务详情</b><span id="jobStatus" class="chip off"></span><span
+                    class="sp"></span>
+                <button class="btn small" id="closeJob">关闭</button>
+            </div>
+            <div class="bd" id="jobDetail"></div>
+        </div>
+    </section>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script>
+    'use strict';
+    const API = (window.ApiUtils && ApiUtils.buildUrl('/api/auto-order')) || '/api/auto-order';
+    const qs = s => document.querySelector(s);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c]));
+    let plans = [], jobs = [], editingId = null, targets = [];
+    let toastTimer;
+
+    function toast(msg, kind) {
+        const el = qs('#toast');
+        el.textContent = msg;
+        el.className = 'toast ' + (kind || '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    async function api(path, options) {
+        const opt = Object.assign({headers: {'Accept': 'application/json'}, cache: 'no-store'}, options || {});
+        if (opt.body && typeof opt.body !== 'string') {
+            opt.headers['Content-Type'] = 'application/json';
+            opt.body = JSON.stringify(opt.body);
+        }
+        const r = await fetch(API + path, opt);
+        const text = await r.text();
+        let j;
+        try {
+            j = JSON.parse(text);
+        } catch (e) {
+            throw new Error('后端返回非JSON: ' + text.slice(0, 300));
+        }
+        if (!j.success) throw new Error(j.msg || '请求失败');
+        return j.data;
+    }
+
+    function tab(name) {
+        document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+        ['plans', 'editor', 'jobs'].forEach(x => qs('#tab-' + x).classList.toggle('hidden', x !== name));
+    }
+
+    document.querySelectorAll('.tab').forEach(x => x.onclick = () => tab(x.dataset.tab));
+
+    function money(v) {
+        return v == null ? '—' : Number(v).toFixed(2);
+    }
+
+    function statusChip(s) {
+        const cls = s === 'ENABLED' || s === 'COMPLETED' || s === 'VERIFIED' ? 'on' : (s === 'PAUSED' || s === 'WAITING_SESSION' ? 'paused' : (s === 'FAILED' || s === 'PARTIAL_FAILED' || s === 'REJECTED' || s === 'UNKNOWN' ? 'bad' : 'off'));
+        return '<span class="chip ' + cls + '">' + esc(s || '—') + '</span>';
+    }
+
+    function modeChip(m) {
+        return m === 'LIVE' ? '<span class="chip live">LIVE</span>' : '<span class="chip dry">DRY_RUN</span>';
+    }
+
+    function planMethodLabel(m) {
+        return m === 'GRID' ? '网格交易' : (m === 'QUICK_TIER' ? '快捷分档' : '固定价格');
+    }
+
+    async function loadControl() {
+        try {
+            const c = await api('/control');
+            qs('#liveChip').textContent = c.liveEnabled ? 'LIVE：已开启' : 'LIVE：未开启';
+            qs('#liveChip').className = 'chip ' + (c.liveEnabled ? 'live' : 'off');
+            const k = qs('#killBtn');
+            k.textContent = c.killSwitch ? 'Kill Switch：已开启' : 'Kill Switch：关闭';
+            k.className = 'btn ' + (c.killSwitch ? 'danger' : '');
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    async function loadPlans() {
+        const list = qs('#planList');
+        list.textContent = '加载中…';
+        try {
+            plans = await api('/plans');
+            qs('#planCount').textContent = '共 ' + plans.length + ' 条';
+            if (!plans.length) {
+                list.innerHTML = '<div class="alert">暂无计划，点击右上角“新建计划”。</div>';
+                return;
+            }
+            list.innerHTML = plans.map(p => {
+                const next = p.orderMethod === 'GRID' ? '网格有效期/监控窗口内持续监控' : (p.nextRunAt || '—');
+                const grid = p.orderMethod === 'GRID';
+                return '<div class="plan"><div><h3>' + esc(p.name) + ' ' + statusChip(p.status) + ' ' + modeChip(p.mode) + '</h3>' +
+                    '<div class="small muted">' + esc(p.assetType === 'OPTION' ? 'ETF期权' : '股票/ETF') + ' · ' + planMethodLabel(p.orderMethod) + ' · ' + (grid ? '双向网格' : (p.side === 'SELL' ? '卖出' : '买入')) + ' · ' + esc(p.accountType) + '</div>' +
+                    '<div class="kv"><span>下次运行</span><b>' + esc(next) + '</b></div>' +
+                    '<div class="kv"><span>执行策略</span><b>' + esc(p.executionPolicy || '—') + '</b></div></div><div>' +
+                    '<div class="kv"><span>融资/担保方式</span><b>' + esc(p.buyMode || '—') + '</b></div>' +
+                    '<div class="kv"><span>连续失败</span><b>' + esc(p.consecutiveFailures || 0) + '</b></div>' +
+                    '<div class="row" style="margin-top:8px"><button class="btn small" data-plan-preview="' + p.id + '">预演</button>' +
+                    '<button class="btn small" data-plan-edit="' + p.id + '">编辑</button>' +
+                    '<button class="btn small" data-plan-jobs="' + p.id + '">任务</button>' +
+                    (p.mode === 'DRY_RUN' && p.orderMethod !== 'GRID' ? '<button class="btn small" data-plan-runnow="' + p.id + '">干跑</button>' : '') +
+                    (p.status === 'ENABLED' ? '<button class="btn small" data-plan-pause="' + p.id + '">暂停</button>' : '<button class="btn small primary" data-plan-enable="' + p.id + '">启用</button>') +
+                    (p.status !== 'ENABLED' ? '<button class="btn small danger" data-plan-delete="' + p.id + '">删除</button>' : '') +
+                    '</div>' + (p.errorMessage ? '<div class="alert bad">' + esc(p.errorMessage) + '</div>' : '') + '</div></div>';
+            }).join('');
+            list.querySelectorAll('[data-plan-edit]').forEach(b => b.onclick = () => editPlan(Number(b.dataset.planEdit)));
+            list.querySelectorAll('[data-plan-enable]').forEach(b => b.onclick = () => planAction(Number(b.dataset.planEnable), 'enable'));
+            list.querySelectorAll('[data-plan-pause]').forEach(b => b.onclick = () => planAction(Number(b.dataset.planPause), 'pause'));
+            list.querySelectorAll('[data-plan-preview]').forEach(b => b.onclick = () => previewPlan(Number(b.dataset.planPreview)));
+            list.querySelectorAll('[data-plan-jobs]').forEach(b => b.onclick = () => {
+                tab('jobs');
+                loadJobs(Number(b.dataset.planJobs));
+            });
+            list.querySelectorAll('[data-plan-delete]').forEach(b => b.onclick = async () => {
+                if (!confirm('确认删除该计划？已有历史任务的计划不能删除。')) return;
+                try {
+                    await api('/plans/' + b.dataset.planDelete, {method: 'DELETE'});
+                    toast('已删除', 'ok');
+                    await loadPlans();
+                } catch (e) {
+                    toast(e.message, 'err');
+                }
+            });
+            list.querySelectorAll('[data-plan-runnow]').forEach(b => b.onclick = async () => {
+                try {
+                    const j = await api('/plans/' + b.dataset.planRunnow + '/run-now', {method: 'POST'});
+                    tab('jobs');
+                    await loadJobs();
+                    await showJob(j.id);
+                    toast('DRY_RUN 执行完成', 'ok');
+                } catch (e) {
+                    toast(e.message, 'err');
+                }
+            });
+        } catch (e) {
+            list.innerHTML = '<div class="alert bad">' + esc(e.message) + '</div>';
+            toast(e.message, 'err');
+        }
+    }
+
+    async function planAction(id, action) {
+        if (action === 'enable' && !confirm('确认启用该计划？DRY_RUN 不会真实下单；LIVE 需要服务端开启 live-enabled。')) return;
+        try {
+            await api('/plans/' + id + '/' + action, {method: 'POST'});
+            toast('操作成功', 'ok');
+            await loadPlans();
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    async function previewPlan(id) {
+        try {
+            const p = await api('/plans/' + id + '/preview', {method: 'POST'});
+            showPreview(p);
+            tab('editor');
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    function showPreview(p) {
+        qs('#previewCard').classList.remove('hidden');
+        const msgs = (p.messages || []).map(x => '<div class="alert">' + esc(x) + '</div>').join('');
+        const rows = (p.orders || []).map(o => '<tr><td>' + esc(o.code) + '</td><td>' + esc(o.name) + '</td><td>' + esc(o.side) + '</td><td>' + esc(o.financeType) + '</td><td class="num">' + esc(o.qty) + '</td><td class="num">' + esc(o.price) + '</td><td>' + esc(o.tradeType) + '</td></tr>').join('');
+        qs('#previewBox').innerHTML = '<div class="kv"><span>网格跨越</span><b>' + esc(p.gridsCrossed == null ? '—' : p.gridsCrossed) + '</b></div><div class="kv"><span>触发价 / 新基准价</span><b>' + esc(p.triggerPrice == null ? '—' : p.triggerPrice) + ' / ' + esc(p.baselineAfter == null ? '—' : p.baselineAfter) + '</b></div>' + msgs +
+            (rows ? '<table class="table"><thead><tr><th>代码</th><th>名称</th><th>方向</th><th>融资/担保</th><th>数量</th><th>价格</th><th>交易类型</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="alert">未生成订单</div>');
+    }
+
+    qs('#closePreview').onclick = () => qs('#previewCard').classList.add('hidden');
+
+    function setVal(id, v) {
+        const el = qs('#' + id);
+        if (!el) return;
+        el.value = v == null ? '' : v;
+    }
+
+    function num(id) {
+        const v = qs('#' + id).value.trim();
+        return v === '' ? null : Number(v);
+    }
+
+    function txt(id) {
+        return qs('#' + id).value.trim();
+    }
+
+    function resetForm() {
+        editingId = null;
+        qs('#editorTitle').textContent = '新建自动下单计划';
+        qs('#editorStatus').textContent = 'DRAFT';
+        qs('#editorStatus').className = 'chip off';
+        setVal('f-name', '');
+        setVal('f-asset', 'STOCK');
+        setVal('f-method', 'FIXED');
+        setVal('f-mode', 'DRY_RUN');
+        setVal('f-side', 'SELL');
+        setVal('f-account', 'STOCK_MARGIN');
+        setVal('f-buymode', 'ZY_ONLY');
+        setVal('f-schedule', 'DAILY');
+        setVal('f-trigger', '09:00');
+        setVal('f-policy', 'PREPARE_THEN_SUBMIT');
+        setVal('f-exec', '09:30');
+        setVal('f-cron', '');
+        setVal('f-timezone', 'Asia/Shanghai');
+        const now = new Date().toISOString().slice(0, 10);
+        const to = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+        setVal('f-effective-from', now);
+        setVal('f-effective-to', to);
+        setVal('f-fixed-price', '');
+        setVal('f-sell-all', 'true');
+        setVal('f-sell-ratio', '100');
+        setVal('f-q-hybh', '');
+        setVal('f-q-etf', '');
+        setVal('f-q-etfname', '');
+        setVal('f-q-type', 'SELL_CLOSE');
+        setVal('f-q-base', '1');
+        setVal('f-q-range', '');
+        setVal('f-q-levels', '5');
+        setVal('f-q-amount', '');
+        setVal('f-q-first', 'false');
+        setVal('f-g-code', '');
+        setVal('f-g-name', '');
+        setVal('f-g-hybh', '');
+        setVal('f-g-etf', '');
+        setVal('f-g-etfname', '');
+        setVal('f-g-base', '');
+        setVal('f-g-up', '');
+        setVal('f-g-down', '');
+        setVal('f-g-sellqty', '');
+        setVal('f-g-buyqty', '');
+        setVal('f-g-sellmode', 'BID5');
+        setVal('f-g-buymode', 'ASK5');
+        setVal('f-g-pmin', '');
+        setVal('f-g-pmax', '');
+        setVal('f-g-posmin', '');
+        setVal('f-g-posmax', '');
+        setVal('f-g-mult', 'true');
+        setVal('f-g-opt', 'true');
+        setVal('f-g-vfrom', now);
+        setVal('f-g-vto', to);
+        setVal('f-g-ms', '09:30');
+        setVal('f-g-me', '15:00');
+        setVal('f-g-days', '1,2,3,4,5');
+        setVal('f-g-maxgrids', '10');
+        setVal('f-r-maxbuy', '');
+        setVal('f-r-maxsingle', '');
+        setVal('f-r-maxday', '500');
+        setVal('f-r-maxjob', '100');
+        setVal('f-r-deviation', '10');
+        setVal('f-r-failures', '3');
+        setVal('f-r-age', '60000');
+        setVal('f-r-opt', 'true');
+        targets = [];
+        renderTargets();
+        qs('#previewCard').classList.add('hidden');
+        syncVisibility();
+    }
+
+    function syncVisibility() {
+        const method = txt('f-method'), asset = txt('f-asset'), side = txt('f-side');
+        qs('#fixedCard').classList.toggle('hidden', method !== 'FIXED');
+        qs('#quickCard').classList.toggle('hidden', method !== 'QUICK_TIER');
+        qs('#gridCard').classList.toggle('hidden', method !== 'GRID');
+        qs('#scheduleCard').classList.toggle('hidden', method === 'GRID');
+        qs('#f-side').disabled = method === 'GRID';
+        qs('#f-account').value = asset === 'OPTION' ? 'OPTION' : 'STOCK_MARGIN';
+        if (asset === 'OPTION' && method === 'QUICK_TIER') {
+            qs('#f-q-type').value = side === 'BUY' ? 'BUY_OPEN' : 'SELL_CLOSE';
+        }
+        qs('#targetWrap').classList.toggle('hidden', method !== 'FIXED');
+    }
+
+    ['f-method', 'f-asset', 'f-side'].forEach(id => qs('#' + id).onchange = syncVisibility);
+
+    function renderTargets() {
+        qs('#targetBody').innerHTML = targets.map((t, i) => '<tr>' + ['code', 'name', 'etfCode', 'etfName', 'qty', 'amount', 'price'].map(k => '<td><input data-t="' + i + '" data-k="' + k + '" value="' + esc(t[k] == null ? '' : t[k]) + '"></td>').join('') + '<td><button class="btn small danger" data-del-target="' + i + '">删</button></td></tr>').join('');
+        qs('#targetBody').querySelectorAll('input').forEach(inp => inp.oninput = () => {
+            const i = Number(inp.dataset.t), k = inp.dataset.k;
+            targets[i][k] = inp.value;
+        });
+        qs('#targetBody').querySelectorAll('[data-del-target]').forEach(b => b.onclick = () => {
+            targets.splice(Number(b.dataset.delTarget), 1);
+            renderTargets();
+        });
+    }
+
+    qs('#addTarget').onclick = () => {
+        targets.push({code: '', name: '', etfCode: '', etfName: '', qty: null, amount: null, price: null});
+        renderTargets();
+    };
+
+    function fillPlan(p) {
+        editingId = p.id;
+        qs('#editorTitle').textContent = '编辑计划 #' + p.id;
+        qs('#editorStatus').textContent = p.status;
+        qs('#editorStatus').className = 'chip ' + (p.status === 'ENABLED' ? 'on' : (p.status === 'PAUSED' ? 'paused' : 'off'));
+        setVal('f-name', p.name);
+        setVal('f-asset', p.assetType);
+        setVal('f-method', p.orderMethod);
+        setVal('f-mode', p.mode);
+        setVal('f-side', p.side === 'BOTH' ? 'SELL' : p.side);
+        setVal('f-account', p.accountType);
+        setVal('f-buymode', p.buyMode || 'ZY_ONLY');
+        setVal('f-schedule', p.scheduleType === 'NONE' ? 'DAILY' : p.scheduleType);
+        setVal('f-trigger', p.triggerTime || '09:00');
+        setVal('f-policy', p.executionPolicy);
+        setVal('f-exec', p.executionTime || '09:30');
+        setVal('f-cron', p.scheduleExpr || '');
+        setVal('f-timezone', p.timezone || 'Asia/Shanghai');
+        setVal('f-effective-from', p.effectiveFrom);
+        setVal('f-effective-to', p.effectiveTo);
+        const c = p.config || {};
+        const s = c.sell || {};
+        const q = c.quick || {};
+        const g = c.grid || {};
+        const r = c.risk || {};
+        setVal('f-fixed-price', c.fixedPrice);
+        setVal('f-sell-all', String(s.sellAll !== false));
+        setVal('f-sell-ratio', s.sellRatioPct == null ? 100 : s.sellRatioPct);
+        setVal('f-q-hybh', q.hybh);
+        setVal('f-q-etf', q.etfCode);
+        setVal('f-q-etfname', q.etfName);
+        setVal('f-q-type', q.optionTradeType || (p.side === 'BUY' ? 'BUY_OPEN' : 'SELL_CLOSE'));
+        setVal('f-q-base', q.basePriceType || 1);
+        setVal('f-q-range', q.priceRangePct);
+        setVal('f-q-levels', q.rangeTotal);
+        setVal('f-q-amount', q.amount);
+        setVal('f-q-first', String(!!q.includeFirstLevel));
+        setVal('f-g-code', g.code);
+        setVal('f-g-name', g.name);
+        setVal('f-g-hybh', g.hybh);
+        setVal('f-g-etf', g.etfCode);
+        setVal('f-g-etfname', g.etfName);
+        setVal('f-g-base', g.initialBaseline);
+        setVal('f-g-up', g.upPct);
+        setVal('f-g-down', g.downPct);
+        setVal('f-g-sellqty', g.sellQty);
+        setVal('f-g-buyqty', g.buyQty);
+        setVal('f-g-sellmode', g.sellPriceMode || 'BID5');
+        setVal('f-g-buymode', g.buyPriceMode || 'ASK5');
+        setVal('f-g-pmin', g.priceMin);
+        setVal('f-g-pmax', g.priceMax);
+        setVal('f-g-posmin', g.positionMin);
+        setVal('f-g-posmax', g.positionMax);
+        setVal('f-g-mult', String(g.multiplierEnabled !== false));
+        setVal('f-g-opt', String(g.qtyOptimize !== false));
+        setVal('f-g-vfrom', g.validFrom);
+        setVal('f-g-vto', g.validTo);
+        setVal('f-g-ms', g.monitorStart || '09:30');
+        setVal('f-g-me', g.monitorEnd || '15:00');
+        setVal('f-g-days', (g.monitorDays || [1, 2, 3, 4, 5]).join(','));
+        setVal('f-g-maxgrids', g.maxGridsPerTrigger || 10);
+        setVal('f-r-maxbuy', r.maxBuyAmount);
+        setVal('f-r-maxsingle', r.maxSingleOrderAmount);
+        setVal('f-r-maxday', r.maxOrdersPerDay);
+        setVal('f-r-maxjob', r.maxOrdersPerJob);
+        setVal('f-r-deviation', r.maxPriceDeviationPct);
+        setVal('f-r-failures', r.maxConsecutiveFailures);
+        setVal('f-r-age', r.minQuoteAgeMs);
+        setVal('f-r-opt', String(r.qtyOptimize !== false));
+        targets = (c.targets || []).map(t => Object.assign({}, t));
+        renderTargets();
+        qs('#previewCard').classList.add('hidden');
+        syncVisibility();
+    }
+
+    async function editPlan(id) {
+        try {
+            const p = await api('/plans/' + id);
+            fillPlan(p);
+            tab('editor');
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    function planPayload() {
+        const method = txt('f-method'), asset = txt('f-asset'), side = txt('f-side');
+        const days = txt('f-g-days').split(',').map(x => Number(x.trim())).filter(x => x >= 1 && x <= 7);
+        const p = {
+            name: txt('f-name'),
+            assetType: asset,
+            orderMethod: method,
+            mode: txt('f-mode'),
+            side: method === 'GRID' ? 'BOTH' : side,
+            accountType: txt('f-account'),
+            buyMode: txt('f-buymode'),
+            scheduleType: method === 'GRID' ? 'NONE' : txt('f-schedule'),
+            scheduleExpr: method === 'GRID' ? null : (txt('f-schedule') === 'CRON' ? txt('f-cron') : null),
+            timezone: txt('f-timezone'),
+            triggerTime: method === 'GRID' ? null : txt('f-trigger'),
+            executionPolicy: txt('f-policy'),
+            executionTime: method === 'GRID' ? null : txt('f-exec'),
+            effectiveFrom: txt('f-effective-from') || null,
+            effectiveTo: txt('f-effective-to') || null,
+            config: {
+                fixedPrice: num('f-fixed-price'),
+                targets: method === 'FIXED' ? targets.map(t => ({
+                    code: t.code || null,
+                    name: t.name || null,
+                    etfCode: t.etfCode || null,
+                    etfName: t.etfName || null,
+                    qty: t.qty === '' ? null : (t.qty == null ? null : Number(t.qty)),
+                    amount: t.amount === '' ? null : (t.amount == null ? null : Number(t.amount)),
+                    price: t.price === '' ? null : (t.price == null ? null : Number(t.price))
+                })) : [],
+                sell: {sellAll: txt('f-sell-all') === 'true', sellRatioPct: num('f-sell-ratio')},
+                quick: {
+                    hybh: txt('f-q-hybh') || null,
+                    etfCode: txt('f-q-etf') || null,
+                    etfName: txt('f-q-etfname') || null,
+                    basePriceType: num('f-q-base'),
+                    priceRangePct: num('f-q-range'),
+                    rangeTotal: num('f-q-levels'),
+                    amount: num('f-q-amount'),
+                    includeFirstLevel: txt('f-q-first') === 'true',
+                    optionTradeType: txt('f-q-type')
+                },
+                grid: {
+                    code: txt('f-g-code') || null,
+                    name: txt('f-g-name') || null,
+                    hybh: txt('f-g-hybh') || null,
+                    etfCode: txt('f-g-etf') || null,
+                    etfName: txt('f-g-etfname') || null,
+                    initialBaseline: num('f-g-base'),
+                    upPct: num('f-g-up'),
+                    downPct: num('f-g-down'),
+                    sellQty: num('f-g-sellqty'),
+                    buyQty: num('f-g-buyqty'),
+                    sellPriceMode: txt('f-g-sellmode'),
+                    buyPriceMode: txt('f-g-buymode'),
+                    priceMin: num('f-g-pmin'),
+                    priceMax: num('f-g-pmax'),
+                    positionMin: num('f-g-posmin'),
+                    positionMax: num('f-g-posmax'),
+                    multiplierEnabled: txt('f-g-mult') === 'true',
+                    qtyOptimize: txt('f-g-opt') === 'true',
+                    validFrom: txt('f-g-vfrom') || null,
+                    validTo: txt('f-g-vto') || null,
+                    monitorStart: txt('f-g-ms'),
+                    monitorEnd: txt('f-g-me'),
+                    monitorDays: days,
+                    maxGridsPerTrigger: num('f-g-maxgrids')
+                },
+                risk: {
+                    maxBuyAmount: num('f-r-maxbuy'),
+                    maxSingleOrderAmount: num('f-r-maxsingle'),
+                    maxOrdersPerDay: num('f-r-maxday'),
+                    maxOrdersPerJob: num('f-r-maxjob'),
+                    maxPriceDeviationPct: num('f-r-deviation'),
+                    maxConsecutiveFailures: num('f-r-failures'),
+                    minQuoteAgeMs: num('f-r-age'),
+                    qtyOptimize: txt('f-r-opt') === 'true'
+                }
+            }
+        };
+        if (method === 'GRID') {
+            p.side = 'BOTH';
+        }
+        return p;
+    }
+
+    async function savePlan(enable, preview) {
+        if (!txt('f-name')) {
+            toast('计划名称不能为空', 'err');
+            return;
+        }
+        try {
+            const payload = planPayload();
+            let p;
+            if (editingId) p = await api('/plans/' + editingId, {method: 'PUT', body: payload});
+            else p = await api('/plans', {method: 'POST', body: payload});
+            editingId = p.id;
+            fillPlan(p);
+            toast('已保存 #' + p.id, 'ok');
+            if (enable) {
+                await api('/plans/' + p.id + '/enable', {method: 'POST'});
+                toast('已启用', 'ok');
+                await loadPlans();
+            }
+            if (preview) {
+                const pv = await api('/plans/' + p.id + '/preview', {method: 'POST'});
+                showPreview(pv);
+            }
+            await loadPlans();
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    qs('#savePlan').onclick = () => savePlan(false, false);
+    qs('#savePreview').onclick = () => savePlan(false, true);
+    qs('#saveEnable').onclick = () => {
+        if (confirm('确认保存并启用？')) savePlan(true, false);
+    };
+    qs('#resetForm').onclick = resetForm;
+    qs('#newPlan').onclick = () => {
+        resetForm();
+        tab('editor');
+    };
+    qs('#reloadPlans').onclick = loadPlans;
+
+    async function loadJobs(planId) {
+        const box = qs('#jobList');
+        box.textContent = '加载中…';
+        try {
+            const path = '/jobs?limit=100' + (planId ? '&planId=' + planId : '');
+            jobs = await api(path);
+            if (!jobs.length) {
+                box.innerHTML = '<div class="alert">暂无任务。</div>';
+                return;
+            }
+            box.innerHTML = '<table class="table"><thead><tr><th>ID</th><th>计划</th><th>状态</th><th>模式</th><th>方式</th><th>方向</th><th>触发/执行</th><th>目标/已交</th><th></th></tr></thead><tbody>' +
+                jobs.map(j => '<tr><td>' + j.id + '</td><td>' + esc(j.planName) + '</td><td>' + statusChip(j.status) + '</td><td>' + modeChip(j.mode) + '</td><td>' + planMethodLabel(j.orderMethod) + '</td><td>' + esc(j.side) + '</td><td class="wrapcell small">' + esc(j.scheduledAt || '—') + '<br>' + esc(j.executeAt || '—') + '</td><td class="num">' + esc(j.targetQty == null ? '—' : j.targetQty) + ' / ' + esc(j.submittedQty == null ? 0 : j.submittedQty) + '</td><td><button class="btn small" data-job="' + j.id + '">查看</button></td></tr>').join('') + '</tbody></table>';
+            box.querySelectorAll('[data-job]').forEach(b => b.onclick = () => showJob(Number(b.dataset.job)));
+        } catch (e) {
+            box.innerHTML = '<div class="alert bad">' + esc(e.message) + '</div>';
+            toast(e.message, 'err');
+        }
+    }
+
+    async function showJob(id) {
+        try {
+            const j = await api('/jobs/' + id);
+            const ev = await api('/jobs/' + id + '/events');
+            qs('#jobDetailCard').classList.remove('hidden');
+            qs('#jobTitle').textContent = '任务 #' + j.id + ' · ' + j.planName;
+            qs('#jobStatus').textContent = j.status;
+            qs('#jobStatus').className = 'chip ' + (j.status === 'COMPLETED' ? 'on' : (j.status === 'FAILED' || j.status === 'PARTIAL_FAILED' ? 'bad' : (j.status === 'WAITING_SESSION' ? 'paused' : 'off')));
+            const items = (j.items || []).map(x => '<tr><td>' + esc(x.itemIndex) + '</td><td>' + esc(x.role) + '</td><td>' + esc(x.financeType) + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.side) + '</td><td class="num">' + esc(x.qty) + '</td><td class="num">' + esc(x.price) + '</td><td>' + esc(x.orderId || '—') + '</td><td>' + statusChip(x.status) + '</td><td class="wrapcell">' + esc(x.errorMessage || '') + '</td></tr>').join('');
+            const timeline = (ev || []).slice().reverse().map(e => '<div class="tl ' + (String(e.eventType).includes('FAIL') || String(e.eventType).includes('UNKNOWN') ? 'fail' : (String(e.eventType).includes('COMPLETED') || String(e.eventType).includes('VERIFIED') ? 'ok' : '')) + '"><div class="t">' + esc(e.eventTime) + '</div><div class="m">' + esc(e.eventType) + '</div><div class="d">' + esc(e.message || '') + (e.detail ? ' · ' + esc(e.detail) : '') + '</div></div>').join('');
+            qs('#jobDetail').innerHTML = '<div class="grid2"><div><div class="kv"><span>触发</span><b>' + esc(j.triggerType) + '</b></div><div class="kv"><span>触发时间</span><b>' + esc(j.scheduledAt || '—') + '</b></div><div class="kv"><span>执行时间</span><b>' + esc(j.executeAt || '—') + '</b></div><div class="kv"><span>基准价</span><b>' + esc(j.baselineBefore == null ? '—' : j.baselineBefore) + ' → ' + esc(j.baselineAfter == null ? '—' : j.baselineAfter) + '</b></div><div class="kv"><span>触发价</span><b>' + esc(j.triggerPrice == null ? '—' : j.triggerPrice) + '</b></div><div class="kv"><span>错误</span><b>' + esc(j.errorMessage || '—') + '</b></div></div><div><b>事件</b><div class="timeline" style="margin-top:8px">' + (timeline || '<span class="muted">暂无事件</span>') + '</div></div></div>' +
+                '<b>订单项</b><div style="overflow:auto"><table class="table"><thead><tr><th>#</th><th>角色</th><th>融资/担保</th><th>标的</th><th>名称</th><th>方向</th><th>数量</th><th>价格</th><th>委托号</th><th>状态</th><th>错误</th></tr></thead><tbody>' + (items || '<tr><td colspan="11" class="muted">无订单项</td></tr>') + '</tbody></table></div>';
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    }
+
+    qs('#closeJob').onclick = () => qs('#jobDetailCard').classList.add('hidden');
+    qs('#reloadJobs').onclick = () => loadJobs();
+    qs('#killBtn').onclick = async () => {
+        try {
+            const c = await api('/control');
+            const next = !c.killSwitch;
+            if (!confirm(next ? '开启 Kill Switch？将停止所有新自动下单。' : '关闭 Kill Switch？')) return;
+            await api('/control/kill-switch', {method: 'POST', body: {killSwitch: next}});
+            await loadControl();
+            toast('已更新 Kill Switch', 'ok');
+        } catch (e) {
+            toast(e.message, 'err');
+        }
+    };
+    window.addEventListener('load', async () => {
+        resetForm();
+        await loadControl();
+        await loadPlans();
+        await loadJobs();
+    });
+</script>
+</body>
+</html>

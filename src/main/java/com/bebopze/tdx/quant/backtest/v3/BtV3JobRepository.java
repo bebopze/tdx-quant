@@ -474,6 +474,11 @@ public class BtV3JobRepository {
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM bt_v3_combo_result r WHERE r.job_id=?");
         List<Object> args = new ArrayList<>();
         args.add(jobId);
+        List<Long> keywordIds = keywordComboIds(keyword);
+        if (keywordIds != null) {
+            comboIds = intersect(comboIds, keywordIds);
+            keyword = null;
+        }
         appendResultFilters(sql, args, keyword, minReturn, maxReturn, failFastFlag, comboIds);
         try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql.toString())) {
             bind(ps, args);
@@ -529,6 +534,11 @@ public class BtV3JobRepository {
                                                       + "FROM bt_v3_combo_result r" + join + " WHERE r.job_id=?");
         List<Object> args = new ArrayList<>();
         args.add(jobId);
+        List<Long> keywordIds = keywordComboIds(keyword);
+        if (keywordIds != null) {
+            comboIds = intersect(comboIds, keywordIds);
+            keyword = null;
+        }
         appendResultFilters(sql, args, keyword, minReturn, maxReturn, failFastFlag, comboIds);
         sql.append(" ORDER BY ").append(col).append(asc ? " ASC" : " DESC").append(" LIMIT ? OFFSET ?");
         args.add(size);
@@ -617,6 +627,39 @@ public class BtV3JobRepository {
             throw new IllegalStateException("查询 TOP 任务过滤条件失败: " + e.getMessage(), e);
         }
         return ids;
+    }
+
+    /**
+     * 多条件完整策略串优先转成少量 combo_id 白名单，避免 14.7m 行多重位图扫描。
+     * 无法确定唯一条件集合（模糊/多别名/结果过多）时返回 null，回退原 SQL 位图过滤。
+     */
+    private static List<Long> keywordComboIds(String keyword) {
+        if (keyword == null || keyword.isBlank()) return null;
+        String[] tokens = keyword.trim().split("[,，;；\\s]+");
+        long required = 0L;
+        int n = 0;
+        for (String token : tokens) {
+            if (token == null || token.isBlank()) continue;
+            String kw = token.toLowerCase();
+            long bits = 0L;
+            for (java.util.Map.Entry<String, Integer> e : BtV2CondV2.BUY_BIT.entrySet()) {
+                if (e.getKey().toLowerCase().contains(kw)) bits |= 1L << e.getValue();
+            }
+            if (bits == 0L) return List.of();
+            if (Long.bitCount(bits) != 1) return null;
+            required |= bits;
+            n++;
+        }
+        if (n == 0) return null;
+        return BtV3ComboSpace.comboIdsContaining(required, 5_000);
+    }
+
+    private static List<Long> intersect(List<Long> a, List<Long> b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        java.util.Set<Long> set = new java.util.HashSet<>(a);
+        set.retainAll(b);
+        return new ArrayList<>(set);
     }
 
     private static void appendResultFilters(StringBuilder sql, List<Object> args,
