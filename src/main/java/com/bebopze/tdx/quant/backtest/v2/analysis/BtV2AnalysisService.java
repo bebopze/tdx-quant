@@ -156,10 +156,10 @@ public class BtV2AnalysisService {
         dto.setPositionLimitPct(new double[n]);
         dto.setPosCount(new int[n]);
 
-        double nav = 1.0;
-        double capital = 100_0000;
         double marginNav = 1.0;
         double marginCapital = 100_0000;
+        double baseNav = 0;
+        double baseCapital = 0;
 
         for (int i = 0; i < n; i++) {
             BtDailyReturnDO e = list.get(i);
@@ -167,34 +167,46 @@ public class BtV2AnalysisService {
             double dr = e.getDailyReturn() == null ? 0 : e.getDailyReturn().doubleValue();
             double mdr = 0.0;
 
+            // 普通账户使用 bt_daily_return 持久化的 nav/capital 作为真值。
+            // 旧实现用 daily_return 重新复利，daily_return 只保留 4 位小数，
+            // 会造成最终净值/收益/回撤与 bt_task 汇总不一致（例如 8213：
+            // 5.2348 vs 5.2335、423.48% vs 423.35%）。
+            double storedNav = e.getNav() == null ? 1.0 : e.getNav().doubleValue();
+            double storedCapital = e.getCapital() == null || e.getCapital().doubleValue() == 0
+                    ? 1_000_000 : e.getCapital().doubleValue();
+            if (i == 0) {
+                baseNav = storedNav <= 0 ? 1.0 : storedNav;
+                baseCapital = storedCapital <= 0 ? 1_000_000 : storedCapital;
+            }
+
+            // 区间查询保持“区间首日 nav=1、capital=100万”的统计口径，
+            // 但使用持久化 nav/capital 的比例，而不是用四舍五入后的 daily_return 累乘。
+            double normalNav = storedNav / baseNav;
+            double normalCapital = 1_000_000 * storedCapital / baseCapital;
+
             if (i > 0) {
                 mdr = dr * MARGIN_RATIO;
-                nav *= (1 + dr);
-                capital *= (1 + dr);
                 marginNav *= (1 + mdr);
                 marginCapital *= (1 + mdr);
             }
 
-            double dbCapital = e.getCapital() == null || e.getCapital().doubleValue() == 0
-                    ? 1.0 : e.getCapital().doubleValue();
-
             dto.getTradeDate()[i] = e.getTradeDate().toString();
-            dto.getNav()[i] = round(nav, 4);
+            dto.getNav()[i] = round(normalNav, 4);
             dto.getMarginNav()[i] = round(marginNav, 4);
             dto.getDailyReturn()[i] = round(dr, 4);
             dto.getMarginDailyReturn()[i] = round(mdr, 4);
-            dto.getCapital()[i] = round(capital, 2);
-            dto.getMarketValue()[i] = round(capital * dv(e.getMarketValue()) / dbCapital, 2);
-            dto.getAvlCapital()[i] = round(capital * dv(e.getAvlCapital()) / dbCapital, 2);
-            dto.getBuyCapital()[i] = round(capital * dv(e.getBuyCapital()) / dbCapital, 2);
-            dto.getSellCapital()[i] = round(capital * dv(e.getSellCapital()) / dbCapital, 2);
+            dto.getCapital()[i] = round(normalCapital, 2);
+            dto.getMarketValue()[i] = round(normalCapital * dv(e.getMarketValue()) / storedCapital, 2);
+            dto.getAvlCapital()[i] = round(normalCapital * dv(e.getAvlCapital()) / storedCapital, 2);
+            dto.getBuyCapital()[i] = round(normalCapital * dv(e.getBuyCapital()) / storedCapital, 2);
+            dto.getSellCapital()[i] = round(normalCapital * dv(e.getSellCapital()) / storedCapital, 2);
             dto.getMarginCapital()[i] = round(marginCapital, 2);
-            dto.getMarginMarketValue()[i] = round(marginCapital * dv(e.getMarketValue()) / dbCapital, 2);
-            dto.getMarginAvlCapital()[i] = round(marginCapital * dv(e.getAvlCapital()) / dbCapital, 2);
-            dto.getMarginBuyCapital()[i] = round(marginCapital * dv(e.getBuyCapital()) / dbCapital, 2);
-            dto.getMarginSellCapital()[i] = round(marginCapital * dv(e.getSellCapital()) / dbCapital, 2);
-            dto.getProfitLossAmount()[i] = round(capital * dv(e.getProfitLossAmount()) / dbCapital, 2);
-            dto.getMarginProfitLossAmount()[i] = round(marginCapital * dv(e.getProfitLossAmount()) / dbCapital, 2);
+            dto.getMarginMarketValue()[i] = round(marginCapital * dv(e.getMarketValue()) / storedCapital, 2);
+            dto.getMarginAvlCapital()[i] = round(marginCapital * dv(e.getAvlCapital()) / storedCapital, 2);
+            dto.getMarginBuyCapital()[i] = round(marginCapital * dv(e.getBuyCapital()) / storedCapital, 2);
+            dto.getMarginSellCapital()[i] = round(marginCapital * dv(e.getSellCapital()) / storedCapital, 2);
+            dto.getProfitLossAmount()[i] = round(normalCapital * dv(e.getProfitLossAmount()) / storedCapital, 2);
+            dto.getMarginProfitLossAmount()[i] = round(marginCapital * dv(e.getProfitLossAmount()) / storedCapital, 2);
             dto.getPositionPct()[i] = round(dv(e.getPositionPct()), 2);
             dto.getPositionLimitPct()[i] = round(dv(e.getPositionLimitPct()), 2);
             dto.getPosCount()[i] = e.getPosCount();
@@ -407,9 +419,12 @@ public class BtV2AnalysisService {
             list = list.stream().filter(x -> type == (x.getPositionType() == null ? 1 : x.getPositionType()))
                        .collect(Collectors.toList());
         }
+        list = new ArrayList<>(list);
         list.sort(positionComparator(sortBy, sortDir));
         int total = list.size();
-        BtV2AnalysisDTO.ListSummary summary = positionSummary(list);
+        // 持仓是“某一天的快照”；跨多天把 positionPct/市值/数量相加没有组合含义。
+        // 单日筛选保留合计，区间查询不返回误导性的合计行。
+        BtV2AnalysisDTO.ListSummary summary = tradeDate == null ? null : positionSummary(list);
         int from = Math.min((page - 1) * size, total);
         int to = Math.min(from + size, total);
         return BtV2AnalysisDTO.Page.of(total, page, size, list.subList(from, to), summary);
@@ -447,6 +462,7 @@ public class BtV2AnalysisService {
             list = nullSafe(btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, start, end));
         }
 
+        list = new ArrayList<>(list);
         list.sort(tradeComparator(sortBy, sortDir));
         int total = list.size();
         BtV2AnalysisDTO.ListSummary summary = tradeSummary(list);
@@ -536,7 +552,8 @@ public class BtV2AnalysisService {
         s.setQuantity(qty);
         s.setAmount(round(amount, 2));
         s.setFee(round(fee, 2));
-        s.setPositionPct(round(pct, 2));
+        // 成交记录中的 positionPct 是每笔成交占当时资金的比例，合计没有组合含义。
+        s.setPositionPct(null);
         return s;
     }
 
