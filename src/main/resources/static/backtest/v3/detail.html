@@ -10,8 +10,18 @@
 <body>
 <script>
     // V3 的 TOP N 组合仍以 bt_task 保存，完整详情页复用 V2 页面（不改动 V2）。
-    const id = new URLSearchParams(location.search).get('id');
-    location.replace(id ? '../v2/detail.html?id=' + encodeURIComponent(id) : 'list.html');
+    const p = new URLSearchParams(location.search);
+    const id = p.get('id');
+    if (!id) {
+        location.replace('list.html');
+    } else {
+        const q = new URLSearchParams();
+        q.set('id', id);
+        q.set('from', 'v3');
+        const jobId = p.get('jobId');
+        if (jobId) q.set('jobId', jobId);
+        location.replace('../v2/detail.html?' + q.toString());
+    }
 </script>
 </body>
 </html>

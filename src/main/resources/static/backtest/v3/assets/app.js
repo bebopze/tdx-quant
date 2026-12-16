@@ -385,7 +385,7 @@
             topRows += `<tr>
         <td class="mono">${t.taskId}</td>
         <td class="mono">${t.comboId}</td>
-        <td class="v3-top-table"><a href="detail.html?id=${t.taskId}" target="_blank">${esc(t.conditions || '查看明细')}</a></td>
+        <td class="v3-top-table"><a href="detail.html?id=${t.taskId}&from=v3&jobId=${job.id}" target="_blank">${esc(t.conditions || '查看明细')}</a></td>
         <td class="num pos">${fmt(t.totalReturnPct)}%</td>
         <td class="num">${fmt(t.maxDrawdownPct)}%</td>
         <td class="num">${fmtInt(t.trades)}</td>
@@ -636,11 +636,11 @@
           <td class="num">${fmt(r.profitFactor)}</td>
           <td class="num">${fmtInt(r.trades)}</td>
           <td class="num">${fmtInt(r.holdingDays)}</td>
-          <td>${r.taskId ? `<a class="btn btn-xs" href="detail.html?id=${r.taskId}" style="background:transparent;border:0;color:var(--accent);padding:0">查看明细</a>` : '<span class="muted">—</span>'}</td>
+          <td>${r.taskId ? `<a class="btn btn-xs" href="detail.html?id=${r.taskId}&from=v3&jobId=${id}" style="background:transparent;border:0;color:var(--accent);padding:0">查看明细</a>` : '<span class="muted">—</span>'}</td>
         </tr>`).join('') : '<tr><td colspan="11" class="v3-empty">暂无结果</td></tr>';
                 $$('#resBody tr[data-task-id]').forEach(tr => tr.onclick = e => {
                     if (e.target.closest('a')) return;
-                    location.href = 'detail.html?id=' + tr.dataset.taskId;
+                    location.href = 'detail.html?id=' + tr.dataset.taskId + '&from=v3&jobId=' + id;
                 });
                 $('#resHint').textContent = d.total ? `共 ${fmtInt(d.total)} 行，每页 ${d.size} 行` : '任务还没有写入指标';
                 $('#resPrev').disabled = page <= 1;

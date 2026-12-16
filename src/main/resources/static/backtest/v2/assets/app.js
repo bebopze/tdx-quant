@@ -32,6 +32,53 @@
         ['dataset', 'dataset.html', '数据集 / ZST']
     ];
 
+    const FROM_V3 = new URLSearchParams(location.search).get('from') === 'v3';
+    const V3_JOB_ID = new URLSearchParams(location.search).get('jobId') || '';
+
+    function currentV3JobId() {
+        return window.__v3JobId || V3_JOB_ID || '';
+    }
+
+    function taskV3JobId(task) {
+        if (!task) return '';
+        let ext = task.extData;
+        if (typeof ext === 'string') {
+            try {
+                ext = JSON.parse(ext);
+            } catch (e) {
+                ext = null;
+            }
+        }
+        return ext && ext.jobId ? String(ext.jobId) : '';
+    }
+
+    function v3ListHref(jobId) {
+        return '../v3/list.html' + (jobId ? '?id=' + encodeURIComponent(jobId) : '');
+    }
+
+    function v3JobHref(jobId) {
+        return '../v3/job.html' + (jobId ? '?id=' + encodeURIComponent(jobId) : '');
+    }
+
+    function v3NavItems(jobId) {
+        return [
+            ['create', '../v3/create.html', '新建全量回测'],
+            ['job', v3JobHref(jobId), '执行监控', 'job'],
+            ['jobs', '../v3/jobs.html', '执行历史'],
+            ['results', v3ListHref(jobId), '结果列表', 'results'],
+            ['dataset', 'dataset.html', '数据集 / ZST']
+        ];
+    }
+
+    function refreshV3Links(jobId) {
+        if (!FROM_V3 || !jobId) return;
+        window.__v3JobId = jobId;
+        $$('a[data-v3-link="job"]').forEach(a => a.href = v3JobHref(jobId));
+        $$('a[data-v3-link="results"]').forEach(a => a.href = v3ListHref(jobId));
+        const back = $('#v3Back');
+        if (back) back.href = v3ListHref(jobId);
+    }
+
     function applyTheme(theme) {
         const t = theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
         document.documentElement.setAttribute('data-theme', t || 'light');
@@ -83,21 +130,29 @@
     }
 
     function shell() {
+        const navItems = FROM_V3 ? v3NavItems(currentV3JobId()) : NAV;
+        const activeNav = FROM_V3 ? (PAGE === 'detail' ? 'results' : PAGE) : PAGE;
+        const navHtml = navItems.map(([id, href, label, key]) =>
+            `<a href="${href}" class="${activeNav === id ? 'active' : ''}"${key ? ` data-v3-link="${key}"` : ''}>${label}</a>`).join('');
+        const crumbLabel = FROM_V3 && PAGE === 'detail' ? '结果详情' : (navItems.find(x => x[0] === PAGE)?.[2] || '');
+        const actions = FROM_V3
+            ? `<a class="btn" data-v3-link="results" href="${v3ListHref(currentV3JobId())}">返回 V3 结果列表</a><a class="btn primary" href="../v3/create.html">＋ 新建全量回测</a>`
+            : `<a class="btn" href="list.html">结果列表</a><a class="btn primary" href="create.html">＋ 新建回测</a>`;
         return `<div class="shell">
       <aside class="side">
-        <div class="brand"><div class="logo">V2</div><div><b>TDX QUANT</b><small>回测中心 · V2 ENGINE</small></div></div>
-        <nav class="nav">${NAV.map(([id, href, label]) => `<a href="${href}" class="${PAGE === id ? 'active' : ''}">${label}</a>`).join('')}</nav>
+        <div class="brand"><div class="logo">${FROM_V3 ? 'V3' : 'V2'}</div><div><b>TDX QUANT</b><small>回测中心 · ${FROM_V3 ? 'V3 ENGINE' : 'V2 ENGINE'}</small></div></div>
+        <nav class="nav">${navHtml}</nav>
         <div class="side-foot"><div><span class="dot"></span>服务正常 · 7001</div><div>数据：<span id="sideData">检查中…</span></div><div>数据集：<span id="sideDataset">检查中…</span></div></div>
       </aside>
       <main class="main">
         <div class="top">
-          <div class="crumb">回测中心 / <b>${NAV.find(x => x[0] === PAGE)?.[2] || ''}</b></div>
+          <div class="crumb">回测中心 / <b>${crumbLabel}</b></div>
           <span class="chip" id="topGates">gates —</span><span class="chip" id="topBatch">batch —</span>
           <span class="sp"></span>
           <select id="theme" class="theme" title="主题">
             <option value="light">明亮</option><option value="dark">暗黑</option><option value="midnight">午夜蓝</option><option value="eye">护眼</option><option value="system">跟随系统</option>
           </select>
-          <a class="btn" href="list.html">结果列表</a><a class="btn primary" href="create.html">＋ 新建回测</a>
+          ${actions}
         </div>
         <div id="screen"><div class="card"><div class="card-bd muted">加载中…</div></div></div>
       </main>
@@ -534,6 +589,7 @@
             const summary = await call(`/api/backtest/v2/analysis/summary?taskId=${id}`);
             const task = summary.task;
             if (!task) throw new Error('任务不存在');
+            refreshV3Links(taskV3JobId(task) || V3_JOB_ID);
             const series = await call(`/api/backtest/v2/analysis/series?taskId=${id}&startDate=${task.startDate}&endDate=${task.endDate}`);
             const daily = buildDailyRows(series);
             let marketPhaseRows = [];
@@ -763,7 +819,9 @@
         };
         window.__detailPage = detail;
         window.__renderDetailTable = renderDetailTable;
-        $('#screen').innerHTML = hero(`任务详情 #${t.id}`, `batch ${t.batchNo || '—'} · ${esc(t.buyStrategy)}`, '<button class="btn" id="btnStock">个股 K 线</button><a class="btn" href="list.html">返回列表</a>')
+        const backHref = FROM_V3 ? v3ListHref(currentV3JobId() || taskV3JobId(t)) : 'list.html';
+        const backLabel = FROM_V3 ? '返回 V3 结果列表' : '返回列表';
+        $('#screen').innerHTML = hero(`任务详情 #${t.id}`, `batch ${t.batchNo || '—'} · ${esc(t.buyStrategy)}`, `<button class="btn" id="btnStock">个股 K 线</button><a class="btn" id="v3Back" href="${backHref}">${backLabel}</a>`)
             + `<div id="detailBody">
               <div class="card"><div class="card-bd"><div class="grid4">
                 <div class="kv"><span>B 策略</span><b>${esc(t.buyStrategy)}</b></div>
@@ -2067,6 +2125,7 @@
     }
 
     function boot() {
+        if (FROM_V3) document.title = '结果详情 · 个股回测 V3';
         document.body.insertAdjacentHTML('afterbegin', ''); // no-op
         document.body.innerHTML = shell();
         initTheme();
