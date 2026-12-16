@@ -8,6 +8,7 @@ import org.apache.commons.collections4.MapUtils;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 
 /**
@@ -284,15 +285,25 @@ public class BuyStrategy__ConCombiner_v3 {
         long[] count = {0};
 
 
+//        Set comboSet = Arrays.stream("N60日新高,XZZB,SSF多,均线预萌出,C_SSF_偏离率<3.0,MA200多,中期涨幅<35".split(",")).collect(Collectors.toSet());
+//        Set comboSet2 = Arrays.stream("XZZB,BSQJ".split(",")).collect(Collectors.toSet());
+
+
         forEachCombination(N, combo -> {
             count[0]++;
             if (count[0] <= 20) {
                 System.out.println(combo);
             }
+
+
+//            if (combo.equals(comboSet2)) {
+//                log.info("找到目标组合：{}", combo);
+//            }
         });
 
 
         System.out.println("\n共生成 " + count[0] + " 种组合（去重后 >= " + N + "）");
     }
+
 
 }

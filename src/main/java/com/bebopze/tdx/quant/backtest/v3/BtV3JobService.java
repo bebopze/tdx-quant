@@ -153,6 +153,9 @@ public class BtV3JobService {
                                                 failFastFilter, comboIds);
         enrichResultRows(job, rows, defaultStatus);
         out.setList(rows);
+        if (total == 0 && keyword != null && !keyword.isBlank()) {
+            out.setMessage(BtV3ComboSpace.keywordIssue(keyword));
+        }
         return out;
     }
 
