@@ -536,9 +536,15 @@
             if (!task) throw new Error('任务不存在');
             const series = await call(`/api/backtest/v2/analysis/series?taskId=${id}&startDate=${task.startDate}&endDate=${task.endDate}`);
             const daily = buildDailyRows(series);
+            let marketPhaseRows = [];
+            try {
+                marketPhaseRows = await call(`/api/market/marketMidCycle/phases?startDate=${task.startDate}&endDate=${task.endDate}`);
+            } catch (e) {
+                console.warn('加载大盘中期顶底失败', e);
+            }
             window.__detail = {task, summary};
             window.__detailStock = null;
-            renderDetailBody(task, summary, daily);
+            renderDetailBody(task, summary, daily, buildMarketPhases(marketPhaseRows, daily));
             loadDetailJob(task);
             await loadStockDefault(id);
         } catch (e) {
@@ -632,6 +638,34 @@
         return phases;
     }
 
+    function buildMarketPhases(rows, daily) {
+        const navByDate = new Map(daily.map(x => [dstr(x.tradeDate), Number(x.nav)]));
+        return (rows || []).map((r, i) => {
+            const start = dstr(r.startDate), end = dstr(r.endDate);
+            const startType = r.startStatus === 1 ? 'LOW' : (r.startStatus === 3 ? 'HIGH' : null);
+            const endType = r.open ? 'END' : (r.endStatus === 3 ? 'HIGH' : (r.endStatus === 1 ? 'LOW' : null));
+            return {
+                key: `market-${start}-${end}-${i}`,
+                start,
+                end,
+                startIdx: -1,
+                endIdx: -1,
+                type: r.type,
+                label: `${r.startLabel || '—'} → ${r.open ? '当前' : (r.endLabel || '—')}`,
+                startLabel: r.startLabel,
+                endLabel: r.endLabel,
+                startNav: navByDate.get(start) ?? null,
+                endNav: navByDate.get(end) ?? null,
+                startType,
+                endType,
+                open: !!r.open,
+                // 大盘枢轴在区间起点确认；净值拐点在区间终点确认。
+                eventDate: start,
+                eventType: startType
+            };
+        });
+    }
+
     function phaseMetrics(rows, start, end) {
         const list = rows.filter(x => dstr(x.tradeDate) >= start && dstr(x.tradeDate) <= end);
         if (!list.length) return null;
@@ -678,18 +712,30 @@
         return result;
     }
 
-    function renderDetailBody(t, a, daily) {
-        const phases = buildPhases(daily, 8);
-        // 只有结束在真实 HIGH/LOW 拐点的相位才是确认信号；
-        // 最后一段通常停在 END（最后一个交易日），不是“顶部/底部确认”。
-        const signals = phases.filter(p => p.endType === 'HIGH' || p.endType === 'LOW');
+    function renderDetailBody(t, a, daily, marketPhases) {
+        const navPhases = buildPhases(daily, 8);
+        // 净值源的确认信号在阶段终点（HIGH/LOW），大盘源在枢轴起点（1/3 状态块首日）。
+        const navSignals = navPhases.filter(p => p.endType === 'HIGH' || p.endType === 'LOW')
+            .map(p => Object.assign({}, p, {eventDate: p.end, eventType: p.endType}));
+        const marketSignals = (marketPhases || []).filter(p => p.startType)
+            .map(p => Object.assign({}, p));
+        const phaseSources = {
+            market: {phases: marketPhases || [], signals: marketSignals},
+            nav: {phases: navPhases, signals: navSignals}
+        };
+        // 默认：qa_market_mid_cycle 大盘中期顶底
+        const signalSource = 'market';
+        const phases = phaseSources[signalSource].phases;
+        const signals = phaseSources[signalSource].signals;
         const detail = {
             task: t,
             analysis: a,
             daily,
             phases,
             signals,
-            rows: {equity: daily, signals: signals},
+            phaseSources,
+            signalSource,
+            rows: {equity: daily, signals: phases},
             tableRows: [], tableTotal: 0, counts: {},
             sort: {
                 positions: {by: 'positionPct', dir: 'desc'},
@@ -743,7 +789,7 @@
                 <div class="grid4" style="align-items:end"><label class="field"><span>开始日期</span><input id="rangeStart" type="date" value="${detail.range.start}"></label><label class="field"><span>结束日期</span><input id="rangeEnd" type="date" value="${detail.range.end}"></label><div style="display:flex;gap:6px;align-items:flex-end"><button class="btn primary" id="btnRange">统计区间</button><button class="btn" id="btnRangeFull">全区间</button></div><div class="muted small" id="rangeType">FULL</div></div>
                 <div class="kpis" id="rangeKpis" style="margin-top:10px;grid-template-columns:repeat(7,minmax(0,1fr))"></div>
               </div></div>
-              <div class="card" style="margin-top:12px"><div class="card-hd"><span>信号事件</span><span class="muted small">净值顶底确认 · ${signals.length} 个</span></div><div class="card-bd"><div id="signalList" class="signal-list"></div></div></div>
+              <div class="card" style="margin-top:12px"><div class="card-hd"><span>信号事件</span><span class="muted small" id="signalSourceTitle">大盘中期顶底 · ${signals.length} 个</span><span class="sp"></span><div class="phase-source" id="signalSourceTabs"><button data-source="market" class="on">大盘中期顶底</button><button data-source="nav">净值中期顶底</button></div></div><div class="card-bd"><div id="signalList" class="signal-list"></div></div></div>
               <div class="agg-basis"><span>统计基准</span><button data-basis="normal" class="on">普通账户</button><button data-basis="margin">融资账户</button></div>
               <div class="agg-grid">
                 <div class="card"><div class="card-hd"><span>月度收益热力图</span><span class="muted small">红涨绿跌</span></div><div class="card-bd"><div id="monthlyChart" class="agg-chart"></div></div></div>
@@ -765,7 +811,7 @@
               </div>
               <section class="card table-card" style="margin-top:12px">
                 <div class="detail-table-head">
-                  <div class="tabs" id="detailTabs"><button data-tab="positions" class="on">每日持仓 <span class="badge" data-count="positions">—</span></button><button data-tab="clears">每日清仓 <span class="badge" data-count="clears">—</span></button><button data-tab="trades">每日交易 <span class="badge" data-count="trades">—</span></button><button data-tab="equity">每日净值 <span class="badge" data-count="equity">${daily.length}</span></button><button data-tab="signals">信号事件 <span class="badge" data-count="signals">${signals.length}</span></button><button data-tab="params">参数与日志</button><button data-tab="stock">个股 K 线 / B/S</button></div>
+                  <div class="tabs" id="detailTabs"><button data-tab="positions" class="on">每日持仓 <span class="badge" data-count="positions">—</span></button><button data-tab="clears">每日清仓 <span class="badge" data-count="clears">—</span></button><button data-tab="trades">每日交易 <span class="badge" data-count="trades">—</span></button><button data-tab="equity">每日净值 <span class="badge" data-count="equity">${daily.length}</span></button><button data-tab="signals">信号事件 <span class="badge" data-count="signals">${phases.length}</span></button><button data-tab="params">参数与日志</button><button data-tab="stock">个股 K 线 / B/S</button></div>
                   <div id="tableDateWrap" class="table-date-wrap"><span>交易日</span><input class="date-input" id="dDate" type="date"><button class="mini-btn date-clear" id="dClear" type="button">清除</button></div>
                   <div id="tableActions" class="table-actions"><input id="dSearch" placeholder="筛选当前表…"><button class="btn" id="dExport">导出当前</button><span class="muted small" id="dCount"></span></div>
                 </div>
@@ -783,10 +829,12 @@
         $('#dDate').value = detail.date;
         setRange(detail.range.start, detail.range.end, 'FULL');
         bindDetailTabs();
+        $$('#signalSourceTabs button').forEach(b => b.onclick = () => switchPhaseSource(b.dataset.source));
         bindRangeControls();
         bindAggBasis();
         renderDetailTable();
         renderSignals();
+        renderSignalSourceUI();
         renderChart();
         $('#btnStock').onclick = () => switchDetailTab('stock');
     }
@@ -799,6 +847,32 @@
             window.__detailPage.chartMode = b.dataset.mode;
             renderChart();
         });
+    }
+
+    function renderSignalSourceUI() {
+        const d = window.__detailPage;
+        if (!d) return;
+        const title = d.signalSource === 'market' ? '大盘中期顶底' : '净值顶底确认';
+        const titleEl = document.querySelector('#signalSourceTitle');
+        if (titleEl) titleEl.textContent = title + ' · ' + (d.signals || []).length + ' 个';
+        $$('#signalSourceTabs button').forEach(b => b.classList.toggle('on', b.dataset.source === d.signalSource));
+        const badge = document.querySelector('#detailTabs [data-count="signals"]');
+        if (badge) badge.textContent = (d.phases || []).length;
+    }
+
+    function switchPhaseSource(source) {
+        const d = window.__detailPage;
+        if (!d || !d.phaseSources || !d.phaseSources[source]) return;
+        d.signalSource = source;
+        d.phases = d.phaseSources[source].phases;
+        d.signals = d.phaseSources[source].signals;
+        d.rows.signals = d.phases;
+        const phase = d.phases.find(p => p.start === d.range.start && p.end === d.range.end);
+        const kind = d.range.kind === 'PHASE' && !phase ? 'MANUAL' : d.range.kind;
+        renderSignals();
+        setRange(d.range.start, d.range.end, kind);
+        renderSignalSourceUI();
+        if (d.tab === 'signals') renderDetailTable();
     }
 
     function switchDetailTab(tab) {
@@ -853,7 +927,7 @@
     function renderPhaseBar(d, start, end, kind, phase, m) {
         const type = kind === 'FULL' ? 'FULL' : (phase ? phase.type : 'MANUAL');
         const typeLabel = kind === 'FULL' ? '全区间' : phase ? (phase.type === 'UP' ? '中期底 → 顶' : '中期顶 → 底') : '自定义区间';
-        const signalCount = (d.signals || []).filter(p => p.end >= start && p.end <= end).length;
+        const signalCount = (d.signals || []).filter(p => p.eventDate >= start && p.eventDate <= end).length;
         const cls = type === 'UP' ? 'phase-bull' : type === 'DOWN' ? 'phase-bear' : 'phase-full';
         const retCls = m.ret >= 0 ? 'pos' : 'neg';
         const cached = d.rangeTradeCounts[start + '~' + end];
@@ -976,8 +1050,9 @@
         const d = window.__detailPage;
         const events = (d.signals || []).slice().reverse().slice(0, 12);
         $('#signalList').innerHTML = events.map(p => {
-            const isTop = p.endType === 'HIGH';
-            return `<div class="signal-item" data-phase="${p.key}"><span class="sig-date">${p.end}</span><span class="badge ${isTop ? 'warn' : 'ok'}">${isTop ? '顶部确认' : '底部确认'}</span><span class="muted small">${p.start} → ${p.end}</span><b class="${Number(p.endNav) >= Number(p.startNav) ? 'pos' : 'neg'}">${fmt((Number(p.endNav) / Number(p.startNav) - 1) * 100, 2)}%</b></div>`;
+            const isTop = (p.eventType || p.endType) === 'HIGH';
+            const evDate = p.eventDate || p.end;
+            return `<div class="signal-item" data-phase="${p.key}"><span class="sig-date">${evDate}</span><span class="badge ${isTop ? 'warn' : 'ok'}">${isTop ? '顶部确认' : '底部确认'}</span><span class="muted small">${p.start} → ${p.end}</span><b class="${Number(p.endNav) >= Number(p.startNav) ? 'pos' : 'neg'}">${fmt((Number(p.endNav) / Number(p.startNav) - 1) * 100, 2)}%</b></div>`;
         }).join('') || '<div class="muted">暂无顶底信号</div>';
         $$('#signalList .signal-item').forEach(el => el.onclick = () => {
             const p = d.phases.find(x => x.key === el.dataset.phase);
@@ -1045,7 +1120,7 @@
                 rows = all.slice(from, from + d.pageSize);
             } else if (d.tab === 'signals') {
                 d.tableSummary = null;
-                let all = (d.signals || []).slice();
+                let all = (d.phases || []).slice();
                 total = all.length;
                 const from = (d.page - 1) * d.pageSize;
                 rows = all.slice(from, from + d.pageSize);

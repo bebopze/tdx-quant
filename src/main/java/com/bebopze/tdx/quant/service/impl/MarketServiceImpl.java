@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.service.impl;
 
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.domain.dto.market.MarketCycleDTO;
+import com.bebopze.tdx.quant.common.domain.dto.market.MarketCyclePhaseDTO;
 import com.bebopze.tdx.quant.common.util.NumUtil;
 import com.bebopze.tdx.quant.dal.entity.QaMarketMidCycleDO;
 import com.bebopze.tdx.quant.dal.service.IQaMarketMidCycleService;
@@ -86,18 +87,7 @@ public class MarketServiceImpl implements MarketService {
 
 
         // 顶/底枢轴 = 每个连续 1（底部）/ 3（顶部）状态块的首个交易日。
-        List<Pivot> pivots = new ArrayList<>();
-        Integer lastPivotStatus = null;
-        for (QaMarketMidCycleDO row : rows) {
-            int status = row.getMarketMidStatus();
-            if (status != 1 && status != 3) {
-                continue;
-            }
-            if (lastPivotStatus == null || lastPivotStatus != status) {
-                pivots.add(new Pivot(row.getDate(), status));
-                lastPivotStatus = status;
-            }
-        }
+        List<Pivot> pivots = extractPivots(rows);
 
         if (CollectionUtils.isEmpty(pivots)) {
             return null;
@@ -139,6 +129,64 @@ public class MarketServiceImpl implements MarketService {
 
 
         return null;
+    }
+
+    @Override
+    public List<MarketCyclePhaseDTO> marketPhases(LocalDate startDate, LocalDate endDate) {
+        LocalDate start = startDate == null ? LocalDate.of(2012, 1, 1) : startDate;
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
+
+        List<QaMarketMidCycleDO> rows = qaMarketMidCycleService.list()
+                .stream()
+                .filter(e -> e.getDate() != null && e.getMarketMidStatus() != null)
+                .filter(e -> !e.getDate().isAfter(end))
+                .sorted(Comparator.comparing(QaMarketMidCycleDO::getDate))
+                .toList();
+        List<Pivot> pivots = extractPivots(rows);
+        List<MarketCyclePhaseDTO> out = new ArrayList<>();
+        for (int i = 0; i < pivots.size() - 1; i++) {
+            Pivot a = pivots.get(i);
+            Pivot b = pivots.get(i + 1);
+            if (a.date.isBefore(start) || b.date.isAfter(end)) continue;
+            out.add(phase(a, b, false, b.date));
+        }
+        if (!pivots.isEmpty()) {
+            Pivot last = pivots.get(pivots.size() - 1);
+            if (!last.date.isBefore(start) && last.date.isBefore(end) && !last.date.isAfter(end)) {
+                out.add(phase(last, last, true, end));
+            }
+        }
+        return out;
+    }
+
+    private static MarketCyclePhaseDTO phase(Pivot start, Pivot end, boolean open, LocalDate endDate) {
+        MarketCyclePhaseDTO dto = new MarketCyclePhaseDTO();
+        dto.setStartDate(start.date);
+        dto.setEndDate(endDate);
+        dto.setType(start.status == 1 ? "UP" : "DOWN");
+        dto.setStartLabel(start.status == 1 ? "底" : "顶");
+        dto.setEndLabel(open ? "当前" : (end.status == 1 ? "底" : "顶"));
+        dto.setStartStatus(start.status);
+        dto.setEndStatus(open ? null : end.status);
+        dto.setOpen(open);
+        return dto;
+    }
+
+    private static List<Pivot> extractPivots(List<QaMarketMidCycleDO> rows) {
+        List<Pivot> pivots = new ArrayList<>();
+        Integer lastPivotStatus = null;
+        for (QaMarketMidCycleDO row : rows) {
+            int status = row.getMarketMidStatus();
+            if (status != 1 && status != 3) {
+                continue;
+            }
+            if (lastPivotStatus == null || lastPivotStatus != status) {
+                pivots.add(new Pivot(row.getDate(), status));
+                lastPivotStatus = status;
+            }
+        }
+        return pivots;
     }
 
     private MarketCycleDTO buildCycle(LocalDate queryDate,

@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.web;
 
 import com.bebopze.tdx.quant.common.domain.Result;
 import com.bebopze.tdx.quant.common.domain.dto.market.MarketCycleDTO;
+import com.bebopze.tdx.quant.common.domain.dto.market.MarketCyclePhaseDTO;
 import com.bebopze.tdx.quant.dal.entity.QaMarketMidCycleDO;
 import com.bebopze.tdx.quant.service.MarketService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 
 
 /**
@@ -66,6 +68,14 @@ public class MarketController {
      * @param date 查询日期（不传 = 今天）
      * @return 顶/底枢轴日期；具体指数/ETF/期权高低点由前端在 K 线内二次计算
      */
+    @Operation(summary = "大盘中期周期 - 区间列表", description = "返回 qa_market_mid_cycle 的底/顶枢轴区间，供回测详情页切换大盘中期来源")
+    @GetMapping(value = "/marketMidCycle/phases")
+    public Result<List<MarketCyclePhaseDTO>> marketPhases(
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
+        return Result.SUC(marketService.marketPhases(startDate, endDate));
+    }
+
     @Operation(summary = "大盘中期周期 - 当前区间", description = "返回查询日期所属的 底->顶 / 顶->底 枢轴区间")
     @GetMapping(value = "/marketMidCycle/current")
     public Result<MarketCycleDTO> currentCycle(@Schema(description = "查询日期（不传 = 今天）")

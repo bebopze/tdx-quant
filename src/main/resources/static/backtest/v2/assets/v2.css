@@ -1231,3 +1231,26 @@ td.num, th.num {
     color: var(--accent);
     font-weight: 700
 }
+
+/* 中期顶底来源切换 */
+.phase-source {
+    display: flex;
+    gap: 2px;
+    margin-left: auto
+}
+
+.phase-source button {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 10px;
+    cursor: pointer
+}
+
+.phase-source button.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--panel-2)
+}
