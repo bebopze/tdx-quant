@@ -54,6 +54,20 @@
             text-align: center;
         }
 
+        .menu-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .menu-row .menu-item {
+            margin: 0;
+            padding: 18px 10px;
+            font-size: 16px;
+            white-space: nowrap;
+        }
+
         .menu-item:hover {
             background-color: #e9ecef;
             transform: translateY(-2px);
@@ -84,9 +98,11 @@
         <a href="option/option-trade.html" class="menu-item">ETF期权交易</a>
         <a href="auto-order/index.html" class="menu-item">自动下单中心</a>
         <a href="option/option-tquote.html" class="menu-item">T型报价</a>
-        <a href="backtest/v3/list.html" class="menu-item">股票回测（V3）</a>
-        <a href="backtest/v2/list.html" class="menu-item">股票回测（V2）</a>
-        <a href="backtest/backtest-list.html" class="menu-item">股票回测</a>
+        <div class="menu-row">
+            <a href="backtest/v3/list.html" class="menu-item">股票回测（V3）</a>
+            <a href="backtest/v2/list.html" class="menu-item">股票回测（V2）</a>
+            <a href="backtest/backtest-list.html" class="menu-item">股票回测</a>
+        </div>
         <a href="option-backtest/list.html" class="menu-item">期权回测</a>
         <a href="kline/kline.html" class="menu-item">K线图</a>
         <a href="market/market.html" class="menu-item">大盘量化</a>
