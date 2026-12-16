@@ -50,12 +50,16 @@ public class BtV3JobController {
     public Result<BtV3ResultPageDTO> results(@PathVariable long id,
                                              @RequestParam(defaultValue = "1") int page,
                                              @RequestParam(defaultValue = "50") int size,
-                                             @RequestParam(defaultValue = "totalReturnPct") String sort,
+                                             @RequestParam(defaultValue = "totalReturn") String sort,
                                              @RequestParam(defaultValue = "false") boolean asc,
                                              @RequestParam(required = false) String keyword,
                                              @RequestParam(required = false) Double minReturn,
-                                             @RequestParam(required = false) Double maxReturn) {
-        return Result.SUC(service.results(id, page, size, sort, asc, keyword, minReturn, maxReturn));
+                                             @RequestParam(required = false) Double maxReturn,
+                                             @RequestParam(required = false) Integer batchNo,
+                                             @RequestParam(required = false) Integer status,
+                                             @RequestParam(required = false) Integer failFastFlag) {
+        return Result.SUC(service.results(id, page, size, sort, asc, keyword, minReturn, maxReturn,
+                                          batchNo, status, failFastFlag));
     }
 
     @GetMapping("/{id}/chunks")

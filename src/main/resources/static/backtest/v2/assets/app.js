@@ -475,7 +475,7 @@
           <select id="fFail" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px"><option value="">全部</option><option value="1">已淘汰</option><option value="0">未淘汰</option></select>
           <button class="btn primary" id="btnSearch">查询</button><button class="btn" id="btnReset">重置</button><span class="sp"></span><span class="muted small" id="total"></span>
         </div>
-        <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k, l]) => `<th class="${['id', 'batchNo', 'initialCapital', 'finalCapital', 'finalNav', 'totalReturnPct', 'annualReturnPct', 'winPct', 'profitFactor', 'maxDrawdownPct', 'sharpeRatio', 'totalTrades', 'totalTradeAmount', 'profitDaysPct', 'drawDaysPct', 'lossDaysPct', 'holdPosDaysPct', 'clearPosDaysPct', 'avgPosWhenHoldPct', 'avgPosPct'].includes(k) ? 'num' : ''}">${l}</th>`).join('')}</tr></thead><tbody id="listBody"></tbody></table></div>
+        <div class="tbl-wrap"><table class="sortable-table"><thead><tr>${COLS.map(([k, l]) => `<th class="${['id', 'batchNo', 'initialCapital', 'finalCapital', 'finalNav', 'totalReturnPct', 'annualReturnPct', 'winPct', 'profitFactor', 'maxDrawdownPct', 'sharpeRatio', 'totalTrades', 'totalTradeAmount', 'profitDaysPct', 'drawDaysPct', 'lossDaysPct', 'holdPosDaysPct', 'clearPosDaysPct', 'avgPosWhenHoldPct', 'avgPosPct'].includes(k) ? 'num' : ''}">${l}</th>`).join('')}</tr></thead><tbody id="listBody"></tbody></table></div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px"><span class="muted small" id="pageInfo"></span><div style="display:flex;gap:4px"><button class="btn" id="prev">‹</button><span id="pageNum" class="muted small" style="padding:6px"></span><button class="btn" id="next">›</button></div></div>
       </div></div>`;
         let page = 1, size = 50, totalPages = 1, sortBy = 'totalReturn', sortDir = 'desc', lastRows = [];
@@ -522,12 +522,25 @@
                     gmtCreate: 'gmtCreate'
                 };
                 $$('#screen table thead th').forEach((th, i) => {
+                    const k = COLS[i]?.[0];
+                    const apiKey = map[k];
+                    if (!apiKey) {
+                        th.classList.remove('sortable', 'active', 'asc', 'desc');
+                        th.style.cursor = '';
+                        th.onclick = null;
+                        return;
+                    }
+                    const active = sortBy === apiKey;
+                    th.classList.add('sortable');
+                    th.classList.toggle('active', active);
+                    th.classList.toggle('asc', active && sortDir === 'asc');
+                    th.classList.toggle('desc', active && sortDir === 'desc');
+                    th.innerHTML = `${COLS[i][1]}<span class="sort-arrow">${active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}</span>`;
+                    th.title = '点击排序';
                     th.style.cursor = 'pointer';
                     th.onclick = () => {
-                        const k = COLS[i]?.[0];
-                        if (!map[k]) return;
-                        if (sortBy === map[k]) sortDir = sortDir === 'asc' ? 'desc' : 'asc'; else {
-                            sortBy = map[k];
+                        if (sortBy === apiKey) sortDir = sortDir === 'asc' ? 'desc' : 'asc'; else {
+                            sortBy = apiKey;
                             sortDir = 'desc';
                         }
                         page = 1;

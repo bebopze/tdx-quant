@@ -580,90 +580,191 @@
         } catch (e) { /* 结果页仍可查询 */
         }
         const topN = jobInfo ? Number(jobInfo.topN || 0) : 0;
-        let page = 1, size = 50, sort = 'totalReturnPct', asc = false;
-        let keyword = '', minReturn = null, maxReturn = null, lastRows = [];
-        const labels = {
-            totalReturnPct: '总收益率', annualReturnPct: '年化收益率', maxDrawdownPct: '最大回撤',
-            sharpe: 'Sharpe', winPct: '胜率', profitFactor: '盈亏比', trades: '交易次数', comboId: '组合ID'
+
+        // 以 V2 结果列表字段为准；V3 的 Combo / 条件 / 持仓天数 / 明细 额外保留。
+        const COLS = [
+            ['taskId', 'taskId'], ['comboId', 'Combo'], ['conditions', '条件'],
+            ['batchNo', '批次'], ['status', '状态'], ['buyStrategy', 'B策略'],
+            ['sellStrategy', 'S策略'], ['topBlockStrategy', '主线'],
+            ['startDate', '开始日'], ['endDate', '结束日'],
+            ['initialCapital', '初始资金'], ['finalCapital', '期末资金'],
+            ['initialNav', '初始净值'], ['finalNav', '净值'], ['totalDays', '天数'],
+            ['holdingDays', '持仓天数'],
+            ['totalReturnPct', '总收益%'], ['annualReturnPct', '年化%'],
+            ['winPct', '胜率%'], ['profitFactor', '盈亏比'], ['maxDrawdownPct', '最大回撤%'],
+            ['profitDaysPct', '盈利天%'], ['drawDaysPct', '平局天%'], ['lossDaysPct', '亏损天%'],
+            ['holdPosDaysPct', '持仓天%'], ['clearPosDaysPct', '空仓天%'],
+            ['avgPosWhenHoldPct', '持仓均仓%'], ['avgPosPct', '平均仓位%'],
+            ['sharpeRatio', '夏普'], ['totalTrades', '成交笔数'], ['totalTradeAmount', '成交额'],
+            ['failFastFlag', '淘汰'], ['favoriteFlag', '收藏'],
+            ['tradeStatResult', '胜率JSON'], ['drawdownResult', '回撤JSON'],
+            ['extData', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间'],
+            ['detail', '明细']
+        ];
+        const NUM = new Set(['taskId', 'batchNo', 'comboId', 'initialCapital', 'finalCapital', 'initialNav',
+            'finalNav', 'totalDays', 'holdingDays', 'totalReturnPct', 'annualReturnPct', 'winPct',
+            'profitFactor', 'maxDrawdownPct', 'profitDaysPct', 'drawDaysPct', 'lossDaysPct',
+            'holdPosDaysPct', 'clearPosDaysPct', 'avgPosWhenHoldPct', 'avgPosPct', 'sharpeRatio',
+            'totalTrades', 'totalTradeAmount']);
+        const PCT = new Set(['totalReturnPct', 'annualReturnPct', 'winPct', 'profitFactor', 'maxDrawdownPct',
+            'profitDaysPct', 'drawDaysPct', 'lossDaysPct', 'holdPosDaysPct', 'clearPosDaysPct',
+            'avgPosWhenHoldPct', 'avgPosPct']);
+        const SORT = {
+            taskId: 'id', batchNo: 'batchNo', startDate: null, endDate: null,
+            finalNav: 'finalNav', finalCapital: 'finalCapital', annualReturnPct: 'annualReturn',
+            maxDrawdownPct: 'maxDrawdown', sharpeRatio: 'sharpe', winPct: 'winPct',
+            profitFactor: 'profitFactor', totalTrades: 'totalTrades', gmtCreate: 'gmtCreate',
+            totalReturnPct: 'totalReturn', comboId: 'comboId', holdingDays: 'holdingDays',
+            totalDays: 'days', totalTradeAmount: 'totalTradeAmount', failFastFlag: 'failFastFlag',
+            avgPosPct: 'avgPosPct', avgPosWhenHoldPct: 'avgPosWhenHoldPct',
+            profitDaysPct: 'profitDaysPct', drawDaysPct: 'drawDaysPct', lossDaysPct: 'lossDaysPct',
+            holdPosDaysPct: 'holdPosDaysPct', clearPosDaysPct: 'clearPosDaysPct'
         };
-        $('#screen').innerHTML = hero('回测结果列表', `Job #${id} · ${jobInfo ? fmtInt(jobInfo.totalCombos) : '—'} 组合指标 · TOP ${fmtInt(topN)} 可查看完整明细`,
+        const SORT_OPTIONS = [
+            ['totalReturn', '总收益%'], ['annualReturn', '年化%'], ['maxDrawdown', '最大回撤%'],
+            ['sharpe', '夏普'], ['winPct', '胜率%'], ['profitFactor', '盈亏比'],
+            ['totalTrades', '成交笔数'], ['finalNav', '净值'], ['finalCapital', '期末资金'],
+            ['id', 'taskId'], ['batchNo', '批次'], ['gmtCreate', '创建时间'],
+            ['comboId', 'Combo'], ['holdingDays', '持仓天数'], ['totalDays', '天数'],
+            ['totalTradeAmount', '成交额'], ['failFastFlag', '淘汰'],
+            ['avgPosPct', '平均仓位%'], ['avgPosWhenHoldPct', '持仓均仓%'],
+            ['profitDaysPct', '盈利天%'], ['drawDaysPct', '平局天%'], ['lossDaysPct', '亏损天%'],
+            ['holdPosDaysPct', '持仓天%'], ['clearPosDaysPct', '空仓天%']
+        ];
+        let page = 1, size = 50, sort = 'totalReturn', asc = false, totalPages = 1, lastRows = [];
+
+        $('#screen').innerHTML = hero('回测结果列表',
+                `Job #${id} · ${jobInfo ? fmtInt(jobInfo.totalCombos) : '—'} 组合指标 · TOP ${fmtInt(topN)} 可查看完整明细`,
                 '<a class="btn" href="job.html?id=' + id + '">执行监控</a><button class="btn" id="resExport">导出当前页 CSV</button>') +
             `${topN === 0 ? '<div class="alert bad" style="margin-bottom:10px">当前 Job 创建时 TOP N=0，没有生成完整明细。请返回执行监控确认；如需明细请新建任务并设置 TOP N=1000。</div>' : ''}
       <div class="card"><div class="card-hd"><b>查询与分页</b><span class="sp"></span>
         <button class="btn" id="resRefresh">刷新</button></div><div class="card-bd">
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
-          <input id="resKeyword" placeholder="条件关键词，如 RPS、MA20、口袋支点" style="min-width:230px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
-          <input id="resMin" type="number" placeholder="总收益 ≥ %" style="width:130px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
-          <input id="resMax" type="number" placeholder="总收益 ≤ %" style="width:130px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
-          <select id="resSort" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">${Object.entries(labels).map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <input id="resKeyword" placeholder="条件关键词，如 RPS、MA20、口袋支点" style="min-width:210px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+          <input id="resBatch" type="number" placeholder="批次" style="width:90px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+          <select id="resStatus" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px"><option value="">全部状态</option><option value="1">进行中</option><option value="2">完成</option><option value="3">待更新</option></select>
+          <select id="resFail" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px"><option value="">全部</option><option value="1">已淘汰</option><option value="0">未淘汰</option></select>
+          <input id="resMin" type="number" placeholder="总收益 ≥ %" style="width:120px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+          <input id="resMax" type="number" placeholder="总收益 ≤ %" style="width:120px;background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">
+          <select id="resSort" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:11px">${SORT_OPTIONS.map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <button class="btn primary" id="resSearch">查询</button>
           <button class="btn" id="resReset">重置</button>
           <button class="btn" id="resDir">降序</button>
           <span class="sp"></span>
           <label class="field" style="margin:0;min-width:100px"><span>每页</span><select id="resSize"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
         </div>
-        <div class="v3-meta"><span>总组合 <b id="resTotal">—</b></span><span>页 <b id="resPage">—</b></span><span>每页 <b id="resSizeLabel">—</b></span></div>
-        <div class="tbl-wrap"><table><thead><tr>
-          <th>Combo</th><th>条件</th><th class="num">总收益</th><th class="num">年化</th><th class="num">最大回撤</th>
-          <th class="num">Sharpe</th><th class="num">胜率</th><th class="num">盈亏比</th><th class="num">交易</th><th class="num">持仓天数</th><th>明细</th>
-        </tr></thead><tbody id="resBody"><tr><td colspan="11" class="v3-empty">加载中…</td></tr></tbody></table></div>
+        <div class="v3-meta"><span>总组合 <b id="resTotal">—</b></span><span>页 <b id="resPage">—</b></span><span>每页 <b id="resSizeLabel">—</b></span><span class="hint" id="resHint"></span></div>
+        <div class="tbl-wrap"><table class="sortable-table"><thead><tr>${COLS.map(([k, l]) => `<th class="${NUM.has(k) ? 'num' : ''}">${l}</th>`).join('')}</tr></thead><tbody id="resBody"><tr><td colspan="${COLS.length}" class="v3-empty">加载中…</td></tr></tbody></table></div>
         <div class="v3-actions">
           <button class="btn" id="resPrev">上一页</button>
           <button class="btn" id="resNext">下一页</button>
-          <span class="hint" id="resHint"></span>
+          <span class="hint">V2 对齐字段 + V3 Combo/条件/持仓天数</span>
         </div>
       </div></div>`;
 
+        function showCell(k, r) {
+            let v = r[k];
+            if (k === 'detail') {
+                return r.taskId ? `<a class="btn btn-xs" href="detail.html?id=${r.taskId}&from=v3&jobId=${id}" style="background:transparent;border:0;color:var(--accent);padding:0">查看明细</a>` : '<span class="muted">—</span>';
+            }
+            if (k === 'comboId') return `<span class="mono">${esc(v)}</span>`;
+            if (k === 'conditions') return `<span style="white-space:normal;display:block;max-width:520px">${esc(v)}</span>`;
+            if (k === 'status') {
+                if (v === null || v === undefined) return '—';
+                return `<span class="badge ${v === 2 ? 'ok' : v === 1 ? 'warn' : ''}">${v === 1 ? '进行中' : v === 2 ? '完成' : v === 3 ? '待更新' : v}</span>`;
+            }
+            if (k === 'failFastFlag') return v ? '<span class="badge warn">是</span>' : '—';
+            if (k === 'favoriteFlag') return v ? '★' : '—';
+            if (['tradeStatResult', 'drawdownResult', 'extData'].includes(k) && v) {
+                return `<span class="mono small" title="${esc(String(v))}">${esc(String(v).slice(0, 38))}…</span>`;
+            }
+            if (k === 'startDate' || k === 'endDate') return v ? String(v).slice(0, 10) : '—';
+            if (k === 'gmtCreate' || k === 'gmtModify') return v ? fmtTime(v) : '—';
+            if (v === null || v === undefined) return '—';
+            if (['initialCapital', 'finalCapital', 'totalTradeAmount'].includes(k)) return '¥' + Number(v).toLocaleString();
+            if (['totalReturnPct', 'annualReturnPct', 'winPct', 'maxDrawdownPct', 'profitDaysPct',
+                'drawDaysPct', 'lossDaysPct', 'holdPosDaysPct', 'clearPosDaysPct', 'avgPosWhenHoldPct',
+                'avgPosPct'].includes(k)) return fmt(v, 2);
+            if (['profitFactor', 'sharpeRatio'].includes(k)) return fmt(v, 3);
+            if (['finalNav', 'initialNav'].includes(k)) return fmt(v, 4);
+            if (['taskId', 'batchNo', 'totalDays', 'totalTrades'].includes(k)) return esc(v);
+            if (k === 'holdingDays') return fmtInt(v);
+            return esc(v);
+        }
+
+        function cellClass(k, v) {
+            let c = NUM.has(k) ? 'num' : '';
+            if (PCT.has(k)) c += ' ' + (Number(v) > 0 ? 'pos' : Number(v) < 0 ? 'neg' : '');
+            return c;
+        }
+
+        function updateSortHeaders() {
+            $$('#screen table thead th').forEach((th, i) => {
+                const k = COLS[i]?.[0];
+                const apiKey = SORT[k];
+                const label = COLS[i]?.[1] || '';
+                if (!apiKey) {
+                    th.classList.remove('sortable', 'active', 'asc', 'desc');
+                    th.innerHTML = label;
+                    th.style.cursor = '';
+                    th.title = '';
+                    return;
+                }
+                const active = sort === apiKey;
+                th.classList.add('sortable');
+                th.classList.toggle('active', active);
+                th.classList.toggle('asc', active && asc);
+                th.classList.toggle('desc', active && !asc);
+                th.innerHTML = `${label}<span class="sort-arrow">${active ? (asc ? ' ▲' : ' ▼') : ' ⇅'}</span>`;
+                th.style.cursor = 'pointer';
+                th.title = '点击排序';
+            });
+        }
+
         async function load() {
+            const keyword = ($('#resKeyword').value || '').trim();
+            const batch = $('#resBatch').value;
+            const status = $('#resStatus').value;
+            const fail = $('#resFail').value;
+            const min = $('#resMin').value;
+            const max = $('#resMax').value;
             try {
                 const p = new URLSearchParams({page: String(page), size: String(size), sort, asc: String(asc)});
                 if (keyword) p.set('keyword', keyword);
-                if (minReturn !== null && !Number.isNaN(minReturn)) p.set('minReturn', String(minReturn));
-                if (maxReturn !== null && !Number.isNaN(maxReturn)) p.set('maxReturn', String(maxReturn));
+                if (batch) p.set('batchNo', batch);
+                if (status) p.set('status', status);
+                if (fail !== '') p.set('failFastFlag', fail);
+                if (min !== '') p.set('minReturn', min);
+                if (max !== '') p.set('maxReturn', max);
                 const d = await call('/' + id + '/results?' + p.toString());
                 lastRows = d.list || [];
+                totalPages = Math.max(1, d.pages || 1);
                 $('#resTotal').textContent = fmtInt(d.total);
                 $('#resPage').textContent = d.page + ' / ' + (d.pages || 1);
                 $('#resSizeLabel').textContent = d.size;
-                $('#resBody').innerHTML = lastRows.length ? lastRows.map(r => `<tr ${r.taskId ? `data-task-id="${r.taskId}"` : ''}>
-          <td class="mono">${r.comboId}</td>
-          <td style="white-space:normal;max-width:460px">${esc(r.conditions)}</td>
-          <td class="num pos">${fmt(r.totalReturnPct)}%</td>
-          <td class="num">${fmt(r.annualReturnPct)}%</td>
-          <td class="num neg">${fmt(r.maxDrawdownPct)}%</td>
-          <td class="num">${fmt(r.sharpe)}</td>
-          <td class="num">${fmt(r.winPct)}%</td>
-          <td class="num">${fmt(r.profitFactor)}</td>
-          <td class="num">${fmtInt(r.trades)}</td>
-          <td class="num">${fmtInt(r.holdingDays)}</td>
-          <td>${r.taskId ? `<a class="btn btn-xs" href="detail.html?id=${r.taskId}&from=v3&jobId=${id}" style="background:transparent;border:0;color:var(--accent);padding:0">查看明细</a>` : '<span class="muted">—</span>'}</td>
-        </tr>`).join('') : '<tr><td colspan="11" class="v3-empty">暂无结果</td></tr>';
+                $('#resBody').innerHTML = lastRows.length ? lastRows.map(r => `<tr ${r.taskId ? `data-task-id="${r.taskId}"` : ''}>${COLS.map(([k]) => `<td class="${cellClass(k, r[k])}">${showCell(k, r)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${COLS.length}" class="v3-empty">暂无结果</td></tr>`;
                 $$('#resBody tr[data-task-id]').forEach(tr => tr.onclick = e => {
                     if (e.target.closest('a')) return;
                     location.href = 'detail.html?id=' + tr.dataset.taskId + '&from=v3&jobId=' + id;
                 });
                 $('#resHint').textContent = d.total ? `共 ${fmtInt(d.total)} 行，每页 ${d.size} 行` : '任务还没有写入指标';
                 $('#resPrev').disabled = page <= 1;
-                $('#resNext').disabled = page >= (d.pages || 1);
+                $('#resNext').disabled = page >= totalPages;
                 $('#resDir').textContent = asc ? '升序' : '降序';
+                $('#resSort').value = sort;
+                updateSortHeaders();
             } catch (e) {
-                $('#resBody').innerHTML = `<tr><td colspan="11" class="v3-empty">加载失败：${esc(e.message || e)}</td></tr>`;
+                $('#resBody').innerHTML = `<tr><td colspan="${COLS.length}" class="v3-empty">加载失败：${esc(e.message || e)}</td></tr>`;
             }
         }
 
         const applyFilters = () => {
-            keyword = ($('#resKeyword').value || '').trim();
-            minReturn = $('#resMin').value === '' ? null : Number($('#resMin').value);
-            maxReturn = $('#resMax').value === '' ? null : Number($('#resMax').value);
             page = 1;
             load();
         };
         $('#resSearch').onclick = applyFilters;
         $('#resReset').onclick = () => {
-            ['resKeyword', 'resMin', 'resMax'].forEach(k => $('#' + k).value = '');
-            keyword = '';
-            minReturn = null;
-            maxReturn = null;
+            ['resKeyword', 'resBatch', 'resStatus', 'resFail', 'resMin', 'resMax'].forEach(k => $('#' + k).value = '');
             page = 1;
             load();
         };
@@ -689,8 +790,10 @@
             }
         };
         $('#resNext').onclick = () => {
-            page++;
-            load();
+            if (page < totalPages) {
+                page++;
+                load();
+            }
         };
         $('#resRefresh').onclick = load;
         $('#resExport').onclick = () => {
@@ -698,9 +801,10 @@
                 toast('当前页没有可导出的数据', true);
                 return;
             }
-            const head = ['comboId', 'conditions', 'totalReturnPct', 'annualReturnPct', 'maxDrawdownPct', 'sharpe', 'winPct', 'profitFactor', 'trades', 'holdingDays', 'taskId'];
+            const exportCols = COLS.filter(([k]) => k !== 'detail');
+            const head = exportCols.map(x => x[1]);
             const q = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
-            const lines = [head.map(q).join(',')].concat(lastRows.map(r => head.map(k => q(r[k])).join(',')));
+            const lines = [head.map(q).join(',')].concat(lastRows.map(r => exportCols.map(([k]) => q(r[k])).join(',')));
             const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -709,6 +813,23 @@
             URL.revokeObjectURL(a.href);
             toast('已导出当前页 CSV');
         };
+
+        // 与 V2 一致：点击表头排序；V3 额外保留的 Combo/持仓天数等也支持。
+        $$('#screen table thead th').forEach((th, i) => {
+            const apiKey = SORT[COLS[i]?.[0]];
+            if (!apiKey) return;
+            th.style.cursor = 'pointer';
+            th.title = '点击排序';
+            th.onclick = () => {
+                if (sort === apiKey) asc = !asc;
+                else {
+                    sort = apiKey;
+                    asc = false;
+                }
+                page = 1;
+                load();
+            };
+        });
         await load();
     }
 

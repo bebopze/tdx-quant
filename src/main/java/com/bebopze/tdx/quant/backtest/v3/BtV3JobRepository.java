@@ -469,11 +469,12 @@ public class BtV3JobRepository {
         }
     }
 
-    public long countResults(long jobId, String keyword, Double minReturn, Double maxReturn) {
-        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM bt_v3_combo_result WHERE job_id=?");
+    public long countResults(long jobId, String keyword, Double minReturn, Double maxReturn,
+                             Integer failFastFlag, List<Long> comboIds) {
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM bt_v3_combo_result r WHERE r.job_id=?");
         List<Object> args = new ArrayList<>();
         args.add(jobId);
-        appendResultFilters(sql, args, keyword, minReturn, maxReturn);
+        appendResultFilters(sql, args, keyword, minReturn, maxReturn, failFastFlag, comboIds);
         try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql.toString())) {
             bind(ps, args);
             try (ResultSet rs = ps.executeQuery()) {
@@ -485,25 +486,50 @@ public class BtV3JobRepository {
     }
 
     public List<BtV3ResultDTO> results(long jobId, int page, int size, String sort, boolean asc,
-                                       String keyword, Double minReturn, Double maxReturn) {
-        String col = switch (sort == null ? "" : sort) {
-            case "annualReturnPct" -> "r.annual_return_pct";
-            case "maxDrawdownPct" -> "r.max_drawdown_pct";
-            case "sharpe" -> "r.sharpe";
+                                       String keyword, Double minReturn, Double maxReturn,
+                                       Integer failFastFlag, List<Long> comboIds) {
+        String key = sort == null ? "" : sort;
+        String col = switch (key) {
+            case "annualReturn", "annualReturnPct" -> "r.annual_return_pct";
+            case "maxDrawdown", "maxDrawdownPct" -> "r.max_drawdown_pct";
+            case "sharpe", "sharpeRatio" -> "r.sharpe";
             case "winPct" -> "r.win_pct";
             case "profitFactor" -> "r.profit_factor";
-            case "trades" -> "r.trades";
+            case "trades", "totalTrades" -> "r.trades";
             case "comboId" -> "r.combo_id";
+            case "holdingDays" -> "r.holding_days";
+            case "days", "totalDays" -> "r.days";
+            case "finalNav" -> "r.final_nav";
+            case "finalCapital" -> "r.final_nav";
+            case "totalTradeAmount" -> "r.total_trade_amount";
+            case "failFastFlag" -> "r.fail_fast";
+            case "avgPosPct" -> "r.avg_position_pct";
+            case "avgPosWhenHoldPct" -> "r.avg_pos_when_hold_pct";
+            case "profitDaysPct" -> "r.profit_days_pct";
+            case "drawDaysPct" -> "r.draw_days_pct";
+            case "lossDaysPct" -> "r.loss_days_pct";
+            case "holdPosDaysPct" -> "r.hold_pos_days_pct";
+            case "clearPosDaysPct" -> "(100 - r.hold_pos_days_pct)";
+            case "id", "taskId" -> "t.id";
+            case "batchNo" -> "t.batch_no";
+            case "gmtCreate" -> "t.gmt_create";
             default -> "r.total_return_pct";
         };
+        boolean taskSort = "id".equals(key) || "taskId".equals(key) || "batchNo".equals(key) || "gmtCreate".equals(key);
         // 默认按 total_return_pct 排序，走 idx_bt_v3_result_return(job_id,total_return_pct)；
-        // 不 LEFT JOIN TOP 表，避免排序阶段被额外关联拖慢。TOP taskId 在取回 50 行后单独补齐。
+        // 只有按任务字段排序时才关联 TOP/bt_task，避免默认排序被额外关联拖慢。
+        String join = taskSort
+                ? " LEFT JOIN bt_v3_top_task tt ON tt.job_id=r.job_id AND tt.combo_id=r.combo_id"
+                + " LEFT JOIN bt_task t ON t.id=tt.task_id"
+                : "";
         StringBuilder sql = new StringBuilder("SELECT r.combo_id,r.combo_mask,r.total_return_pct,r.annual_return_pct,"
-                                                      + "r.max_drawdown_pct,r.sharpe,r.win_pct,r.profit_factor,r.trades,r.holding_days,r.final_nav,r.days "
-                                                      + "FROM bt_v3_combo_result r WHERE r.job_id=?");
+                                                      + "r.max_drawdown_pct,r.sharpe,r.win_pct,r.profit_factor,r.trades,r.holding_days,r.final_nav,r.days,"
+                                                      + "r.total_trade_amount,r.fail_fast,r.avg_position_pct,r.profit_days_pct,r.draw_days_pct,"
+                                                      + "r.loss_days_pct,r.hold_pos_days_pct,r.avg_pos_when_hold_pct "
+                                                      + "FROM bt_v3_combo_result r" + join + " WHERE r.job_id=?");
         List<Object> args = new ArrayList<>();
         args.add(jobId);
-        appendResultFilters(sql, args, keyword, minReturn, maxReturn);
+        appendResultFilters(sql, args, keyword, minReturn, maxReturn, failFastFlag, comboIds);
         sql.append(" ORDER BY ").append(col).append(asc ? " ASC" : " DESC").append(" LIMIT ? OFFSET ?");
         args.add(size);
         args.add(Math.max(0, page - 1) * size);
@@ -526,6 +552,18 @@ public class BtV3JobRepository {
                     x.setHoldingDays(rs.getInt("holding_days"));
                     x.setFinalNav(rs.getDouble("final_nav"));
                     x.setDays(rs.getInt("days"));
+                    x.setTotalTradeAmount(rs.getDouble("total_trade_amount"));
+                    x.setFailFastFlag(rs.getInt("fail_fast"));
+                    x.setProfitDaysPct(rs.getDouble("profit_days_pct"));
+                    x.setDrawDaysPct(rs.getDouble("draw_days_pct"));
+                    x.setLossDaysPct(rs.getDouble("loss_days_pct"));
+                    x.setHoldPosDaysPct(rs.getDouble("hold_pos_days_pct"));
+                    x.setClearPosDaysPct(Math.max(0, 100 - rs.getDouble("hold_pos_days_pct")));
+                    x.setAvgPosWhenHoldPct(rs.getDouble("avg_pos_when_hold_pct"));
+                    x.setAvgPosPct(rs.getDouble("avg_position_pct"));
+                    x.setTotalTrades(x.getTrades());
+                    x.setTotalDays(x.getDays());
+                    x.setSharpeRatio(x.getSharpe());
                     out.add(x);
                 }
             }
@@ -554,29 +592,80 @@ public class BtV3JobRepository {
         for (BtV3ResultDTO r : rows) r.setTaskId(map.get(r.getComboId()));
     }
 
-    private static void appendResultFilters(StringBuilder sql, List<Object> args,
-                                            String keyword, Double minReturn, Double maxReturn) {
-        if (keyword != null && !keyword.isBlank()) {
-            long anyBits = 0L;
-            String kw = keyword.toLowerCase();
-            for (java.util.Map.Entry<String, Integer> e : BtV2CondV2.BUY_BIT.entrySet()) {
-                if (e.getKey().toLowerCase().contains(kw)) anyBits |= 1L << e.getValue();
+    /**
+     * TOP N 明细任务按 bt_task 字段过滤，返回匹配的 combo_id；未生成 task 的组合不参与 batch/status 过滤。
+     */
+    public List<Long> comboIdsByTaskFilter(long jobId, Integer batchNo, Integer status) {
+        StringBuilder sql = new StringBuilder("SELECT tt.combo_id FROM bt_v3_top_task tt JOIN bt_task t ON t.id=tt.task_id WHERE tt.job_id=?");
+        List<Object> args = new ArrayList<>();
+        args.add(jobId);
+        if (batchNo != null) {
+            sql.append(" AND t.batch_no=?");
+            args.add(batchNo);
+        }
+        if (status != null) {
+            sql.append(" AND t.status=?");
+            args.add(status);
+        }
+        List<Long> ids = new ArrayList<>();
+        try (Connection cn = dataSource.getConnection(); PreparedStatement ps = cn.prepareStatement(sql.toString())) {
+            bind(ps, args);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) ids.add(rs.getLong(1));
             }
-            if (anyBits == 0L) {
-                // 关键词没有匹配任何 B 条件：使用永假条件。
+        } catch (Exception e) {
+            throw new IllegalStateException("查询 TOP 任务过滤条件失败: " + e.getMessage(), e);
+        }
+        return ids;
+    }
+
+    private static void appendResultFilters(StringBuilder sql, List<Object> args,
+                                            String keyword, Double minReturn, Double maxReturn,
+                                            Integer failFastFlag, List<Long> comboIds) {
+        if (comboIds != null) {
+            if (comboIds.isEmpty()) {
                 sql.append(" AND 1=0");
             } else {
-                sql.append(" AND (combo_mask & ?) <> 0");
-                args.add(anyBits);
+                sql.append(" AND r.combo_id IN (");
+                for (int i = 0; i < comboIds.size(); i++) {
+                    if (i > 0) sql.append(',');
+                    sql.append('?');
+                    args.add(comboIds.get(i));
+                }
+                sql.append(')');
+            }
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            // 支持完整 B 策略串：C_MA5_偏离率<3,XZZB,MA120多,上SSF,N60日新高,大均线多头
+            // 以逗号/分号/空白拆分，多个条件按 AND 匹配；单个关键词仍按 OR 匹配包含它的别名。
+            String[] tokens = keyword.trim().split("[,，;；\\s]+");
+            for (String token : tokens) {
+                if (token == null || token.isBlank()) continue;
+                String kw = token.toLowerCase();
+                long tokenBits = 0L;
+                for (java.util.Map.Entry<String, Integer> e : BtV2CondV2.BUY_BIT.entrySet()) {
+                    if (e.getKey().toLowerCase().contains(kw)) tokenBits |= 1L << e.getValue();
+                }
+                if (tokenBits == 0L) {
+                    // 任意一个条件无法识别：整条完整策略不可能匹配。
+                    sql.append(" AND 1=0");
+                    return;
+                }
+                sql.append(" AND (r.combo_mask & ?) <> 0");
+                args.add(tokenBits);
             }
         }
         if (minReturn != null) {
-            sql.append(" AND total_return_pct >= ?");
+            sql.append(" AND r.total_return_pct >= ?");
             args.add(minReturn);
         }
         if (maxReturn != null) {
-            sql.append(" AND total_return_pct <= ?");
+            sql.append(" AND r.total_return_pct <= ?");
             args.add(maxReturn);
+        }
+        if (failFastFlag != null) {
+            sql.append(" AND r.fail_fast = ?");
+            args.add(failFastFlag);
         }
     }
 

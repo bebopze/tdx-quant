@@ -1254,3 +1254,27 @@ td.num, th.num {
     color: var(--accent);
     background: var(--panel-2)
 }
+
+/* list sortable headers: sortable fields are visible; active field shows asc/desc */
+.sortable-table thead th.sortable {
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap
+}
+
+.sortable-table thead th.sortable:hover {
+    background: color-mix(in srgb, var(--accent) 8%, var(--panel-2))
+}
+
+.sortable-table thead th.sortable.active {
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+    box-shadow: inset 0 -2px 0 var(--accent);
+    color: var(--accent)
+}
+
+.sortable-table thead th .sort-arrow {
+    color: var(--accent);
+    font-size: 9px;
+    margin-left: 3px
+}
