@@ -198,7 +198,7 @@
                        placeholder="主线策略">
             </div>
             <div class="col-md-1 form-group">
-                <input type="date" class="form-control form-control-sm" id="filterStartDate" value="2019-01-01"
+                <input type="date" class="form-control form-control-sm" id="filterStartDate" value="2016-01-01"
                        placeholder="回测开始日期">
                 <input type="date" class="form-control form-control-sm" id="filterEndDate"
                        placeholder="回测结束日期">
@@ -1651,6 +1651,7 @@
 
         // 默认值
         document.getElementById("filterEndDate").value = today;
+        // document.getElementById("filterStartDate").value = dateYearsAgoStr(new Date(), 10); // 10年前
 
 
         document.getElementById('selectAll').addEventListener('change', event => {

@@ -58,9 +58,35 @@ function toBoolean(strOrBool) {
  * @returns {string}  今日日期，格式为 "YYYY-MM-DD"
  */
 function todayStr() {
-    // 获取当前日期：YYYY-MM-DD
-    const today = new Date().toISOString().split('T')[0];
-    return today;
+    // 获取当前本地日期：YYYY-MM-DD（不能用 toISOString，凌晨会得到 UTC 的昨天）
+    return localDateStr(new Date());
+}
+
+
+/**
+ * 获取当前日期：YYYY-MM-DD
+ *
+ * @param date Date
+ * @param yearAgo 年数
+ * @returns {string}  今日日期，格式为 "YYYY-MM-DD"
+ */
+function dateYearsAgoStr(date, yearAgo) {
+    date.setFullYear(date.getFullYear() - yearAgo);
+    return localDateStr(date);
+}
+
+
+/**
+ * 本地日期格式化：YYYY-MM-DD
+ *
+ * @param date Date
+ * @returns {string}
+ */
+function localDateStr(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
 }
 
 
