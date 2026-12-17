@@ -3572,6 +3572,8 @@ public class BacktestStrategy {
 
         btCompareDTO.remove();
         btOpenBSDTO.remove();
+
+        BacktestCache.stock__inTopBlockCache.remove();
     }
 
 

@@ -26,8 +26,6 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bebopze.tdx.quant.common.cache.BacktestCache.stock__inTopBlockCache;
-
 
 /**
  * 主线策略
@@ -767,8 +765,9 @@ public class TopBlockStrategy {
                                                                                                          .collect(Collectors.toSet());
 
                         // Cache（code-name 列表）
-                        stock__inTopBlockCache.get(tradeDate, k -> Maps.newConcurrentMap())
-                                              .put(stockCode, stock__blockCodeNameSet__inTopBlock);
+                        BacktestCache.stock__inTopBlockCache.get()
+                                                            .get(tradeDate, k -> Maps.newConcurrentMap())
+                                                            .put(stockCode, stock__blockCodeNameSet__inTopBlock);
 
 
                         if (log.isDebugEnabled()) {
@@ -928,7 +927,11 @@ public class TopBlockStrategy {
     public Set<String> get__stock_topBlock__fromCache(LocalDate tradeDate, String stockCode) {
 
         // 主线板块
-        Set<String> stock__blockCodeNameSet__inTopBlock = stock__inTopBlockCache.asMap().getOrDefault(tradeDate, Maps.newHashMap()).get(stockCode);
+        Set<String> stock__blockCodeNameSet__inTopBlock = BacktestCache.stock__inTopBlockCache.get()
+                                                                                              .asMap()
+                                                                                              // 读路径 没有写入动作：缺失时用不可变 emptyMap，避免每次 miss 都 new HashMap/ConcurrentMap
+                                                                                              .getOrDefault(tradeDate, Collections.emptyMap())
+                                                                                              .get(stockCode);
 
 
         LocalDate cacheDate = tradeDate.minusDays(1);
@@ -936,7 +939,11 @@ public class TopBlockStrategy {
 
         // 个股当日 -> 未找到 对应主线板块[板块 当日回调 暂时转弱]     =>     往前找（限定50日内[一般不会超过20日]）
         while (CollectionUtils.isEmpty(stock__blockCodeNameSet__inTopBlock) && cacheDate.isAfter(cacheMinDate)) {
-            stock__blockCodeNameSet__inTopBlock = stock__inTopBlockCache.asMap().getOrDefault(cacheDate, Maps.newHashMap()).get(stockCode);
+            stock__blockCodeNameSet__inTopBlock = BacktestCache.stock__inTopBlockCache.get()
+                                                                                      .asMap()
+                                                                                      // 读路径 没有写入动作：缺失时用不可变 emptyMap，避免每次 miss 都 new HashMap/ConcurrentMap
+                                                                                      .getOrDefault(cacheDate, Collections.emptyMap())
+                                                                                      .get(stockCode);
             cacheDate = cacheDate.minusDays(1);
         }
 
