@@ -430,7 +430,7 @@ public class InitDataServiceImpl implements InitDataService {
 
 
         // 优化  ->  idx边界定位[二分查找]  +  subList （避免 全量数据 遍历）
-        BlockKlineLoader.loadAllBlockKline(startDate, endDate, data.blockDOList, 0);
+        BlockKlineLoader.loadAllBlockKline(startDate, endDate, data.blockDOList);
 
 
         // -------------------------------------------------------------------------------------------------------------

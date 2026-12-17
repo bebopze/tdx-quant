@@ -48,9 +48,9 @@ public class StockKlineLoader {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 行情起点（往前倒推 250个交易日 -> 1年[365个自然日]）    // TODO：并无任何计算 需要往前倒推 N月数据（EXT_DATA [RPS250/MA250/月多/...] 指标计算   ->   有独立的 DataDTO  数据拉取实现，与 BacktestCache 毫不相干！！！）
-        LocalDate dateLine_start = startDate.minusDays(10);
-        LocalDate dateLine_end = endDate;
+//        // 行情起点（往前倒推 N 个交易日 -> 1年[365个自然日]）    // TODO：并无任何计算 需要往前倒推 N月数据（EXT_DATA [RPS250/MA250/月多/...] 指标计算   ->   有独立的 DataDTO  数据拉取实现，与 BacktestCache 毫不相干！！！）
+//        LocalDate dateLine_start = startDate;
+//        LocalDate dateLine_end = endDate;
 
         log.info("loadAllStockKline - dateLine 截取（内存爆炸）    >>>     startDate : {}, endDate : {}", startDate, endDate);
 
@@ -65,7 +65,7 @@ public class StockKlineLoader {
         List<Future<?>> futures = new ArrayList<>();
 
         for (BaseStockDO e : stockDOList) {
-            futures.add(pool.submit(() -> processOneStock(e, dateLine_start, dateLine_end)));
+            futures.add(pool.submit(() -> processOneStock(e, startDate, endDate)));
         }
 
 
@@ -75,7 +75,7 @@ public class StockKlineLoader {
                 long start_2 = System.currentTimeMillis();
                 f.get();
                 log.info("loadAllStockKline - dateLine 截取（内存爆炸）    >>>     count : {} , [{} ~ {}] , stockTime : {} , totalTime : {}",
-                         count.incrementAndGet(), /*e.getCode(), e.getName(),*/ dateLine_start, dateLine_end, DateTimeUtil.formatNow2Hms(start_2), DateTimeUtil.formatNow2Hms(start));
+                         count.incrementAndGet(), /*e.getCode(), e.getName(),*/ startDate, endDate, DateTimeUtil.formatNow2Hms(start_2), DateTimeUtil.formatNow2Hms(start));
             } catch (Exception ex) {
                 log.error("loadAllStockKline - dateLine 截取（内存爆炸）    >>>     error: {}", ex.getMessage(), ex);
             }
