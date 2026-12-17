@@ -215,7 +215,7 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        endDate = DateTimeUtil.min(endDate, data.endDate());
+        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
 
 
         BtTaskDO taskDO = createBacktestTask(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate);
@@ -226,8 +226,8 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        LocalDate tradeDate = taskDO.getStartDate().minusDays(1);
-        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endDate());
+        LocalDate tradeDate = DateTimeUtil.max(taskDO.getStartDate(), data.startTradeDate());
+        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
 
 
         // 总资金
@@ -354,7 +354,7 @@ public class BacktestStrategy {
 
 
         LocalDate tradeDate = last_dailyReturnDO.getTradeDate();
-        update__endDate = DateTimeUtil.min(update__endDate, data.endDate());
+        update__endDate = DateTimeUtil.min(update__endDate, data.endTradeDate());
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -1887,8 +1887,8 @@ public class BacktestStrategy {
             idx = data.dateIndexMap.get(tradeDate);
 
 
-            if (!DateTimeUtil.between(tradeDate, data.startDate(), data.endDate())) {
-                throw new BizException(String.format("[日期：%s]非法，超出有效交易日范围", tradeDate));
+            if (!DateTimeUtil.between(tradeDate, data.startTradeDate(), data.endTradeDate())) {
+                throw new BizException(String.format("[日期：%s]非法，超出有效交易日范围[%s ~ %s]", tradeDate, data.startTradeDate(), data.endTradeDate()));
             }
         }
 
@@ -1913,8 +1913,8 @@ public class BacktestStrategy {
             idx = data.dateIndexMap.get(tradeDate);
 
 
-            if (!DateTimeUtil.between(tradeDate, data.startDate(), data.endDate())) {
-                throw new BizException(String.format("[日期：%s]非法，超出有效交易日范围", tradeDate));
+            if (!DateTimeUtil.between(tradeDate, data.startTradeDate(), data.endTradeDate())) {
+                throw new BizException(String.format("[日期：%s]非法，超出有效交易日范围[%s ~ %s]", tradeDate, data.startTradeDate(), data.endTradeDate()));
             }
         }
 

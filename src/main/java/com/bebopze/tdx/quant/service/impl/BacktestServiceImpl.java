@@ -446,7 +446,7 @@ public class BacktestServiceImpl implements BacktestService {
 
         // date
         LocalDate tradeDate = taskDO.getStartDate().minusDays(1);
-        LocalDate endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endDate());
+        LocalDate endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
 
 
         // ---------------------------------------------------------

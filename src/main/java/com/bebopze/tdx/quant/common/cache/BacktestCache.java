@@ -42,8 +42,8 @@ public class BacktestCache {
     /**
      * 缓存 时间段（initCache 参数，非实际 交易日-起始日期 [实际交易日 列表 -> dateList] ）
      */
-    public LocalDate startDate;
-    public LocalDate endDate;
+    public LocalDate dataCacheStartDate;
+    public LocalDate dataCacheEndDate;
 
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -302,8 +302,8 @@ public class BacktestCache {
     public String toString() {
         // toString  ->  OOM
         return "BacktestCache{" +
-                "startDate=" + startDate +
-                ", endDate=" + endDate +
+                "dataCacheStartDate=" + dataCacheStartDate +
+                ", dataCacheEndDate=" + dataCacheEndDate +
                 ", dateIndexMap=" + dateIndexMap.size() +
                 ", dateList=" + dateList.size() +
                 ", stockDOList=" + ListUtil.size(allType_stockDOList) +
@@ -580,17 +580,17 @@ public class BacktestCache {
     // -----------------------------------------------------------------------------------------------------------------
 
 
-    public LocalDate startDate() {
+    public LocalDate startTradeDate() {
         return CollectionUtils.isEmpty(dateList) ? null : dateList.getFirst();
     }
 
-    public LocalDate endDate() {
+    public LocalDate endTradeDate() {
         return CollectionUtils.isEmpty(dateList) ? null : dateList.getLast();
     }
 
 
     public boolean between(LocalDate date) {
-        return DateTimeUtil.between(date, startDate(), endDate());
+        return DateTimeUtil.between(date, startTradeDate(), endTradeDate());
     }
 
 

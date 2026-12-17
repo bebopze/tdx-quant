@@ -142,12 +142,12 @@ public class InitDataServiceImpl implements InitDataService {
                 return data;
             }
             log.warn("initData - 超出 Cache日期区间 -> Cache不可用   =>   扩展 Cache日期边界     >>>     cacheStartDate : {}, cacheEndDate : {}, startDate : {}, endDate : {}",
-                     data.startDate, data.endDate, startDate, endDate);
+                     data.dataCacheStartDate, data.dataCacheEndDate, startDate, endDate);
 
 
             // 超出 Cache日期区间   ->   Cache不可用     =>     扩展 Cache日期边界   ->   refreshCache
-            startDate = DateTimeUtil.min(startDate, data.startDate);
-            endDate = DateTimeUtil.max(endDate, data.endDate);
+            startDate = DateTimeUtil.min(startDate, data.dataCacheStartDate);
+            endDate = DateTimeUtil.max(endDate, data.dataCacheEndDate);
         }
 
 
@@ -167,8 +167,8 @@ public class InitDataServiceImpl implements InitDataService {
         loadAllBlockRelaStock();
 
 
-        data.setStartDate(startDate);
-        data.setEndDate(endDate);
+        data.setDataCacheStartDate(startDate);
+        data.setDataCacheEndDate(endDate);
         data.clearFunCache();
         init = true;
 
@@ -186,20 +186,20 @@ public class InitDataServiceImpl implements InitDataService {
 
 
         // 全量行情     ->     startDate = null,   endDate = null
-        if (Objects.equals(startDate, data.startDate) && Objects.equals(endDate, data.endDate)) {
+        if (Objects.equals(startDate, data.dataCacheStartDate) && Objects.equals(endDate, data.dataCacheEndDate)) {
             return true;
         }
 
 
         // 如果缓存的日期范围未初始化，则无法包含任何范围
-        if (data.startDate == null || data.endDate == null) {
+        if (data.dataCacheStartDate == null || data.dataCacheEndDate == null) {
             return false;
         }
 
 
         // IN Cache日期区间   ->   Cache可用
-        return DateTimeUtil.between(startDate, data.startDate, data.endDate)
-                && DateTimeUtil.between(endDate, data.startDate, data.endDate);
+        return DateTimeUtil.between(startDate, data.dataCacheStartDate, data.dataCacheEndDate)
+                && DateTimeUtil.between(endDate, data.dataCacheStartDate, data.dataCacheEndDate);
     }
 
 

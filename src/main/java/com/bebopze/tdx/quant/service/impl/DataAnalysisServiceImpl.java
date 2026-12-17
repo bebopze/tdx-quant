@@ -752,7 +752,7 @@ public class DataAnalysisServiceImpl implements DataAnalysisService {
 
 
         LocalDate tradeDate = startDate;
-        endDate = DateTimeUtil.min(endDate, data.endDate());
+        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
 
 
         while (tradeDate.isBefore(endDate)) {
