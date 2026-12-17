@@ -205,7 +205,7 @@ public class BacktestStrategy {
         // 数据初始化   ->   加载 全量行情数据
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
         long start = System.currentTimeMillis();
-        // TODO   优化：一次只加载 3年数据
+        // TODO   优化：一次只加载 N年数据（默认N=3）
         initData(startDate, endDate);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
 
@@ -3517,7 +3517,7 @@ public class BacktestStrategy {
 
 
         // 全量行情
-        data = initDataService.initData(startDate, endDate, btStockTypeSet, false, 0);
+        data = initDataService.initData(startDate, endDate, btStockTypeSet, false);
 
 
         log.info("--------------------------- data.allType_stockDOList - after      >>>     size : {} , 线程 : {}",

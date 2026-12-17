@@ -92,16 +92,6 @@ public class InitDataServiceImpl implements InitDataService {
     }
 
 
-    @Override
-    public BacktestCache initData(LocalDate startDate,
-                                  LocalDate endDate,
-                                  Set<Integer> btStockTypeSet,
-                                  boolean refresh) {
-
-        return initData(startDate, endDate, btStockTypeSet, refresh, 0);
-    }
-
-
     /**
      * 初始化  全量行情 Cache（全A + 全板块）
      *
@@ -112,16 +102,16 @@ public class InitDataServiceImpl implements InitDataService {
      * @param endDate
      * @param btStockTypeSet 股票类型：null-全部；1-A股；2-ETF；11-港股；12-美股；
      * @param refresh
-     * @param nMonth         往前倒推  N 月（多加载 N月数据，默认：0）    // TODO：并无任何计算 需要往前倒推 N月数据（EXT_DATA [RPS250/MA250/月多/...] 指标计算   ->   有独立的 DataDTO  数据拉取实现，与 BacktestCache 毫不相干！！！）
-     *                       后续考虑 彻底废弃此参数！！！
      * @return
      */
     @TotalTime
     @Synchronized
     @Override
-    public BacktestCache initData(LocalDate startDate, LocalDate endDate, Set<Integer> btStockTypeSet, boolean refresh,
-                                  int nMonth) {
-        log.info("initData     >>>     startDate : {}, endDate : {}, btStockTypeSet : {} , refresh : {}, nMonth : {}", startDate, endDate, btStockTypeSet, refresh, nMonth);
+    public BacktestCache initData(LocalDate startDate,
+                                  LocalDate endDate,
+                                  Set<Integer> btStockTypeSet,
+                                  boolean refresh) {
+        log.info("initData     >>>     startDate : {}, endDate : {}, btStockTypeSet : {} , refresh : {}", startDate, endDate, btStockTypeSet, refresh);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -156,7 +146,7 @@ public class InitDataServiceImpl implements InitDataService {
 
 
         // 加载   全量行情数据 - 个股+ETF
-        loadAllStockKline(startDate, endDate, btStockTypeSet, refresh, nMonth);
+        loadAllStockKline(startDate, endDate, btStockTypeSet, refresh);
 
 
         // 加载   全量行情数据 - 板块
@@ -248,8 +238,7 @@ public class InitDataServiceImpl implements InitDataService {
     private void loadAllStockKline(LocalDate startDate,
                                    LocalDate endDate,
                                    Set<Integer> btStockTypeSet,
-                                   boolean refresh,
-                                   int nMonth) {
+                                   boolean refresh) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -285,7 +274,7 @@ public class InitDataServiceImpl implements InitDataService {
 
 
         // 优化  ->  idx边界定位[二分查找]  +  subList （避免 全量数据 遍历）
-        StockKlineLoader.loadAllStockKline(startDate, endDate, data.allType_stockDOList, nMonth);
+        StockKlineLoader.loadAllStockKline(startDate, endDate, data.allType_stockDOList);
 
 
 //        // -------------------------------------------------------------------------------------------------------------

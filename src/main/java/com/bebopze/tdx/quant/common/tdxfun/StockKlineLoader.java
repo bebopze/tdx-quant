@@ -33,13 +33,10 @@ public class StockKlineLoader {
      * @param startDate
      * @param endDate
      * @param stockDOList
-     * @param nMonth      往前倒推  N 月（多加载 N月数据，默认：0）    // TODO：并无任何计算 需要往前倒推 N月数据（EXT_DATA [RPS250/MA250/月多/...] 指标计算   ->   有独立的 DataDTO  数据拉取实现，与 BacktestCache 毫不相干！！！）
-     *                    后续考虑 彻底废弃此参数！！！
      */
     public static void loadAllStockKline(LocalDate startDate,
                                          LocalDate endDate,
-                                         List<BaseStockDO> stockDOList,
-                                         int nMonth) {
+                                         List<BaseStockDO> stockDOList) {
 
 
         if (!startDate.isAfter(KLINE_START_DATE) && !endDate.isBefore(LocalDate.now())) {
@@ -52,7 +49,7 @@ public class StockKlineLoader {
 
 
         // 行情起点（往前倒推 250个交易日 -> 1年[365个自然日]）    // TODO：并无任何计算 需要往前倒推 N月数据（EXT_DATA [RPS250/MA250/月多/...] 指标计算   ->   有独立的 DataDTO  数据拉取实现，与 BacktestCache 毫不相干！！！）
-        LocalDate dateLine_start = startDate.minusMonths(nMonth).minusDays(10);
+        LocalDate dateLine_start = startDate.minusDays(10);
         LocalDate dateLine_end = endDate;
 
         log.info("loadAllStockKline - dateLine 截取（内存爆炸）    >>>     startDate : {}, endDate : {}", startDate, endDate);
