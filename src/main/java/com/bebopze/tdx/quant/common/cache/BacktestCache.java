@@ -271,16 +271,19 @@ public class BacktestCache {
      *
      * date     /     code - name
      */
+    public static Cache<LocalDate, Map<String, Set<String>>> newStockInTopBlockCache() {
+        return Caffeine.newBuilder()
+                       .maximumSize(1_0000)
+                       // .expireAfterWrite(10, TimeUnit.MINUTES)
+                       .expireAfterAccess(5, TimeUnit.MINUTES)
+                       .recordStats()
+                       .removalListener(createStatsRemovalListener("stock__inTopBlockCache", () -> BacktestCache.stock__inTopBlockCache.get()))
+                       .scheduler(Scheduler.systemScheduler())
+                       .build();
+    }
+
     // 业务历史缓存：必须按任务隔离，不能让不同任务共享（否则 top_block_set 会串任务）
-    public static final ThreadLocal<Cache<LocalDate, Map<String, Set<String>>>> stock__inTopBlockCache =
-            ThreadLocal.withInitial(() -> Caffeine.newBuilder()
-                                                  .maximumSize(1_0000)
-                                                  // .expireAfterWrite(10, TimeUnit.MINUTES)
-                                                  .expireAfterAccess(5, TimeUnit.MINUTES)
-                                                  .recordStats()
-                                                  .removalListener(createStatsRemovalListener("stock__InTopBlockCache", () -> BacktestCache.stock__inTopBlockCache.get()))
-                                                  .scheduler(Scheduler.systemScheduler())
-                                                  .build());
+    public static final ThreadLocal<Cache<LocalDate, Map<String, Set<String>>>> stock__inTopBlockCache = ThreadLocal.withInitial(BacktestCache::newStockInTopBlockCache);
 
 
     // -----------------------------------------------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +18,7 @@ import java.util.Set;
  * @date: 2025/12/10
  */
 @Data
-public class BacktestOpenBSDTO {
+public class BacktestOpenBSDTO implements Serializable {
 
 
     public LocalDate today_date;
@@ -33,5 +34,6 @@ public class BacktestOpenBSDTO {
     // 开盘S
     public Set<String> open_S___stockCodeSet = Sets.newHashSet();
     public Map<String, SellStrategyEnum> open_S___sell_infoMap = Maps.newHashMap();
+
 
 }

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.Set;
 
@@ -17,7 +18,7 @@ import java.util.Set;
  * @date: 2025/9/7
  */
 @Data
-public class BacktestCompareDTO {
+public class BacktestCompareDTO implements Serializable {
 
 
     /**

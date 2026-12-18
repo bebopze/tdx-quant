@@ -23,6 +23,7 @@ import com.bebopze.tdx.quant.strategy.buy.BuyStrategyFactory;
 import com.bebopze.tdx.quant.strategy.buy.ScoreSort;
 import com.bebopze.tdx.quant.strategy.TopBlockStrategy;
 import com.bebopze.tdx.quant.strategy.sell.SellStrategyFactory;
+import com.github.benmanes.caffeine.cache.Cache;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
@@ -3531,32 +3532,78 @@ public class BacktestStrategy {
     @Data
     public static class Backup {
         Stat x = new Stat();
-        Set<Long> tradeRecord___idSet__cache;
-        List<BtTradeRecordDO> tradeRecordList__cache;
+
+        Set<Long> tradeRecord___idSet__cache = Sets.newHashSet();
+        List<BtTradeRecordDO> tradeRecordList__cache = Lists.newArrayList();
+        BtDailyReturnDO prev_dailyReturnDO__cache = new BtDailyReturnDO();
+
+        BacktestCompareDTO btCompareDTO = new BacktestCompareDTO();
+        BacktestOpenBSDTO btOpenBSDTO = new BacktestOpenBSDTO();
+
+        /**
+         * 业务历史 cache 的快照（不是 Cache 引用）
+         * 恢复时必须重新创建 Cache 并 putAll，不能把同一个 Cache 实例再 set 回去
+         */
+        Map<LocalDate, Map<String, Set<String>>> stock__inTopBlockCache = Maps.newHashMap();
     }
 
 
     /**
-     * 备份
+     * 备份（深拷贝）
+     *
+     * <p>
+     * 注意：backup 返回的是不可变快照；多次 retry 时 restoreThreadLocal
+     * 必须再次 clone，不能直接把 backup 内部对象 set 到 ThreadLocal
+     * </p>
      */
     private Backup backupThreadLocal() {
         Backup backup = new Backup();
 
+
         // 深拷贝
         backup.x = DeepCopyUtil.deepCopy(x.get());
-        backup.tradeRecord___idSet__cache = Sets.newHashSet(tradeRecord___idSet__cache.get());
-        backup.tradeRecordList__cache = Lists.newArrayList(tradeRecordList__cache.get());
+
+        backup.tradeRecord___idSet__cache = DeepCopyUtil.deepCopy(tradeRecord___idSet__cache.get());
+        backup.tradeRecordList__cache = DeepCopyUtil.deepCopy(tradeRecordList__cache.get());
+        backup.prev_dailyReturnDO__cache = DeepCopyUtil.deepCopy(prev_dailyReturnDO__cache.get());
+
+        // 注意：BacktestCompareDTO 的关键字段是 transient；必须用反射 copy，不能用 JSON/Java 序列化
+        backup.btCompareDTO = DeepCopyUtil.deepCopy(btCompareDTO.get());
+        backup.btOpenBSDTO = DeepCopyUtil.deepCopy(btOpenBSDTO.get());
+
+        // Cache 本身不能直接赋值备份；保存 cache.asMap() 的 Map 快照
+        backup.stock__inTopBlockCache = DeepCopyUtil.deepCopy(BacktestCache.stock__inTopBlockCache.get().asMap());
+
 
         return backup;
     }
 
     /**
      * 恢复
+     *
+     * <p>
+     * 每次恢复都必须从 backup 重新 clone 一份状态，否则第一次恢复后
+     * retry 对 ThreadLocal 的修改会反向污染 backup，第二次 retry 不再回到原始状态
+     * </p>
      */
     private void restoreThreadLocal(Backup backup) {
-        x.set(backup.x);
-        tradeRecord___idSet__cache.set(backup.tradeRecord___idSet__cache);
-        tradeRecordList__cache.set(backup.tradeRecordList__cache);
+        x.set(DeepCopyUtil.deepCopy(backup.x));
+
+        tradeRecord___idSet__cache.set(Sets.newHashSet(backup.tradeRecord___idSet__cache));
+        tradeRecordList__cache.set(DeepCopyUtil.deepCopy(backup.tradeRecordList__cache));
+        prev_dailyReturnDO__cache.set(DeepCopyUtil.deepCopy(backup.prev_dailyReturnDO__cache));
+
+        btCompareDTO.set(DeepCopyUtil.deepCopy(backup.btCompareDTO));
+        btOpenBSDTO.set(DeepCopyUtil.deepCopy(backup.btOpenBSDTO));
+
+
+        // Cache
+        Cache<LocalDate, Map<String, Set<String>>> stock__inTopBlockCache = BacktestCache.newStockInTopBlockCache();
+        Map<LocalDate, Map<String, Set<String>>> cache__snapshot = DeepCopyUtil.deepCopy(backup.stock__inTopBlockCache);
+        if (cache__snapshot != null) {
+            stock__inTopBlockCache.putAll(cache__snapshot);
+        }
+        BacktestCache.stock__inTopBlockCache.set(stock__inTopBlockCache);
     }
 
 
