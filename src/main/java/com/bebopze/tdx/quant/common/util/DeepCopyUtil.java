@@ -128,6 +128,7 @@ public final class DeepCopyUtil {
     /**
      * 使用 JSON 序列化进行深拷贝（保留旧签名）
      */
+    @Deprecated
     @SneakyThrows
     public static <T> T deepCopy(T object, Class<T> clazz) {
         if (object == null) {
@@ -144,6 +145,7 @@ public final class DeepCopyUtil {
     /**
      * 使用 Jackson 序列化进行深拷贝
      */
+    @Deprecated
     @SneakyThrows
     public static <T> T deepCopy2(T object, Class<T> clazz) {
         if (object == null) {
@@ -161,6 +163,7 @@ public final class DeepCopyUtil {
     /**
      * 使用 Gson 进行深拷贝
      */
+    @Deprecated
     public static <T> T deepCopy3(T object, Class<T> clazz) {
         if (object == null) {
             return null;
