@@ -102,6 +102,7 @@ public class BtTaskServiceImpl extends ServiceImpl<BtTaskMapper, BtTaskDO> imple
         return JSON.to(BtTaskExtDataDTO.class, entity.getExtData());
     }
 
+
     @Override
     public void updateExtData(Long taskId, BacktestStrategy.Backup backup) {
         BtTaskDO entity = baseMapper.selectById(taskId);

@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.common.domain.dto.backtest;
 
+import com.alibaba.fastjson2.annotation.JSONField;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -94,12 +95,25 @@ public class BtCompareDTO implements Serializable {
     private double C_SSF_偏离率 = 5.0;
 
 
-    // -------------------------------------- 全局参数 上下文传递 --------------------------------------------------------------
+    // -------------------------------------- 全局参数 上下文传递（不参与序列化）---------------------------------------------
+
+
+    @Schema(description = "回测 任务批次号", example = "0")
     private Integer batchNo;
+
+    @Schema(description = "主线策略", example = "LV3", implementation = TopBlockStrategyEnum.class)
     private TopBlockStrategyEnum topBlockStrategyEnum;
+
+    @Schema(description = "B策略", example = "SSF多,月多")
     private Set<String> buyConSet;
+
+    @Schema(description = "S策略", example = "个股S,板块S,主线S")
     private Set<String> sellConSet;
+
+    @Schema(description = "回测 开始日期", example = "2019-01-01")
     private LocalDate startDate;
+
+    @Schema(description = "回测 结束日期", example = "2021-12-31")
     private LocalDate endDate;
 
 
@@ -116,17 +130,20 @@ public class BtCompareDTO implements Serializable {
     /**
      * 是否检查 交易记录：true-检查；false-不检查；
      */
+    @Schema(description = "是否检查 交易记录：true-检查；false-不检查；", example = "false")
     private boolean checkTradeFlag = false;
 
 
     /**
-     * B策略：A/B/C/D/E/F
+     * B策略：A/B/C/D/E/F/Random
      */
+    @Schema(description = "B策略：A/B/C/D/E/F/Random", example = "Random")
     private String buyStrategyKey = "Random";
 
     /**
      * S策略：A/B/C/D/E/F
      */
+    @Schema(description = "S策略：A/B/C/D/E/F", example = "A")
     private String sellStrategyKey = "A";
 
 
@@ -144,6 +161,12 @@ public class BtCompareDTO implements Serializable {
      * 检查 当日待买入个股列表 的 extData__conMap  是否 完全匹配（buyStrategy__conMap__list 中的）  任一 B策略组合
      */
     private boolean anyMatch__topStock_buyStrategy = false;
-    private int con2_num_1 = 1;
-    private int con2_num_2 = 1;
+
+
+    @JSONField(serialize = false)
+    private transient int con2_num_1 = 1;
+
+    @JSONField(serialize = false)
+    private transient int con2_num_2 = 1;
+
 }

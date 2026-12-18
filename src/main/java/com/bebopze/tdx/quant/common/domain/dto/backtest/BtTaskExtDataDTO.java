@@ -2,7 +2,6 @@ package com.bebopze.tdx.quant.common.domain.dto.backtest;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import com.alibaba.fastjson2.annotation.JSONField;
 import com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,14 +24,6 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BtTaskExtDataDTO {
-
-
-    /**
-     * 回测对照（可变参数）           =>     此字段：已彻底 废弃！  ->   backup 字段中 已包含 btCompareDTO
-     */
-    @Deprecated
-    @JSONField(serialize = false)
-    public BtCompareDTO btCompareDTO;
 
 
     /**
@@ -97,19 +88,6 @@ public class BtTaskExtDataDTO {
                 if (dto == null) {
                     dto = new BtTaskExtDataDTO();
                 }
-                if (dto.getBackup() == null && dto.getBtCompareDTO() != null) {
-                    // 兼容历史上直接写到已废弃字段的数据
-                    BacktestStrategy.Backup backup = new BacktestStrategy.Backup();
-                    backup.setBtCompareDTO(dto.getBtCompareDTO());
-                    dto.setBackup(backup);
-                }
-                // 兼容 2026-12-19 首次迁移时曾短暂放在 backup 下的旧位置
-                JSONObject backupJson = root.getJSONObject("backup");
-                if (backupJson != null) {
-                    if (dto.getLegacyExtData() == null && backupJson.get("legacyExtData") != null) {
-                        dto.setLegacyExtData(backupJson.getJSONObject("legacyExtData"));
-                    }
-                }
                 return dto;
             }
 
@@ -153,15 +131,9 @@ public class BtTaskExtDataDTO {
             return out;
         }
 
-        // 兼容极旧数据：已废弃的顶层 btCompareDTO
-        if (btCompareDTO != null) {
-            JSONObject dto = JSON.parseObject(JSON.toJSONString(btCompareDTO));
-            if (dto != null) {
-                out.putAll(dto);
-            }
-        }
         return out;
     }
+
 
     /**
      * 返回轻量的扁平 extDataJson（旧前端 extData 的语义），绝不返回完整 Backup JSON
