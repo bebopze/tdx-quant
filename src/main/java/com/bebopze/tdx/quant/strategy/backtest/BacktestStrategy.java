@@ -92,7 +92,7 @@ public class BacktestStrategy {
 
 
     /**
-     * 可变参数
+     * 可变参数（只读）
      */
     public static final ThreadLocal<BtCompareDTO> btCompareDTO = ThreadLocal.withInitial(BtCompareDTO::new);
 
@@ -153,6 +153,7 @@ public class BacktestStrategy {
 
         BtCompareDTO copy_btCompareDTO = new BtCompareDTO();
         BeanUtils.copyProperties(btCompareDTO, copy_btCompareDTO);
+        // 补充参数
         copy_btCompareDTO.setBatchNo(batchNo);
         copy_btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
         copy_btCompareDTO.setBuyConSet(buyConSet);
@@ -373,21 +374,21 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 恢复
-        restoreThreadLocal__update(taskId, tradeDate, last_dailyReturnDO);
-
-
-        // 回测-对照组 可变参数
-        BtCompareDTO btCompareDTO = JSON.parseObject(taskDO.getExtData(), BtCompareDTO.class);
-
-        btCompareDTO.setBatchNo(taskDO.getBatchNo());
-        btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
-        btCompareDTO.setBuyConSet(buyConSet);
-        btCompareDTO.setSellConSet(sellConSet);
-        btCompareDTO.setStartDate(taskDO.getStartDate());
-        btCompareDTO.setEndDate(taskDO.getEndDate());
-
-        BacktestStrategy.btCompareDTO.set(btCompareDTO);
+//        // 恢复
+//        restoreThreadLocal__update(taskId, tradeDate, last_dailyReturnDO);
+//
+//
+//        // 回测-对照组 可变参数
+//        BtCompareDTO btCompareDTO = JSON.parseObject(taskDO.getExtData(), BtCompareDTO.class);
+//
+//        btCompareDTO.setBatchNo(taskDO.getBatchNo());
+//        btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
+//        btCompareDTO.setBuyConSet(buyConSet);
+//        btCompareDTO.setSellConSet(sellConSet);
+//        btCompareDTO.setStartDate(taskDO.getStartDate());
+//        btCompareDTO.setEndDate(taskDO.getEndDate());
+//
+//        BacktestStrategy.btCompareDTO.set(btCompareDTO);
 
 
         // -------------------------------------------------------------------------------------------------------------
