@@ -18,7 +18,7 @@ import java.util.Set;
  * @date: 2025/9/7
  */
 @Data
-public class BacktestCompareDTO implements Serializable {
+public class BtCompareDTO implements Serializable {
 
 
     /**

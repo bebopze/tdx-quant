@@ -16,7 +16,7 @@ import java.util.List;
  */
 @Data
 @Schema(name = "BacktestFactorStatDTO", description = "回测TOP-N-B策略因子统计")
-public class BacktestFactorStatDTO {
+public class BtFactorStatDTO {
 
 
     @Schema(description = "ext_data 因子名", example = "XZZB")

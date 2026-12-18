@@ -1,7 +1,9 @@
 package com.bebopze.tdx.quant.dal.service.impl;
 
+import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.common.config.anno.DBLimiter;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.mapper.BtTaskMapper;
 import com.bebopze.tdx.quant.dal.service.IBtDailyReturnService;
@@ -9,6 +11,7 @@ import com.bebopze.tdx.quant.dal.service.IBtPositionRecordService;
 import com.bebopze.tdx.quant.dal.service.IBtTaskService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.bebopze.tdx.quant.dal.service.IBtTradeRecordService;
+import com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy;
 import com.mysql.cj.jdbc.exceptions.MysqlDataTruncation;
 import lombok.Synchronized;
 import lombok.extern.slf4j.Slf4j;
@@ -85,6 +88,38 @@ public class BtTaskServiceImpl extends ServiceImpl<BtTaskMapper, BtTaskDO> imple
     public BtTaskDO getBatchNoEntityByBatchNo(Integer batchNo) {
         return baseMapper.getBatchNoEntityByBatchNo(batchNo);
     }
+
+
+    // -------------------------------------------------------------------------------------------------------------
+
+
+    @Override
+    public BtTaskExtDataDTO getExtData(Long taskId) {
+        BtTaskDO taskDO = baseMapper.selectById(taskId);
+        String extData = taskDO.getExtData();
+
+        return JSON.to(BtTaskExtDataDTO.class, extData);
+    }
+
+    @Override
+    public void updateExtData(Long taskId, BacktestStrategy.Backup backup) {
+        BtTaskDO entity = baseMapper.selectById(taskId);
+
+
+        // 读取 DB extData旧值
+        BtTaskExtDataDTO db_extDataDTO = JSON.parseObject(entity.getExtData(), BtTaskExtDataDTO.class);
+        db_extDataDTO = db_extDataDTO == null ? new BtTaskExtDataDTO() : db_extDataDTO;
+
+        // 更新extData  ->  backup字段
+        db_extDataDTO.setBackup(backup);
+
+
+        entity.setExtData(JSON.toJSONString(db_extDataDTO));
+        baseMapper.updateById(entity);
+    }
+
+
+    // -------------------------------------------------------------------------------------------------------------
 
 
     @Synchronized

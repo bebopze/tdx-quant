@@ -4,7 +4,7 @@ import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.SellStrategyEnum;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -47,6 +47,6 @@ public interface SellStrategy {
                      Set<String> positionStockCodeSet,
 
                      Map<String, SellStrategyEnum> sell_infoMap,
-                     BacktestCompareDTO btCompareDTO);
+                     BtCompareDTO btCompareDTO);
 
 }

@@ -3,13 +3,13 @@ package com.bebopze.tdx.quant.service.impl;
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.constant.ThreadPoolType;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestAnalysisDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestFactorStatDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestStatisticsSummaryDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestTaskStatisticsDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtFactorStatDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtStatisticsSummaryDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.MaxDrawdownPctDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.NumUtil;
@@ -79,7 +79,7 @@ public class BacktestServiceImpl implements BacktestService {
 
     @Override
     public void execBacktest(LocalDate startDate, LocalDate endDate, boolean resume, Integer batchNo,
-                             BacktestCompareDTO btCompareDTO) {
+                             BtCompareDTO btCompareDTO) {
 
 
         List<Set<String>> buy_conCombinerSet = BuyStrategy__ConCombiner.generateCombinations(3);     // 7029
@@ -180,7 +180,7 @@ public class BacktestServiceImpl implements BacktestService {
                           LocalDate endDate,
                           boolean resume,
                           Integer batchNo,
-                          BacktestCompareDTO btCompareDTO) {
+                          BtCompareDTO btCompareDTO) {
 
 
         // Sell策略 ： 暂时固定
@@ -201,7 +201,7 @@ public class BacktestServiceImpl implements BacktestService {
                               LocalDate endDate,
                               boolean resume,
                               Integer batchNo,
-                              BacktestCompareDTO btCompareDTO) {
+                              BtCompareDTO btCompareDTO) {
 
 
         // B/S策略
@@ -237,7 +237,7 @@ public class BacktestServiceImpl implements BacktestService {
                                           boolean resume,
                                           Integer batchNo,
                                           Set<String> finishSet,
-                                          BacktestCompareDTO btCompareDTO) {
+                                          BtCompareDTO btCompareDTO) {
 
 
         // 任务批次号 - last
@@ -354,7 +354,7 @@ public class BacktestServiceImpl implements BacktestService {
                                           Set<String> sellConSet,
                                           BtTaskDO batchNoEntity,
                                           Set<String> finishSet,
-                                          BacktestCompareDTO btCompareDTO,
+                                          BtCompareDTO btCompareDTO,
                                           LocalDate startDate,
                                           LocalDate endDate) {
 
@@ -486,14 +486,14 @@ public class BacktestServiceImpl implements BacktestService {
 
 
     @Override
-    public BacktestTaskStatisticsDTO statisticsTask(Long taskId,
-                                                    List<Integer> batchNoList,
-                                                    Integer favoriteFlag,
-                                                    LocalDateTime startCreateTime,
-                                                    LocalDateTime endCreateTime,
-                                                    Integer topN,
-                                                    String sortBy,
-                                                    String sortDir) {
+    public BtTaskStatisticsDTO statisticsTask(Long taskId,
+                                              List<Integer> batchNoList,
+                                              Integer favoriteFlag,
+                                              LocalDateTime startCreateTime,
+                                              LocalDateTime endCreateTime,
+                                              Integer topN,
+                                              String sortBy,
+                                              String sortDir) {
 
         int limit = topN == null ? 30 : Math.max(1, Math.min(500, topN));
         String actualSortBy = StringUtils.isBlank(sortBy) ? "finalNav" : sortBy.trim();
@@ -503,7 +503,7 @@ public class BacktestServiceImpl implements BacktestService {
         all.sort(taskComparator(actualSortBy, actualSortDir));
         List<BtTaskDO> top = all.size() > limit ? Lists.newArrayList(all.subList(0, limit)) : all;
 
-        BacktestTaskStatisticsDTO result = new BacktestTaskStatisticsDTO();
+        BtTaskStatisticsDTO result = new BtTaskStatisticsDTO();
         result.setTaskId(taskId);
         result.setBatchNoList(batchNoList == null ? List.of() : Lists.newArrayList(batchNoList));
         result.setFavoriteFlag(favoriteFlag);
@@ -580,8 +580,8 @@ public class BacktestServiceImpl implements BacktestService {
         }
     }
 
-    private static BacktestStatisticsSummaryDTO summary(List<BtTaskDO> tasks) {
-        BacktestStatisticsSummaryDTO s = new BacktestStatisticsSummaryDTO();
+    private static BtStatisticsSummaryDTO summary(List<BtTaskDO> tasks) {
+        BtStatisticsSummaryDTO s = new BtStatisticsSummaryDTO();
         s.setAvgFinalNav(avg(tasks, BtTaskDO::getFinalNav));
         s.setMaxFinalNav(max(tasks, BtTaskDO::getFinalNav));
         s.setMinFinalNav(min(tasks, BtTaskDO::getFinalNav));
@@ -614,7 +614,7 @@ public class BacktestServiceImpl implements BacktestService {
         return tasks.stream().map(getter).filter(Objects::nonNull).min(BigDecimal::compareTo).orElse(null);
     }
 
-    private static List<BacktestFactorStatDTO> factorStats(List<BtTaskDO> tasks) {
+    private static List<BtFactorStatDTO> factorStats(List<BtTaskDO> tasks) {
         List<FactorAccumulator> accs = new ArrayList<>();
         for (BtTaskDO task : tasks) {
             if (StringUtils.isBlank(task.getBuyStrategy())) continue;
@@ -639,9 +639,9 @@ public class BacktestServiceImpl implements BacktestService {
             }
         }
         int total = Math.max(1, tasks.size());
-        List<BacktestFactorStatDTO> result = new ArrayList<>(accs.size());
+        List<BtFactorStatDTO> result = new ArrayList<>(accs.size());
         for (FactorAccumulator acc : accs) {
-            BacktestFactorStatDTO dto = new BacktestFactorStatDTO();
+            BtFactorStatDTO dto = new BtFactorStatDTO();
             dto.setFactor(acc.factor);
             dto.setCount(acc.count);
             dto.setFrequencyPct(BigDecimal.valueOf(acc.count * 100.0 / total)
@@ -652,10 +652,10 @@ public class BacktestServiceImpl implements BacktestService {
             dto.setTaskIds(acc.taskIds);
             result.add(dto);
         }
-        result.sort(Comparator.comparing(BacktestFactorStatDTO::getCount).reversed()
-                              .thenComparing(BacktestFactorStatDTO::getAvgFinalNav,
+        result.sort(Comparator.comparing(BtFactorStatDTO::getCount).reversed()
+                              .thenComparing(BtFactorStatDTO::getAvgFinalNav,
                                              Comparator.nullsLast(BigDecimal::compareTo).reversed())
-                              .thenComparing(BacktestFactorStatDTO::getFactor));
+                              .thenComparing(BtFactorStatDTO::getFactor));
         return result;
     }
 
@@ -697,14 +697,14 @@ public class BacktestServiceImpl implements BacktestService {
     }
 
     @Override
-    public BacktestAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate) {
+    public BtAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate) {
 
         // task
         BtTaskDO taskDO = btTaskService.getById(taskId);
         Assert.notNull(taskDO, String.format("task不存在：%s", taskId));
 
 
-        BacktestAnalysisDTO dto = new BacktestAnalysisDTO();
+        BtAnalysisDTO dto = new BtAnalysisDTO();
         dto.setTask(taskDO);
 
 

@@ -17,7 +17,7 @@ import java.util.List;
  */
 @Data
 @Schema(name = "BacktestTaskStatisticsDTO", description = "回测任务批次统计结果")
-public class BacktestTaskStatisticsDTO {
+public class BtTaskStatisticsDTO {
 
     @Schema(description = "任务ID过滤")
     private Long taskId;
@@ -50,12 +50,12 @@ public class BacktestTaskStatisticsDTO {
     private String sortDir;
 
     @Schema(description = "TOP-N汇总指标")
-    private BacktestStatisticsSummaryDTO summary;
+    private BtStatisticsSummaryDTO summary;
 
     @Schema(description = "TOP-N任务列表")
     private List<BtTaskDO> tasks = new ArrayList<>();
 
     @Schema(description = "B策略因子频率排行")
-    private List<BacktestFactorStatDTO> factorStats = new ArrayList<>();
+    private List<BtFactorStatDTO> factorStats = new ArrayList<>();
 
 }

@@ -8,8 +8,9 @@ import com.bebopze.tdx.quant.common.constant.BtTradeTypeEnum;
 import com.bebopze.tdx.quant.common.constant.SellStrategyEnum;
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestOpenBSDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtOpenBSDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineArrDTO;
 import com.bebopze.tdx.quant.common.util.*;
 import com.bebopze.tdx.quant.dal.entity.*;
@@ -93,7 +94,7 @@ public class BacktestStrategy {
     /**
      * 可变参数
      */
-    public static final ThreadLocal<BacktestCompareDTO> btCompareDTO = ThreadLocal.withInitial(BacktestCompareDTO::new);
+    public static final ThreadLocal<BtCompareDTO> btCompareDTO = ThreadLocal.withInitial(BtCompareDTO::new);
 
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -102,7 +103,7 @@ public class BacktestStrategy {
     /**
      * 开盘BS
      */
-    public static final ThreadLocal<BacktestOpenBSDTO> btOpenBSDTO = ThreadLocal.withInitial(BacktestOpenBSDTO::new);
+    public static final ThreadLocal<BtOpenBSDTO> btOpenBSDTO = ThreadLocal.withInitial(BtOpenBSDTO::new);
 
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -147,10 +148,10 @@ public class BacktestStrategy {
                          TopBlockStrategyEnum topBlockStrategyEnum,
                          Set<String> buyConSet, Set<String> sellConSet,
                          LocalDate startDate, LocalDate endDate,
-                         BacktestCompareDTO btCompareDTO) {
+                         BtCompareDTO btCompareDTO) {
 
 
-        BacktestCompareDTO copy_btCompareDTO = new BacktestCompareDTO();
+        BtCompareDTO copy_btCompareDTO = new BtCompareDTO();
         BeanUtils.copyProperties(btCompareDTO, copy_btCompareDTO);
         copy_btCompareDTO.setBatchNo(batchNo);
         copy_btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
@@ -167,7 +168,12 @@ public class BacktestStrategy {
         try {
             return execBacktest(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate);
         } finally {
-            clearThreadLocal();
+
+            try {
+                backupThreadLocal();
+            } finally {
+                clearThreadLocal();
+            }
         }
     }
 
@@ -176,9 +182,15 @@ public class BacktestStrategy {
     public void backtest_update(Long taskId, LocalDate update__startDate, LocalDate update__endDate) {
 
         try {
+            restoreThreadLocal(taskId);
             execBacktest__update(taskId, update__startDate, update__endDate);
         } finally {
-            clearThreadLocal();
+
+            try {
+                backupThreadLocal();
+            } finally {
+                clearThreadLocal();
+            }
         }
     }
 
@@ -366,7 +378,7 @@ public class BacktestStrategy {
 
 
         // 回测-对照组 可变参数
-        BacktestCompareDTO btCompareDTO = JSON.parseObject(taskDO.getExtData(), BacktestCompareDTO.class);
+        BtCompareDTO btCompareDTO = JSON.parseObject(taskDO.getExtData(), BtCompareDTO.class);
 
         btCompareDTO.setBatchNo(taskDO.getBatchNo());
         btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
@@ -394,7 +406,7 @@ public class BacktestStrategy {
 
             tradeDate = tradeDateIncr(tradeDate);
             // 备份
-            Backup backup = backupThreadLocal();
+            // Backup backup = backupThreadLocal();
 
 
             try {
@@ -405,7 +417,7 @@ public class BacktestStrategy {
 
 
                 // retry
-                retryExecBacktestDaily(topBlockStrategyEnum, buyConSet, sellConSet, tradeDate, taskDO, backup, 5);
+                // retryExecBacktestDaily(topBlockStrategyEnum, buyConSet, sellConSet, tradeDate, taskDO, backup, 5);
             }
         }
 
@@ -1116,7 +1128,7 @@ public class BacktestStrategy {
         print__open_BS__close_BS("open_BS");
 
 
-        BacktestOpenBSDTO bt_openBSDTO = btOpenBSDTO.get();
+        BtOpenBSDTO bt_openBSDTO = btOpenBSDTO.get();
         if (is_openBS(tradeDate)) {
             Stat stat = x.get();
             log.info("open_BS -> 账户统计数据 - start     >>>     [{}] [{}] , stat : {}", stat.taskId, tradeDate, JSON.toJSONString(stat));
@@ -1137,7 +1149,7 @@ public class BacktestStrategy {
 
 
     private void open_B(LocalDate tradeDate) {
-        BacktestOpenBSDTO bt_OpenBSDTO = btOpenBSDTO.get();
+        BtOpenBSDTO bt_OpenBSDTO = btOpenBSDTO.get();
         if (!is_openBS(tradeDate)) {
             return;
         }
@@ -1181,7 +1193,7 @@ public class BacktestStrategy {
 
     private void open_S(LocalDate tradeDate) {
 
-        BacktestOpenBSDTO bt_OpenBSDTO = btOpenBSDTO.get();
+        BtOpenBSDTO bt_OpenBSDTO = btOpenBSDTO.get();
         if (!is_openBS(tradeDate)) {
             return;
         }
@@ -1220,7 +1232,7 @@ public class BacktestStrategy {
 
     private void clear__prevDate__btOpenBSDTO() {
         // clear  ->  prev_date__开盘BS
-        BacktestStrategy.btOpenBSDTO.set(new BacktestOpenBSDTO());
+        BacktestStrategy.btOpenBSDTO.set(new BtOpenBSDTO());
     }
 
 
@@ -3403,7 +3415,7 @@ public class BacktestStrategy {
      */
 
     private boolean is_openBS(LocalDate today_tradeDate) {
-        BacktestOpenBSDTO bt_openBSDTO = btOpenBSDTO.get();
+        BtOpenBSDTO bt_openBSDTO = btOpenBSDTO.get();
         return bt_openBSDTO != null && Objects.equals(bt_openBSDTO.next_date, today_tradeDate);
     }
 
@@ -3537,8 +3549,8 @@ public class BacktestStrategy {
         List<BtTradeRecordDO> tradeRecordList__cache = Lists.newArrayList();
         BtDailyReturnDO prev_dailyReturnDO__cache = new BtDailyReturnDO();
 
-        BacktestCompareDTO btCompareDTO = new BacktestCompareDTO();
-        BacktestOpenBSDTO btOpenBSDTO = new BacktestOpenBSDTO();
+        BtCompareDTO btCompareDTO = new BtCompareDTO();
+        BtOpenBSDTO btOpenBSDTO = new BtOpenBSDTO();
 
         /**
          * 业务历史 cache 的快照（不是 Cache 引用）
@@ -3575,7 +3587,16 @@ public class BacktestStrategy {
         backup.stock__inTopBlockCache = DeepCopyUtil.deepCopy(BacktestCache.stock__inTopBlockCache.get().asMap());
 
 
+        // save
+        btTaskService.updateExtData(x.get().taskId, backup);
+
         return backup;
+    }
+
+
+    private void restoreThreadLocal(Long taskId) {
+        BtTaskExtDataDTO extDataDTO = btTaskService.getExtData(taskId);
+        restoreThreadLocal(extDataDTO.backup);
     }
 
     /**
@@ -3587,9 +3608,14 @@ public class BacktestStrategy {
      * </p>
      */
     private void restoreThreadLocal(Backup backup) {
+        if (backup == null) {
+            return;
+        }
+
+
         x.set(DeepCopyUtil.deepCopy(backup.x));
 
-        tradeRecord___idSet__cache.set(Sets.newHashSet(backup.tradeRecord___idSet__cache));
+        tradeRecord___idSet__cache.set(DeepCopyUtil.deepCopy(backup.tradeRecord___idSet__cache));
         tradeRecordList__cache.set(DeepCopyUtil.deepCopy(backup.tradeRecordList__cache));
         prev_dailyReturnDO__cache.set(DeepCopyUtil.deepCopy(backup.prev_dailyReturnDO__cache));
 

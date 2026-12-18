@@ -1,7 +1,9 @@
 package com.bebopze.tdx.quant.dal.service;
 
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.baomidou.mybatisplus.spring.service.IService;
+import com.bebopze.tdx.quant.strategy.backtest.BacktestStrategy;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,6 +42,24 @@ public interface IBtTaskService extends IService<BtTaskDO> {
     BtTaskDO getLastBatchNoEntity();
 
     BtTaskDO getBatchNoEntityByBatchNo(Integer batchNo);
+
+
+    /**
+     * GET     ->     获取 ext_data JSON  ->  backup字段
+     *
+     * @param taskId
+     * @return
+     */
+    BtTaskExtDataDTO getExtData(Long taskId);
+
+    /**
+     * UPDATE    ->     更新 ext_data JSON  ->  backup字段
+     *
+     * @param taskId
+     * @param backup
+     */
+    void updateExtData(Long taskId, BacktestStrategy.Backup backup);
+
 
     int delErrTaskByBatchNo(Integer batchNo);
 

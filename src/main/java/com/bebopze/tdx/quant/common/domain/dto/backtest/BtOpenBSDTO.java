@@ -18,7 +18,7 @@ import java.util.Set;
  * @date: 2025/12/10
  */
 @Data
-public class BacktestOpenBSDTO implements Serializable {
+public class BtOpenBSDTO implements Serializable {
 
 
     public LocalDate today_date;

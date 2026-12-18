@@ -14,7 +14,7 @@ import java.math.BigDecimal;
  */
 @Data
 @Schema(name = "BacktestStatisticsSummaryDTO", description = "回测TOP-N汇总指标")
-public class BacktestStatisticsSummaryDTO {
+public class BtStatisticsSummaryDTO {
 
     @Schema(description = "平均结束净值")
     private BigDecimal avgFinalNav;

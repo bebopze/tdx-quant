@@ -290,9 +290,9 @@ public class BtTaskDO implements Serializable {
     private String drawdownResult;
 
     /**
-     * 扩展字段-JSON
+     * 扩展字段-JSON（BtTaskExtDataDTO）
      */
-    @Schema(description = "扩展字段-JSON")
+    @Schema(description = "扩展字段-JSON（BtTaskExtDataDTO）")
     @TableField("ext_data")
     // @JsonIgnore
     @JsonRawValue

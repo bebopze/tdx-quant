@@ -5,7 +5,7 @@ import com.bebopze.tdx.quant.client.KlineAPI;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.*;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BSStrategyInfoDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.topblock.TopPoolAvgPctDTO;
 import com.bebopze.tdx.quant.common.domain.dto.topblock.TopStockDTO;
 import com.bebopze.tdx.quant.common.domain.dto.topblock.TopStockPoolDTO;
@@ -57,7 +57,7 @@ public class StrategyServiceImpl implements StrategyService {
 
     public static final ThreadLocal<BacktestStrategy.Stat> x = BacktestStrategy.x;
 
-    public static final ThreadLocal<BacktestCompareDTO> btCompareDTO = BacktestStrategy.btCompareDTO;
+    public static final ThreadLocal<BtCompareDTO> btCompareDTO = BacktestStrategy.btCompareDTO;
 
 
     @Autowired
@@ -104,7 +104,7 @@ public class StrategyServiceImpl implements StrategyService {
         //    "ztFlag": "true"
         // }
 
-        BacktestCompareDTO btCompareDTO_1 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_1 = new BtCompareDTO();
         btCompareDTO_1.setMarketPosLimitFlag(false);
         btCompareDTO_1.setScoreSortN(20);
         btCompareDTO_1.setSingleStockMaxBuyAvlPct(100.0);
@@ -154,7 +154,7 @@ public class StrategyServiceImpl implements StrategyService {
         //    "ztFlag": "true"
         // }
 
-        BacktestCompareDTO btCompareDTO_2 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_2 = new BtCompareDTO();
         btCompareDTO_2.setMarketPosLimitFlag(true);
         btCompareDTO_2.setScoreSortN(100);
         btCompareDTO_2.setSingleStockMaxBuyAvlPct(100.0);
@@ -204,7 +204,7 @@ public class StrategyServiceImpl implements StrategyService {
         //    "ztFlag": "true"
         // }
 
-        BacktestCompareDTO btCompareDTO_3 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_3 = new BtCompareDTO();
         btCompareDTO_3.setMarketPosLimitFlag(true);
         btCompareDTO_3.setScoreSortN(100);
         btCompareDTO_3.setSingleStockMaxBuyAvlPct(100.0);
@@ -254,7 +254,7 @@ public class StrategyServiceImpl implements StrategyService {
         // }
 
 
-        BacktestCompareDTO btCompareDTO_4 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_4 = new BtCompareDTO();
         btCompareDTO_4.setMarketPosLimitFlag(true);
         btCompareDTO_4.setScoreSortN(100);
         btCompareDTO_4.setSingleStockMaxBuyAvlPct(100.0);
@@ -303,7 +303,7 @@ public class StrategyServiceImpl implements StrategyService {
         // }
 
 
-        BacktestCompareDTO btCompareDTO_5 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_5 = new BtCompareDTO();
         btCompareDTO_5.setMarketPosLimitFlag(true);
         btCompareDTO_5.setScoreSortN(100);
         btCompareDTO_5.setSingleStockMaxBuyAvlPct(100.0);
@@ -354,7 +354,7 @@ public class StrategyServiceImpl implements StrategyService {
         // }
 
 
-        BacktestCompareDTO btCompareDTO_6 = new BacktestCompareDTO();
+        BtCompareDTO btCompareDTO_6 = new BtCompareDTO();
         btCompareDTO_6.setMarketPosLimitFlag(true);
         btCompareDTO_6.setScoreSortN(100);
         btCompareDTO_6.setSingleStockMaxBuyAvlPct(100.0);

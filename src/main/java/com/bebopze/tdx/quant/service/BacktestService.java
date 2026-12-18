@@ -1,9 +1,9 @@
 package com.bebopze.tdx.quant.service;
 
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestAnalysisDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestTaskStatisticsDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
 import org.springframework.scheduling.annotation.Async;
@@ -38,7 +38,7 @@ public interface BacktestService {
                       LocalDate endDate,
                       boolean resume,
                       Integer batchNo,
-                      BacktestCompareDTO btCompareDTO);
+                      BtCompareDTO btCompareDTO);
 
 
     /**
@@ -61,7 +61,7 @@ public interface BacktestService {
                    LocalDate endDate,
                    boolean resume,
                    Integer batchNo,
-                   BacktestCompareDTO btCompareDTO);
+                   BtCompareDTO btCompareDTO);
 
 
     Long backtestTrade(TopBlockStrategyEnum topBlockStrategyEnum,
@@ -69,7 +69,7 @@ public interface BacktestService {
                        LocalDate endDate,
                        boolean resume,
                        Integer batchNo,
-                       BacktestCompareDTO btCompareDTO);
+                       BtCompareDTO btCompareDTO);
 
     void checkBacktest(Long taskId);
 
@@ -82,16 +82,16 @@ public interface BacktestService {
                             String sortBy,
                             String sortDir);
 
-    BacktestTaskStatisticsDTO statisticsTask(Long taskId,
-                                             List<Integer> batchNo,
-                                             Integer favoriteFlag,
-                                             LocalDateTime startCreateTime,
-                                             LocalDateTime endCreateTime,
-                                             Integer topN,
-                                             String sortBy,
-                                             String sortDir);
+    BtTaskStatisticsDTO statisticsTask(Long taskId,
+                                       List<Integer> batchNo,
+                                       Integer favoriteFlag,
+                                       LocalDateTime startCreateTime,
+                                       LocalDateTime endCreateTime,
+                                       Integer topN,
+                                       String sortBy,
+                                       String sortDir);
 
-    BacktestAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate);
+    BtAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate);
 
     void favoriteTask(Long taskId, Integer favoriteFlag);
 

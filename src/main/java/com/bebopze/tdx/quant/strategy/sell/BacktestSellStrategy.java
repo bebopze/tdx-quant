@@ -5,7 +5,7 @@ import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.SellStrategyEnum;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineArrDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
@@ -66,7 +66,7 @@ public class BacktestSellStrategy implements SellStrategy {
                             LocalDate tradeDate,
                             Set<String> positionStockCodeSet,
                             Map<String, SellStrategyEnum> sell_infoMap,
-                            BacktestCompareDTO btCompareDTO) {
+                            BtCompareDTO btCompareDTO) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ public class BacktestSellStrategy implements SellStrategy {
                                            BacktestCache data,
                                            LocalDate tradeDate,
                                            Map<String, SellStrategyEnum> sell_infoMap,
-                                           BacktestCompareDTO btCompareDTO) {
+                                           BtCompareDTO btCompareDTO) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -228,7 +228,7 @@ public class BacktestSellStrategy implements SellStrategy {
                              ExtDataArrDTO extDataArrDTO,
                              Integer idx,
                              StockFun fun,
-                             BacktestCompareDTO btCompareDTO,
+                             BtCompareDTO btCompareDTO,
                              Map<String, Double> posCostMap) {
 
 

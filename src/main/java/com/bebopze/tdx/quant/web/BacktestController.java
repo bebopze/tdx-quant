@@ -3,9 +3,9 @@ package com.bebopze.tdx.quant.web;
 import com.bebopze.tdx.quant.client.KlineAPI;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.Result;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestAnalysisDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestTaskStatisticsDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
 import com.bebopze.tdx.quant.common.util.ConvertUtil;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
@@ -59,7 +59,7 @@ public class BacktestController {
 
 
                                      @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":true,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
-                                     @RequestBody BacktestCompareDTO btCompareDTO) {
+                                     @RequestBody BtCompareDTO btCompareDTO) {
 
 
         backTestService.execBacktest(startDate, endDate(endDate), resume, batchNo, btCompareDTO);
@@ -114,7 +114,7 @@ public class BacktestController {
 
 
                                   @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":true,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
-                                  @RequestBody BacktestCompareDTO btCompareDTO) {
+                                  @RequestBody BtCompareDTO btCompareDTO) {
 
 
         Set<String> _buyConSet = ConvertUtil.str2Set(buyConList);
@@ -173,7 +173,7 @@ public class BacktestController {
 
 
                                       @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":false,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
-                                      @RequestBody BacktestCompareDTO btCompareDTO) {
+                                      @RequestBody BtCompareDTO btCompareDTO) {
 
 
         return Result.SUC(backTestService.backtestTrade(topBlockStrategyEnum, startDate, endDate(endDate), false, 0, btCompareDTO));
@@ -208,7 +208,7 @@ public class BacktestController {
 
     @Operation(summary = "回测 - 批次 TOP-N 因子统计", description = "对批次/任务集合按指定字段排序，取 TOP-N，统计 buyStrategy 中每个 ext_data 因子的出现频率")
     @GetMapping("/task/statistics")
-    public Result<BacktestTaskStatisticsDTO> statisticsTask(
+    public Result<BtTaskStatisticsDTO> statisticsTask(
             @RequestParam(required = false) Long taskId,
             @RequestParam(required = false, defaultValue = "") String batchNoList,
             @RequestParam(required = false) Integer favoriteFlag,
@@ -225,12 +225,12 @@ public class BacktestController {
 
     @Operation(summary = "回测 - 结果分析", description = "回测 - 结果分析")
     @GetMapping("/analysis")
-    public Result<BacktestAnalysisDTO> analysis(@RequestParam(defaultValue = "1") Long taskId,
+    public Result<BtAnalysisDTO> analysis(@RequestParam(defaultValue = "1") Long taskId,
 
-                                                @Schema(description = "交易日", example = "2017-01-01")
+                                          @Schema(description = "交易日", example = "2017-01-01")
                                                 @RequestParam(defaultValue = "2017-01-01") LocalDate startDate,
 
-                                                @Schema(description = "交易日", example = "2025-10-31")
+                                          @Schema(description = "交易日", example = "2025-10-31")
                                                 @RequestParam(required = false) LocalDate endDate) {
 
 
@@ -240,9 +240,9 @@ public class BacktestController {
 
     @Operation(summary = "回测 - 收藏", description = "回测 - 收藏")
     @GetMapping("/task/favorite")
-    public Result<BacktestAnalysisDTO> favoriteTask(@RequestParam(defaultValue = "1") Long taskId,
+    public Result<BtAnalysisDTO> favoriteTask(@RequestParam(defaultValue = "1") Long taskId,
 
-                                                    @Schema(description = "是否收藏：0-否；1-是", example = "1")
+                                              @Schema(description = "是否收藏：0-否；1-是", example = "1")
                                                     @RequestParam(defaultValue = "1") Integer favoriteFlag) {
 
 

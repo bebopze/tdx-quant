@@ -4,7 +4,7 @@ import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
 import com.bebopze.tdx.quant.common.constant.SellStrategyEnum;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BacktestCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.kline.ExtDataArrDTO;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
@@ -55,7 +55,7 @@ public class BacktestSellStrategy_WPG implements SellStrategy {
                             LocalDate tradeDate,
                             Set<String> positionStockCodeSet,
                             Map<String, SellStrategyEnum> sell_infoMap,
-                            BacktestCompareDTO btCompareDTO) {
+                            BtCompareDTO btCompareDTO) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ public class BacktestSellStrategy_WPG implements SellStrategy {
                                            BacktestCache data,
                                            LocalDate tradeDate,
                                            Map<String, SellStrategyEnum> sell_infoMap,
-                                           BacktestCompareDTO btCompareDTO) {
+                                           BtCompareDTO btCompareDTO) {
 
 
         // -------------------------------------------------------------------------------------------------------------

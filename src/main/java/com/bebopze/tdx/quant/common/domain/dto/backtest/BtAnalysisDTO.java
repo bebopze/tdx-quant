@@ -19,7 +19,7 @@ import java.util.List;
  * @date: 2025/7/26
  */
 @Data
-public class BacktestAnalysisDTO {
+public class BtAnalysisDTO {
 
 
     /**
