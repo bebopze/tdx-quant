@@ -100,27 +100,27 @@ public class BtCompareDTO implements Serializable {
 
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient Integer batchNo;
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient TopBlockStrategyEnum topBlockStrategyEnum;
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient Set<String> buyConSet;
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient Set<String> sellConSet;
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient LocalDate startDate;
 
     @JsonIgnore
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient LocalDate endDate;
 
 
@@ -130,7 +130,7 @@ public class BtCompareDTO implements Serializable {
     /**
      * 是否开启 快速失败：true-是；false-否；
      */
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     @Schema(description = "是否开启 快速失败：true-开启；false-关闭", example = "true")
     private transient boolean failFastFlag = true;
 
@@ -138,27 +138,27 @@ public class BtCompareDTO implements Serializable {
     /**
      * 是否检查 交易记录：true-检查；false-不检查；
      */
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient boolean checkTradeFlag = false;
 
 
     /**
      * B策略：A/B/C/D/E/F
      */
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient String buyStrategyKey = "Random";
 
     /**
      * S策略：A/B/C/D/E/F
      */
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     private transient String sellStrategyKey = "A";
 
 
     /**
      * 是否开启 taskList：true-是；false-否；
      */
-    @JSONField(serialize = false)
+//    @JSONField(serialize = false)
     @Schema(description = "是否开启 taskList：true-开启；false-关闭", example = "false")
     private transient boolean taskListFlag = false;
 

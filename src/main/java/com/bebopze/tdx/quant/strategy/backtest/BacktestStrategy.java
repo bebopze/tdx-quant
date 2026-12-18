@@ -184,7 +184,7 @@ public class BacktestStrategy {
 
         try {
             restoreThreadLocal(taskId);
-            execBacktest__update(taskId, update__startDate, update__endDate);
+            execBacktest__update_2(taskId, update__startDate, update__endDate);
         } finally {
 
             try {
@@ -304,6 +304,118 @@ public class BacktestStrategy {
     }
 
 
+    private void execBacktest__update_2(Long taskId, LocalDate startDate, LocalDate endDate) {
+        log.info("execBacktest__update_2 start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
+                 taskId, startDate, endDate);
+//        log.info("execBacktest start     >>>     batchNo : {} , topBlockStrategyEnum : {} , buyConSet : {} , sellConSet : {} , startDate : {} , endDate : {} , btCompareDTO : {}",
+//                 batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate, JSON.toJSONString(btCompareDTO.get()));
+
+
+//        endDate = DateTimeUtil.min(endDate, LocalDate.now());
+
+
+        LocalDate tradeDate = x.get().tradeDate;
+        startDate = DateTimeUtil.min(startDate, tradeDate);
+        endDate = DateTimeUtil.min(endDate, LocalDate.now());
+
+
+//        // 总资金
+//        double prevCapital = x.get().prevCapital;
+//        // 可用金额
+//        double prevAvlCapital = x.get().prevAvlCapital;
+        Stat _x = DeepCopyUtil.deepCopy(x.get());
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        //                              回测-task   pre   ==>   板块、个股   行情数据 初始化
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // 数据初始化   ->   加载 全量行情数据
+        log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
+        long start = System.currentTimeMillis();
+        // TODO   优化：一次只加载 N年数据（默认N=3）
+        initData(startDate, endDate);
+        log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        //                                            回测-task   创建
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
+
+
+        // BtTaskDO taskDO = createBacktestTask(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate);
+        BtTaskDO taskDO = btTaskService.getById(taskId);
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        //                                            回测-task   按日 循环执行
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        tradeDate = DateTimeUtil.max(taskDO.getStartDate(), data.startTradeDate());
+        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
+
+
+        // 总资金
+//        x.get().prevCapital = taskDO.getInitialCapital().doubleValue();
+//        x.get().prevCapital = prevCapital;
+        // 可用金额
+//        x.get().prevAvlCapital = taskDO.getInitialCapital().doubleValue();
+//        x.get().prevAvlCapital = prevAvlCapital;
+
+
+        x.set(_x);
+
+
+        while (tradeDate.isBefore(endDate)) {
+
+
+            // ------------------ fail-fast（BS策略 快速淘汰）
+            if (failFast(taskDO, tradeDate)) {
+                taskDO.setFailFastFlag(1);
+                taskDO.setEndDate(tradeDate);
+                break;
+            }
+
+
+            tradeDate = tradeDateIncr(tradeDate);
+
+
+            try {
+                // 每日 - 回测（B/S）
+                execBacktestDaily(btCompareDTO.get().getTopBlockStrategyEnum(), btCompareDTO.get().getBuyConSet(), btCompareDTO.get().getSellConSet(), tradeDate, taskDO);
+            } catch (Exception e) {
+                log.error("execBacktestDaily     >>>     taskId : {} , tradeDate : {} , exMsg : {}", taskDO.getId(), tradeDate, e.getMessage(), e);
+
+
+                throw e;
+
+
+                // retry（TODO   暂时 先禁止重试   ->   直接抛出异常，终止执行！）
+//                retryExecBacktestDaily(topBlockStrategyEnum, buyConList, sellConList, tradeDate, taskDO, backup, 5);
+            }
+        }
+
+
+        // -------------------------------------------------------------------------------------------------------------
+        //                                            总收益
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        sumTotalReturn(taskDO);
+
+
+        log.info("execBacktest end     >>>     taskId : {} , startDate : {} , endDate : {}", taskDO.getId(), startDate, endDate);
+
+
+        // return taskDO.getId();
+    }
+
+
     private void execBacktest__update(Long taskId,
                                       LocalDate update__startDate,
                                       LocalDate update__endDate) {
@@ -312,6 +424,8 @@ public class BacktestStrategy {
                  taskId, update__startDate, update__endDate);
 
 
+        LocalDate tradeDate = x.get().tradeDate;
+        update__startDate = DateTimeUtil.min(update__startDate, tradeDate);
         update__endDate = DateTimeUtil.min(update__endDate, LocalDate.now());
 
 
@@ -336,6 +450,7 @@ public class BacktestStrategy {
         Assert.notNull(taskDO, "任务不存在：" + taskId);
         // 3-更新中
         taskDO.setStatus(3);
+        taskDO.setEndDate(update__endDate);
         btTaskService.updateById(taskDO);
 
 
@@ -364,11 +479,11 @@ public class BacktestStrategy {
 
 
         // last
-        BtDailyReturnDO last_dailyReturnDO = btDailyReturnService.lastByTaskId(taskId);
+        // BtDailyReturnDO last_dailyReturnDO = btDailyReturnService.lastByTaskId(taskId);
 
 
-        LocalDate tradeDate = last_dailyReturnDO.getTradeDate();
-        update__endDate = DateTimeUtil.min(update__endDate, data.endTradeDate());
+        // LocalDate tradeDate = last_dailyReturnDO.getTradeDate();
+        // update__endDate = DateTimeUtil.min(update__endDate, data.endTradeDate());
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -517,7 +632,7 @@ public class BacktestStrategy {
 
 
         // extData
-        taskDO.setExtData(JSON.toJSONString(btCompareDTO.get()));
+        taskDO.setExtData(JSON.toJSONString(BtTaskExtDataDTO.build_btCompareDTO(btCompareDTO.get())));
 
 
         // -------------------------------------------------------------------------------------------------------------
