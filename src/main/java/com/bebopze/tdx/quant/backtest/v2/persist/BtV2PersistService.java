@@ -6,6 +6,7 @@ import com.bebopze.tdx.quant.backtest.v2.dataset.BtV2Gates;
 import com.bebopze.tdx.quant.backtest.v2.engine.BtV2EngineConfig;
 import com.bebopze.tdx.quant.backtest.v2.engine.BtV2V1Engine;
 import com.bebopze.tdx.quant.backtest.v2.eval.BtV2ComboMasks.MaskedCombo;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -245,7 +246,8 @@ public class BtV2PersistService {
         m.put("sellConSet", sellStrategy);
         m.put("topBlockStrategyEnum", topBlockStrategy);
         m.put("compat", cfg.compat);
-        return JSON.toJSONString(m);
+        // 新格式：统一写入 BtTaskExtDataDTO.backup.legacyExtData，不再写旧扁平 JSON。
+        return JSON.toJSONString(BtTaskExtDataDTO.build_legacyExtData(m));
     }
 
 

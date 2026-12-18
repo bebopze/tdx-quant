@@ -206,7 +206,7 @@ public class BtV3JobService {
             ext.put("comboId", r.getComboId());
             ext.put("comboMask", r.getComboMask());
             ext.put("conditions", r.getConditions());
-            r.setExtData(JSON.toJSONString(ext));
+            r.setExtDataJson(new JSONObject(ext));
         }
         List<Long> ids = new ArrayList<>();
         for (BtV3ResultDTO r : rows) {
@@ -257,7 +257,7 @@ public class BtV3JobService {
         r.setSharpeRatio(dbl(t.getSharpeRatio()));
         r.setTradeStatResult(t.getTradeStatResult());
         r.setDrawdownResult(t.getDrawdownResult());
-        r.setExtData(t.getExtData());
+        r.setExtDataJson(t.getExtDataJson());
         r.setGmtCreate(t.getGmtCreate());
         r.setGmtModify(t.getGmtModify());
     }

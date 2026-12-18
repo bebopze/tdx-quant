@@ -41,7 +41,7 @@
 
     function taskV3JobId(task) {
         if (!task) return '';
-        let ext = task.extData;
+        let ext = task.extDataJson;
         if (typeof ext === 'string') {
             try {
                 ext = JSON.parse(ext);
@@ -463,7 +463,7 @@
         await load();
     }
 
-    const COLS = [['id', 'taskId'], ['batchNo', '批次'], ['status', '状态'], ['buyStrategy', 'B策略'], ['sellStrategy', 'S策略'], ['topBlockStrategy', '主线'], ['startDate', '开始日'], ['endDate', '结束日'], ['initialCapital', '初始资金'], ['finalCapital', '期末资金'], ['initialNav', '初始净值'], ['finalNav', '净值'], ['totalDays', '天数'], ['totalReturnPct', '总收益%'], ['annualReturnPct', '年化%'], ['winPct', '胜率%'], ['profitFactor', '盈亏比'], ['maxDrawdownPct', '最大回撤%'], ['profitDaysPct', '盈利天%'], ['drawDaysPct', '平局天%'], ['lossDaysPct', '亏损天%'], ['holdPosDaysPct', '持仓天%'], ['clearPosDaysPct', '空仓天%'], ['avgPosWhenHoldPct', '持仓均仓%'], ['avgPosPct', '平均仓位%'], ['sharpeRatio', '夏普'], ['totalTrades', '成交笔数'], ['totalTradeAmount', '成交额'], ['failFastFlag', '淘汰'], ['favoriteFlag', '收藏'], ['tradeStatResult', '胜率JSON'], ['drawdownResult', '回撤JSON'], ['extData', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间']];
+    const COLS = [['id', 'taskId'], ['batchNo', '批次'], ['status', '状态'], ['buyStrategy', 'B策略'], ['sellStrategy', 'S策略'], ['topBlockStrategy', '主线'], ['startDate', '开始日'], ['endDate', '结束日'], ['initialCapital', '初始资金'], ['finalCapital', '期末资金'], ['initialNav', '初始净值'], ['finalNav', '净值'], ['totalDays', '天数'], ['totalReturnPct', '总收益%'], ['annualReturnPct', '年化%'], ['winPct', '胜率%'], ['profitFactor', '盈亏比'], ['maxDrawdownPct', '最大回撤%'], ['profitDaysPct', '盈利天%'], ['drawDaysPct', '平局天%'], ['lossDaysPct', '亏损天%'], ['holdPosDaysPct', '持仓天%'], ['clearPosDaysPct', '空仓天%'], ['avgPosWhenHoldPct', '持仓均仓%'], ['avgPosPct', '平均仓位%'], ['sharpeRatio', '夏普'], ['totalTrades', '成交笔数'], ['totalTradeAmount', '成交额'], ['failFastFlag', '淘汰'], ['favoriteFlag', '收藏'], ['tradeStatResult', '胜率JSON'], ['drawdownResult', '回撤JSON'], ['extDataJson', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间']];
 
     async function renderList() {
         $('#screen').innerHTML = hero('回测结果列表', 'V2 全字段 · 服务端分页/排序/筛选', '<button class="btn" id="btnExport">导出 CSV</button>') + `
@@ -501,7 +501,10 @@
                     if (k === 'status') v = `<span class="badge ${t.status === 2 ? 'ok' : t.status === 1 ? 'warn' : ''}">${t.status === 1 ? '进行中' : t.status === 2 ? '完成' : t.status === 3 ? '待更新' : t.status}</span>`;
                     if (k === 'failFastFlag') v = t.failFastFlag ? '<span class="badge warn">是</span>' : '—';
                     if (k === 'favoriteFlag') v = t.favoriteFlag ? '★' : '—';
-                    if (['tradeStatResult', 'drawdownResult', 'extData'].includes(k) && v) v = '<span class="mono small" title="' + esc(String(v)) + '">' + esc(String(v).slice(0, 38)) + '…</span>';
+                    if (k === 'extDataJson' && v) {
+                        const sj = JSON.stringify(v);
+                        v = '<span class="mono small" title="' + esc(sj) + '">' + esc(sj.slice(0, 38)) + '…</span>';
+                    } else if (['tradeStatResult', 'drawdownResult'].includes(k) && v) v = '<span class="mono small" title="' + esc(String(v)) + '">' + esc(String(v).slice(0, 38)) + '…</span>';
                     if (['initialCapital', 'finalCapital', 'totalTradeAmount'].includes(k) && v !== null && v !== undefined) v = '¥' + Number(v).toLocaleString();
                     if (['totalReturnPct', 'annualReturnPct', 'winPct', 'profitFactor', 'maxDrawdownPct', 'sharpeRatio'].includes(k) && v !== null && v !== undefined) v = fmt(v, ['sharpeRatio', 'profitFactor'].includes(k) ? 3 : 2);
                     return `<td class="${c}">${v === null || v === undefined ? '—' : v}</td>`;
@@ -1419,7 +1422,7 @@
             ['B策略', t.buyStrategy], ['S策略', t.sellStrategy], ['主线策略', t.topBlockStrategy],
             ['淘汰', t.failFastFlag], ['收藏', t.favoriteFlag], ['成交笔数', t.totalTrades]
         ];
-        let ext = t.extData;
+        let ext = t.extDataJson;
         if (typeof ext === 'string') {
             try {
                 ext = JSON.parse(ext);
@@ -1454,7 +1457,7 @@
         const d = window.__detailPage;
         if (!d) return;
         try {
-            let ext = task.extData;
+            let ext = task.extDataJson;
             if (typeof ext === 'string') {
                 try {
                     ext = JSON.parse(ext);
@@ -1468,7 +1471,7 @@
                 d.job = Object.assign({source: 'V2'}, job);
                 d.logs = await call(`/job/${job.id}/logs?limit=200`);
             } else if (ext && ext.jobId) {
-                // V3 TOP 明细写入 bt_task 时 batchNo 为空，但 extData 保存来源 jobId。
+                // V3 TOP 明细写入 bt_task 时 batchNo 为空，但 extDataJson 保存来源 jobId。
                 const jobId = ext.jobId;
                 const job = await call(`/api/backtest/v3/job/${jobId}`);
                 d.job = Object.assign({source: 'V3'}, job);

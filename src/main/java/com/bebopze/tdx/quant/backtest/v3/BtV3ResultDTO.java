@@ -1,5 +1,7 @@
 package com.bebopze.tdx.quant.backtest.v3;
 
+import com.alibaba.fastjson2.JSONObject;
+
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -58,7 +60,7 @@ public class BtV3ResultDTO {
     private Double sharpeRatio;
     private String tradeStatResult;
     private String drawdownResult;
-    private String extData;
+    private JSONObject extDataJson;
     private LocalDateTime gmtCreate;
     private LocalDateTime gmtModify;
 }

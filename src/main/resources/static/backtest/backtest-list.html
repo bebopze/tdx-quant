@@ -796,9 +796,9 @@
             if (filters.buyStrategy && !task.buyStrategy.toLowerCase().includes(filters.buyStrategy)) return false;
             if (filters.sellStrategy && !task.sellStrategy.toLowerCase().includes(filters.sellStrategy)) return false;
             if (filters.topBlockStrategy && !task.topBlockStrategy.toLowerCase().includes(filters.topBlockStrategy)) return false;
-            if (filters.singleStockMaxPosPct && !String(task.extData?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
-            if (filters.ztFlag && !String(task.extData?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
-            if (filters.marketPosLimitFlag && !String(task.extData?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
+            if (filters.singleStockMaxPosPct && !String(task.extDataJson?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
+            if (filters.ztFlag && !String(task.extDataJson?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
+            if (filters.marketPosLimitFlag && !String(task.extDataJson?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
 
             // 日期字段过滤 (日期范围)
             if (filters.filterStartDate && task.startDate < filters.filterStartDate) return false;
@@ -1051,10 +1051,10 @@
                       ${task.favoriteFlag === 1 ? '★' : '☆'}
                   </button>
               </td>
-              <td>${task.extData?.scoreSortN || ''}</td>
-              <td>${task.extData?.singleStockMaxPosPct || ''}</td>
-              <td>${task.extData?.marketPosLimitFlag || 'true'}</td>
-              <td>${task.extData?.ztFlag || '全部'}</td>
+              <td>${task.extDataJson?.scoreSortN || ''}</td>
+              <td>${task.extDataJson?.singleStockMaxPosPct || ''}</td>
+              <td>${task.extDataJson?.marketPosLimitFlag || 'true'}</td>
+              <td>${task.extDataJson?.ztFlag || '全部'}</td>
               <td>${task.startDate} ~ ${task.endDate}</td>
               <td>${task.initialCapital}</td>
               <td>${task.finalCapital}</td>
@@ -1404,9 +1404,9 @@
                     if (filters.buyStrategy && !task.buyStrategy.toLowerCase().includes(filters.buyStrategy)) return false;
                     if (filters.sellStrategy && !task.sellStrategy.toLowerCase().includes(filters.sellStrategy)) return false;
                     if (filters.topBlockStrategy && !task.topBlockStrategy.toLowerCase().includes(filters.topBlockStrategy)) return false;
-                    if (filters.singleStockMaxPosPct && !String(task.extData?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
-                    if (filters.ztFlag && !String(task.extData?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
-                    if (filters.marketPosLimitFlag && !String(task.extData?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
+                    if (filters.singleStockMaxPosPct && !String(task.extDataJson?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
+                    if (filters.ztFlag && !String(task.extDataJson?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
+                    if (filters.marketPosLimitFlag && !String(task.extDataJson?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
                     if (filters.filterStartDate && task.startDate < filters.filterStartDate) return false;
                     if (filters.filterEndDate && task.endDate > filters.filterEndDate) return false;
                     const finalNav = parseFloat(task.finalNav);
@@ -1510,9 +1510,9 @@
                     if (filters.buyStrategy && !task.buyStrategy.toLowerCase().includes(filters.buyStrategy)) return false;
                     if (filters.sellStrategy && !task.sellStrategy.toLowerCase().includes(filters.sellStrategy)) return false;
                     if (filters.topBlockStrategy && !task.topBlockStrategy.toLowerCase().includes(filters.topBlockStrategy)) return false;
-                    if (filters.singleStockMaxPosPct && !String(task.extData?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
-                    if (filters.ztFlag && !String(task.extData?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
-                    if (filters.marketPosLimitFlag && !String(task.extData?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
+                    if (filters.singleStockMaxPosPct && !String(task.extDataJson?.singleStockMaxPosPct || '').toLowerCase().includes(filters.singleStockMaxPosPct)) return false;
+                    if (filters.ztFlag && !String(task.extDataJson?.ztFlag || '').toLowerCase().includes(filters.ztFlag)) return false;
+                    if (filters.marketPosLimitFlag && !String(task.extDataJson?.marketPosLimitFlag || '').toLowerCase().includes(filters.marketPosLimitFlag)) return false;
                     if (filters.favoriteFlag && String(task.favoriteFlag) !== filters.favoriteFlag) return false;
                     if (filters.filterStartDate && task.startDate < filters.filterStartDate) return false;
                     if (filters.filterEndDate && task.endDate > filters.filterEndDate) return false;
@@ -1591,10 +1591,10 @@
                 task.topBlockStrategy,
                 task.stockType,
                 task.favoriteFlag,
-                task.extData?.scoreSortN ?? '',
-                task.extData?.singleStockMaxPosPct ?? '',
-                task.extData?.marketPosLimitFlag || 'true',
-                task.extData?.ztFlag ?? '全部',
+                task.extDataJson?.scoreSortN ?? '',
+                task.extDataJson?.singleStockMaxPosPct ?? '',
+                task.extDataJson?.marketPosLimitFlag || 'true',
+                task.extDataJson?.ztFlag ?? '全部',
                 task.startDate,
                 task.endDate,
                 task.initialCapital,

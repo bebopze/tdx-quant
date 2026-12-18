@@ -1,8 +1,6 @@
 package com.bebopze.tdx.quant.common.domain.dto.backtest;
 
-import com.alibaba.fastjson2.annotation.JSONField;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -96,32 +94,13 @@ public class BtCompareDTO implements Serializable {
     private double C_SSF_偏离率 = 5.0;
 
 
-    // -------------------------------------- 全局参数 上下文传递（不参与序列化）---------------------------------------------
-
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient Integer batchNo;
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient TopBlockStrategyEnum topBlockStrategyEnum;
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient Set<String> buyConSet;
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient Set<String> sellConSet;
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient LocalDate startDate;
-
-    @JsonIgnore
-//    @JSONField(serialize = false)
-    private transient LocalDate endDate;
+    // -------------------------------------- 全局参数 上下文传递 --------------------------------------------------------------
+    private Integer batchNo;
+    private TopBlockStrategyEnum topBlockStrategyEnum;
+    private Set<String> buyConSet;
+    private Set<String> sellConSet;
+    private LocalDate startDate;
+    private LocalDate endDate;
 
 
     // -------------------------------------- 控制参数 ------------------------------------------------------------------
@@ -130,37 +109,32 @@ public class BtCompareDTO implements Serializable {
     /**
      * 是否开启 快速失败：true-是；false-否；
      */
-//    @JSONField(serialize = false)
     @Schema(description = "是否开启 快速失败：true-开启；false-关闭", example = "true")
-    private transient boolean failFastFlag = true;
+    private boolean failFastFlag = true;
 
 
     /**
      * 是否检查 交易记录：true-检查；false-不检查；
      */
-//    @JSONField(serialize = false)
-    private transient boolean checkTradeFlag = false;
+    private boolean checkTradeFlag = false;
 
 
     /**
      * B策略：A/B/C/D/E/F
      */
-//    @JSONField(serialize = false)
-    private transient String buyStrategyKey = "Random";
+    private String buyStrategyKey = "Random";
 
     /**
      * S策略：A/B/C/D/E/F
      */
-//    @JSONField(serialize = false)
-    private transient String sellStrategyKey = "A";
+    private String sellStrategyKey = "A";
 
 
     /**
      * 是否开启 taskList：true-是；false-否；
      */
-//    @JSONField(serialize = false)
     @Schema(description = "是否开启 taskList：true-开启；false-关闭", example = "false")
-    private transient boolean taskListFlag = false;
+    private boolean taskListFlag = false;
 
 
     // -------------------------------------- temp（TEST） --------------------------------------------------------------
@@ -170,11 +144,6 @@ public class BtCompareDTO implements Serializable {
      * 检查 当日待买入个股列表 的 extData__conMap  是否 完全匹配（buyStrategy__conMap__list 中的）  任一 B策略组合
      */
     private boolean anyMatch__topStock_buyStrategy = false;
-
-
-    @JSONField(serialize = false)
-    private transient int con2_num_1 = 1;
-
-    @JSONField(serialize = false)
-    private transient int con2_num_2 = 1;
+    private int con2_num_1 = 1;
+    private int con2_num_2 = 1;
 }

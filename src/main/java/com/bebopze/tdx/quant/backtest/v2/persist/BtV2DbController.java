@@ -40,7 +40,7 @@ public class BtV2DbController {
         String sql = "SELECT batch_no,"
                 + " COUNT(*) AS tasks,"
                 + " SUM(COALESCE(total_days,0)) AS total_days,"
-                + " SUM(CASE WHEN ext_data LIKE '%\"engineVersion\":\"v2\"%' THEN 1 ELSE 0 END) AS v2_tasks,"
+                + " SUM(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(ext_data, '$.legacyExtData.engineVersion')) = 'v2' THEN 1 ELSE 0 END) AS v2_tasks,"
                 + " SUM(CASE WHEN status=2 THEN 1 ELSE 0 END) AS finished,"
                 + " MIN(start_date) AS min_start, MAX(end_date) AS max_end"
                 + " FROM bt_task GROUP BY batch_no ORDER BY batch_no DESC";

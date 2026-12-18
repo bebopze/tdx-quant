@@ -598,7 +598,7 @@
             ['sharpeRatio', '夏普'], ['totalTrades', '成交笔数'], ['totalTradeAmount', '成交额'],
             ['failFastFlag', '淘汰'], ['favoriteFlag', '收藏'],
             ['tradeStatResult', '胜率JSON'], ['drawdownResult', '回撤JSON'],
-            ['extData', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间'],
+            ['extDataJson', '扩展JSON'], ['gmtCreate', '创建时间'], ['gmtModify', '更新时间'],
             ['detail', '明细']
         ];
         const NUM = new Set(['taskId', 'batchNo', 'comboId', 'initialCapital', 'finalCapital', 'initialNav',
@@ -676,7 +676,11 @@
             }
             if (k === 'failFastFlag') return v ? '<span class="badge warn">是</span>' : '—';
             if (k === 'favoriteFlag') return v ? '★' : '—';
-            if (['tradeStatResult', 'drawdownResult', 'extData'].includes(k) && v) {
+            if (k === 'extDataJson' && v) {
+                const sj = JSON.stringify(v);
+                return `<span class="mono small" title="${esc(sj)}">${esc(sj.slice(0, 38))}…</span>`;
+            }
+            if (['tradeStatResult', 'drawdownResult'].includes(k) && v) {
                 return `<span class="mono small" title="${esc(String(v))}">${esc(String(v).slice(0, 38))}…</span>`;
             }
             if (k === 'startDate' || k === 'endDate') return v ? String(v).slice(0, 10) : '—';

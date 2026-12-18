@@ -21,6 +21,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.Assert;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
@@ -95,15 +96,16 @@ public class BtTaskServiceImpl extends ServiceImpl<BtTaskMapper, BtTaskDO> imple
 
     @Override
     public BtTaskExtDataDTO getExtData(Long taskId) {
-        BtTaskDO taskDO = baseMapper.selectById(taskId);
-        String extData = taskDO.getExtData();
+        BtTaskDO entity = baseMapper.selectById(taskId);
+        Assert.notNull(entity, "task不存在：" + taskId);
 
-        return JSON.to(BtTaskExtDataDTO.class, extData);
+        return JSON.to(BtTaskExtDataDTO.class, entity.getExtData());
     }
 
     @Override
     public void updateExtData(Long taskId, BacktestStrategy.Backup backup) {
         BtTaskDO entity = baseMapper.selectById(taskId);
+        Assert.notNull(entity, "task不存在：" + taskId);
 
 
         // 读取 DB extData旧值

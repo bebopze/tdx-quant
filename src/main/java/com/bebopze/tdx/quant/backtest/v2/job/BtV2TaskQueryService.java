@@ -18,7 +18,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** V2 结果列表 / 个股 K 线查询。 */
+/**
+ * V2 结果列表 / 个股 K 线查询。
+ */
 @Service
 public class BtV2TaskQueryService {
 
@@ -40,9 +42,9 @@ public class BtV2TaskQueryService {
         int p = Math.max(1, page);
         int s = Math.max(1, Math.min(size, 500));
         long total = taskService.count(wrapper(taskId, batchNo, keyword, status, favoriteFlag,
-                failFastFlag, startDate, endDate));
+                                               failFastFlag, startDate, endDate));
         LambdaQueryWrapper<BtTaskDO> q = wrapper(taskId, batchNo, keyword, status, favoriteFlag,
-                failFastFlag, startDate, endDate);
+                                                 failFastFlag, startDate, endDate);
         applySort(q, sortBy, sortDir);
         q.last("LIMIT " + ((p - 1) * s) + "," + s);
         List<BtTaskDO> list = taskService.list(q);
@@ -74,8 +76,9 @@ public class BtV2TaskQueryService {
                                                         Integer failFastFlag, LocalDate startDate,
                                                         LocalDate endDate) {
         LambdaQueryWrapper<BtTaskDO> q = new LambdaQueryWrapper<>();
-        // 只取 V2 引擎任务；ext_data 是 JSON 文本
-        q.like(BtTaskDO::getExtData, "\"engineVersion\":\"v2\"");
+        // 只取 V2 引擎任务。新格式的 engineVersion 在顶层 legacyExtData；
+        // 不能用裸 LIKE 匹配紧凑 JSON——历史迁移后 MySQL JSON 会带空格。
+        q.apply("JSON_UNQUOTE(JSON_EXTRACT(ext_data, '$.legacyExtData.engineVersion')) = 'v2'");
         if (taskId != null) q.eq(BtTaskDO::getId, taskId);
         if (batchNo != null) q.eq(BtTaskDO::getBatchNo, batchNo);
         if (status != null) q.eq(BtTaskDO::getStatus, status);
@@ -83,8 +86,8 @@ public class BtV2TaskQueryService {
         if (failFastFlag != null) q.eq(BtTaskDO::getFailFastFlag, failFastFlag);
         if (StringUtils.hasText(keyword)) {
             q.and(w -> w.like(BtTaskDO::getBuyStrategy, keyword)
-                    .or().like(BtTaskDO::getSellStrategy, keyword)
-                    .or().like(BtTaskDO::getTopBlockStrategy, keyword));
+                        .or().like(BtTaskDO::getSellStrategy, keyword)
+                        .or().like(BtTaskDO::getTopBlockStrategy, keyword));
         }
         if (startDate != null) q.ge(BtTaskDO::getStartDate, startDate);
         if (endDate != null) q.le(BtTaskDO::getEndDate, endDate);

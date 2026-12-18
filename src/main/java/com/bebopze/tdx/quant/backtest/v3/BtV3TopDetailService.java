@@ -10,6 +10,7 @@ import com.bebopze.tdx.quant.backtest.v2.engine.BtV2Recorder;
 import com.bebopze.tdx.quant.backtest.v2.eval.BtV2ComboMasks.MaskedCombo;
 import com.bebopze.tdx.quant.backtest.v2.persist.BtV2PersistRecorder;
 import com.bebopze.tdx.quant.backtest.v2.persist.BtV2ResultPersister;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -96,8 +97,8 @@ public class BtV3TopDetailService {
                     repo.saveTopTask(job.getId(), top.getComboId(), taskId, "DONE");
                     repo.heartbeat(job.getId());
                     log.info("V3 top detail job={} combo={} task={} daily={} trades={} positions={}",
-                            job.getId(), top.getComboId(), taskId,
-                            recorder.dailyReturns.size(), recorder.trades.size(), recorder.positions.size());
+                             job.getId(), top.getComboId(), taskId,
+                             recorder.dailyReturns.size(), recorder.trades.size(), recorder.positions.size());
                 }
             }
         }
@@ -147,7 +148,7 @@ public class BtV3TopDetailService {
         ext.put("conditions", BtV3ComboSpace.comboNameList(r.getComboMask()));
         ext.put("pllMode", req.getPllMode());
         ext.put("pllPct", req.getPllPct());
-        t.setExtData(JSON.toJSONString(ext));
+        t.setExtData(JSON.toJSONString(BtTaskExtDataDTO.build_legacyExtData(ext)));
         return t;
     }
 

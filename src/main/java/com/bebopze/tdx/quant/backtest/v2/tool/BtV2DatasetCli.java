@@ -18,6 +18,7 @@ import com.bebopze.tdx.quant.backtest.v2.eval.BtV2Cond;
 import com.bebopze.tdx.quant.backtest.v2.eval.BtV2Evaluator;
 import com.bebopze.tdx.quant.backtest.v2.dataset.BtV2DaySnapshot;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.bebopze.tdx.quant.common.util.CompressUtil;
 import com.bebopze.tdx.quant.common.util.PropsUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
@@ -277,7 +278,13 @@ public class BtV2DatasetCli {
                 buyStrategy = rs.getString(1);
                 start = rs.getObject(2, LocalDate.class);
                 end = rs.getObject(3, LocalDate.class);
-                dto = JSON.parseObject(rs.getString(4), BtCompareDTO.class);
+                BtTaskExtDataDTO extDataDTO = BtTaskExtDataDTO.parse(rs.getString(4));
+                dto = extDataDTO != null && extDataDTO.getBackup() != null
+                        ? extDataDTO.getBackup().getBtCompareDTO()
+                        : null;
+                if (dto == null) {
+                    dto = JSON.parseObject(rs.getString(4), BtCompareDTO.class);
+                }
                 System.out.printf("v1 task: strategy=%s , %s ~ %s , totalTrades=%s , finalNav=%s%n",
                                   buyStrategy, start, end, rs.getInt(5), rs.getBigDecimal(6));
             }

@@ -3695,7 +3695,7 @@ public class BacktestStrategy {
         backup.tradeRecordList__cache = DeepCopyUtil.deepCopy(tradeRecordList__cache.get());
         backup.prev_dailyReturnDO__cache = DeepCopyUtil.deepCopy(prev_dailyReturnDO__cache.get());
 
-        // 注意：BacktestCompareDTO 的关键字段是 transient；必须用反射 copy，不能用 JSON/Java 序列化
+        // BtCompareDTO 已全部可 JSON 序列化，不再需要额外的上下文快照。
         backup.btCompareDTO = DeepCopyUtil.deepCopy(btCompareDTO.get());
         backup.btOpenBSDTO = DeepCopyUtil.deepCopy(btOpenBSDTO.get());
 
@@ -3712,7 +3712,10 @@ public class BacktestStrategy {
 
     private void restoreThreadLocal(Long taskId) {
         BtTaskExtDataDTO extDataDTO = btTaskService.getExtData(taskId);
-        restoreThreadLocal(extDataDTO.backup);
+        if (extDataDTO == null) {
+            return;
+        }
+        restoreThreadLocal(extDataDTO.getBackup());
     }
 
     /**
@@ -3735,7 +3738,10 @@ public class BacktestStrategy {
         tradeRecordList__cache.set(DeepCopyUtil.deepCopy(backup.tradeRecordList__cache));
         prev_dailyReturnDO__cache.set(DeepCopyUtil.deepCopy(backup.prev_dailyReturnDO__cache));
 
-        btCompareDTO.set(DeepCopyUtil.deepCopy(backup.btCompareDTO));
+        // BtCompareDTO 已全部可 JSON 序列化，直接恢复即可。
+        if (backup.btCompareDTO != null) {
+            btCompareDTO.set(DeepCopyUtil.deepCopy(backup.btCompareDTO));
+        }
         btOpenBSDTO.set(DeepCopyUtil.deepCopy(backup.btOpenBSDTO));
 
 

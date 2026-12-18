@@ -121,7 +121,7 @@
 
     function isV2(t) {
         try {
-            const ext = typeof t.extData === 'string' ? JSON.parse(t.extData) : (t.extData || {});
+            const ext = typeof t.extDataJson === 'string' ? JSON.parse(t.extDataJson) : (t.extDataJson || {});
             return ext.engineVersion === 'v2';
         } catch (e) {
             return false;

@@ -535,7 +535,9 @@ public class BacktestServiceImpl implements BacktestService {
 
     private static Object taskSortValue(BtTaskDO task, String key) {
         String field = key;
-        if (field.startsWith("extData.")) {
+        if (field.startsWith("extDataJson.")) {
+            field = field.substring("extDataJson.".length());
+        } else if (field.startsWith("extData.")) {
             field = field.substring("extData.".length());
         } else {
             try {
@@ -543,11 +545,13 @@ public class BacktestServiceImpl implements BacktestService {
                 f.setAccessible(true);
                 return f.get(task);
             } catch (Exception ignore) {
-                // extData JSON 内的字段
+                // extDataJson 内字段
             }
         }
         try {
-            JSONObject ext = JSON.parseObject(task.getExtData());
+            // 统一走轻量的扁平 extDataJson（btCompareDTO + V2/V3 legacy meta），
+            // 不再解析包含完整 Backup 的巨量 ext_data。
+            JSONObject ext = task.getExtDataJson();
             return ext == null ? null : ext.get(field);
         } catch (Exception e) {
             return null;

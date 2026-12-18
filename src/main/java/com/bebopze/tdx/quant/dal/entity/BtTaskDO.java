@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -345,14 +344,8 @@ public class BtTaskDO implements Serializable {
      * @return
      */
     public JSONObject getExtDataJson() {
-        BtTaskExtDataDTO extDataDTO = JSON.to(BtTaskExtDataDTO.class, extData);
-
-        if (extDataDTO != null && extDataDTO.getBackup() != null) {
-            BtCompareDTO btCompareDTO = extDataDTO.getBackup().getBtCompareDTO();
-            return JSON.parseObject(JSON.toJSONString(btCompareDTO));
-        }
-
-        return new JSONObject();
+        // 返回轻量的扁平 extDataJson（旧前端 extData 的语义），绝不返回完整 Backup JSON
+        return BtTaskExtDataDTO.toExtDataJson(extData);
     }
 
 
