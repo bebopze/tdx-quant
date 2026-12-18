@@ -1,9 +1,13 @@
 package com.bebopze.tdx.quant.dal.entity;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
+import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskExtDataDTO;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonRawValue;
@@ -294,8 +298,8 @@ public class BtTaskDO implements Serializable {
      */
     @Schema(description = "扩展字段-JSON（BtTaskExtDataDTO）")
     @TableField("ext_data")
-    // @JsonIgnore
-    @JsonRawValue
+    @JsonIgnore
+    // @JsonRawValue
     private String extData;
 
     /**
@@ -333,6 +337,23 @@ public class BtTaskDO implements Serializable {
 //
 //        return JSON.parseObject(tradeStatResult);
 //    }
+
+
+    /**
+     * 仅供 前端展示 btCompareDTO 字段（替换当前 extData JSON字段）
+     *
+     * @return
+     */
+    public JSONObject getExtDataJson() {
+        BtTaskExtDataDTO extDataDTO = JSON.to(BtTaskExtDataDTO.class, extData);
+
+        if (extDataDTO != null && extDataDTO.getBackup() != null) {
+            BtCompareDTO btCompareDTO = extDataDTO.getBackup().getBtCompareDTO();
+            return JSON.parseObject(JSON.toJSONString(btCompareDTO));
+        }
+
+        return new JSONObject();
+    }
 
 
     // -----------------------------------------------------------------------------------------------------------------
