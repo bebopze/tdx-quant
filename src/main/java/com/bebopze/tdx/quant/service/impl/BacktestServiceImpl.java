@@ -773,7 +773,21 @@ public class BacktestServiceImpl implements BacktestService {
         List<BtTradeRecordDO> tradeRecordDOList = btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
         List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
 
-        return dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList);
+        List<TopCountDTO> list = dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList);
+
+
+        // 回测详情页上榜统计只使用下列字段；这几列是其他 top 分析使用的明细，详情页不展示。
+        // 置空后再序列化，减少接口响应体积（历史响应中 dateList/pctList/topBlockList 等约占 5MB）。
+        for (TopCountDTO item : list) {
+            item.setDateList(null);
+            item.setPctList(null);
+            item.setBlockCodeSet(null);
+            item.setTopBlockList(null);
+            item.setTopStockList(null);
+        }
+
+
+        return list;
     }
 
 

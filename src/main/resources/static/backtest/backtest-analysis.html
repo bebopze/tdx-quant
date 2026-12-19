@@ -189,6 +189,44 @@
             max-width: 300px; /* 可选：设置一个最大宽度，防止过宽撑大表格 */
         }
 
+        /* 上榜统计 - B信号默认只展示前几条，展开后在限高的滚动区查看全部 */
+        .count-buy-signal-cell {
+            min-width: 230px;
+        }
+
+        .count-signal-list {
+            line-height: 1.35;
+            max-width: 300px;
+        }
+
+        .count-signal-line {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .count-signal-list.is-expanded {
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .count-signal-toggle {
+            margin-top: 2px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #0d66e6;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .count-signal-toggle:hover {
+            text-decoration: underline;
+        }
+
 
         /* --- 新增：移除证券代码链接下划线 (使用类名) --- */
         /* 移除持仓列表和当日委托列表中证券代码链接的下划线 */
@@ -663,6 +701,11 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="text-center my-2" id="countLoadMoreWrap" style="display: none;">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="countLoadMoreBtn"
+                            onclick="loadMoreCountRecords()">查看更多
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -725,6 +768,20 @@
     let analysis = null;
     let currentDate = '';
     let stockAnalysis = null;
+    // 每日明细按日期懒加载：date -> {position, clearPosition, trade}
+    let detailCache = {};
+    let detailRequestSeq = 0;
+    // 上榜统计是当前分析区间的汇总（不是每日数据）：整段只加载一次。
+    let topCountList = [];
+    let topCountLoaded = false;
+    let topCountRequestSeq = 0;
+    let topCountRenderLimit = 0;
+    const TOP_COUNT_PAGE_SIZE = 100;
+    const COUNT_BUY_SIGNAL_PREVIEW = 3;
+    const expandedCountSignalCodes = new Set();
+    let analysisTradeDates = [];
+    // 个股K线/B-S详情当前选中股票的交易记录（来自 /tradeRecord/stock，并按当前分析日期范围过滤）
+    let stockTradeRecordList = [];
     const taskId = new URLSearchParams(window.location.search).get('taskId');
     // 修复：正确获取图表容器元素
     const returnChartDom = document.querySelector('#returnChartCollapse #returnChart');
@@ -777,54 +834,113 @@
         } else if (tableType === 'trade') {
             showTradeRecords(currentDate);
         } else if (tableType === 'count') {
+            topCountRenderLimit = Math.min(TOP_COUNT_PAGE_SIZE, topCountList.length);
             showCountRecords();
         }
     }
 
-    // --- 新增函数：预排序数据 ---
-    function preSortRecords(tableType) {
-        if (!analysis) return;
-        const state = sortState[tableType];
-        const column = state.column;
-        const order = state.order;
-        let listToSort = [];
-        if (tableType === 'position') {
-            listToSort = analysis.positionRecordList || [];
-        } else if (tableType === 'clearPosition') {
-            listToSort = analysis.clearPositionRecordList || [];
-        } else if (tableType === 'trade') {
-            listToSort = analysis.tradeRecordList || [];
+    // --- 每日明细按日期懒加载 ---
+    function showDetailLoading(tableType, colspan, text) {
+        const tbodySelector = {
+            position: '#positionCollapse #positionTable tbody',
+            clearPosition: '#clearPositionCollapse #clearPositionTable tbody',
+            trade: '#tradeCollapse #tradeTable tbody',
+            count: '#countCollapse #countTable tbody'
+        }[tableType];
+        const countId = {
+            position: 'positionRecordCount',
+            clearPosition: 'clearPositionRecordCount',
+            trade: 'tradeRecordCount',
+            count: 'countRecordCount'
+        }[tableType];
+        const tbody = document.querySelector(tbodySelector);
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="${colspan}">${text || '加载中...'}</td></tr>`;
         }
-        if (column) {
-            listToSort.sort((a, b) => {
-                const valA = a[column];
-                const valB = b[column];
-                let comparison = 0;
-                // 数字类型优先比较
-                if (typeof valA === 'number' && typeof valB === 'number') {
-                    comparison = valA - valB;
-                } else if (typeof valA === 'string' && typeof valB === 'string') {
-                    comparison = valA.localeCompare(valB);
-                } else {
-                    // 处理类型不一致或为 null/undefined 的情况
-                    if (valA == null && valB == null) comparison = 0;
-                    else if (valA == null) comparison = -1;
-                    else if (valB == null) comparison = 1;
-                    else comparison = String(valA).localeCompare(String(valB));
-                }
-                return order === 'desc' ? -comparison : comparison;
-            });
+        const countElement = document.getElementById(countId);
+        if (countElement) {
+            countElement.textContent = text && text !== '加载中...' ? '(0)' : '(...)';
         }
-        // 注意：sort 是原地修改，所以 analysis 中的列表已经被排序了
+    }
+
+    // 上榜统计：区间级统计，只在 analysis 初次加载完成时请求一次。
+    function loadTopCountList(startDate, endDate) {
+        const requestSeq = ++topCountRequestSeq;
+        topCountLoaded = false;
+        topCountList = [];
+        topCountRenderLimit = 0;
+        showDetailLoading('count', 12);
+
+        const url = `/api/backtest/analysis/topCountList?taskId=${encodeURIComponent(taskId)}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+        ApiUtils.fetch(url).then(res => res.json()).then(resp => {
+            if (requestSeq !== topCountRequestSeq) {
+                return;
+            }
+            if (!resp.success) {
+                throw new Error(resp.msg || '加载上榜统计失败');
+            }
+            topCountList = resp.data || [];
+            topCountLoaded = true;
+            topCountRenderLimit = Math.min(TOP_COUNT_PAGE_SIZE, topCountList.length);
+            showCountRecords();
+        }).catch(error => {
+            if (requestSeq !== topCountRequestSeq) {
+                return;
+            }
+            console.error('上榜统计接口请求失败:', error);
+            topCountLoaded = true;
+            topCountList = [];
+            topCountRenderLimit = 0;
+            showDetailLoading('count', 12, '加载失败');
+        });
     }
 
     // --- 新增函数：加载并显示指定日期的记录 ---
     function loadAndShowRecordsForDate(date) {
         currentDate = date; // 更新当前日期
-        showPositionRecords(date);
-        showClearPositionRecords(date);
-        showTradeRecords(date);
-        showCountRecords();
+
+        // 同一天重复点击（如排序）直接使用已加载的当日明细，不重复请求。
+        if (detailCache[date]) {
+            showPositionRecords(date);
+            showClearPositionRecords(date);
+            showTradeRecords(date);
+            return;
+        }
+
+        const requestSeq = ++detailRequestSeq;
+        showDetailLoading('position', 17);
+        showDetailLoading('clearPosition', 17);
+        showDetailLoading('trade', 11);
+
+        const query = `taskId=${encodeURIComponent(taskId)}&date=${encodeURIComponent(date)}`;
+        Promise.all([
+            ApiUtils.fetch(`/api/backtest/analysis/positionRecordList?${query}`).then(res => res.json()),
+            ApiUtils.fetch(`/api/backtest/analysis/clearPositionRecordList?${query}`).then(res => res.json()),
+            ApiUtils.fetch(`/api/backtest/analysis/tradeRecordList?${query}`).then(res => res.json())
+        ]).then(([positionResp, clearResp, tradeResp]) => {
+            if (requestSeq !== detailRequestSeq || currentDate !== date) {
+                return;
+            }
+            if (!positionResp.success || !clearResp.success || !tradeResp.success) {
+                throw new Error(positionResp.msg || clearResp.msg || tradeResp.msg || '加载每日明细失败');
+            }
+            detailCache[date] = {
+                position: positionResp.data || [],
+                clearPosition: clearResp.data || [],
+                trade: tradeResp.data || []
+            };
+            showPositionRecords(date);
+            showClearPositionRecords(date);
+            showTradeRecords(date);
+        }).catch(error => {
+            if (requestSeq !== detailRequestSeq || currentDate !== date) {
+                return;
+            }
+            console.error('每日明细接口请求失败:', error);
+            showDetailLoading('position', 17, '加载失败');
+            showDetailLoading('clearPosition', 17, '加载失败');
+            showDetailLoading('trade', 11, '加载失败');
+        });
     }
 
     // --- ---
@@ -916,6 +1032,16 @@
 
 
     function loadAnalysis() {
+        // 新范围重新加载：丢弃旧范围缓存，并让上一个范围未返回的明细请求失效。
+        detailCache = {};
+        detailRequestSeq++;
+        topCountRequestSeq++;
+        topCountList = [];
+        topCountLoaded = false;
+        topCountRenderLimit = 0;
+        expandedCountSignalCodes.clear();
+        analysisTradeDates = [];
+        stockTradeRecordList = [];
 
         const taskId = new URLSearchParams(window.location.search).get('taskId');
         const startDate = document.getElementById('startDateInput').value;
@@ -941,10 +1067,9 @@
                 const marginDailyReturns = analysis.marginDailyReturnList || []; // 融资账户
 
                 const tradeDates = dailyReturns.map(item => item.tradeDate);
-                // ✅ 过滤 tradeRecordList 和 positionRecordList，只保留与 dailyReturnList 中 tradeDate 匹配的数据
-                analysis.tradeRecordList = analysis.tradeRecordList.filter(item => tradeDates.includes(item.tradeDate));
-                analysis.positionRecordList = analysis.positionRecordList.filter(item => tradeDates.includes(item.tradeDate));
-                analysis.clearPositionRecordList = analysis.clearPositionRecordList.filter(item => tradeDates.includes(item.tradeDate));
+                // /analysis 已不再返回逐条明细；明细改为切换日期时按日期接口加载。
+                analysisTradeDates = tradeDates;
+                detailCache = {};
 
                 const dates = tradeDates;
 
@@ -1091,14 +1216,8 @@
                 });
 
 
-                // --- 在展示数据前，先进行预排序 ---
-                preSortRecords('position');
-                preSortRecords('clearPosition');
-                preSortRecords('trade');
-
-
                 // --- ---
-                // 页面加载时展示 最新一条记录
+                // 页面加载时展示 最新一条记录（明细按日期从三个每日接口加载）
                 if (dates.length > 0) {
                     currentDate = dates[dates.length - 1];
                     loadAndShowRecordsForDate(currentDate); // 使用新函数
@@ -1106,6 +1225,9 @@
 
                 // 初始化排序图标 (在数据加载和预排序后)
                 initializeSortIconsAfterLoad();
+
+                // 上榜统计是区间级统计：每次 analysis 范围加载完成后请求一次，不随日期切换重复请求。
+                loadTopCountList(startDate, endDate);
             })
             .catch(error => {
                 console.error('接口请求失败:', error);
@@ -1158,17 +1280,16 @@
 
 
         tbody.innerHTML = '';
-        if (!analysis || !analysis.positionRecordList) {
-            tbody.innerHTML = '<tr><td colspan="17">暂无持仓记录</td></tr>'; // 更新 colspan
-            if (countElement) countElement.textContent = '(0)'; // 更新计数
+        const daily = detailCache[date];
+        if (!daily || !daily.position) {
+            tbody.innerHTML = '<tr><td colspan="17">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
             return;
         }
-        // 1. 过滤出当前日期的记录 (数据已经是预排序状态)
-        let filtered = analysis.positionRecordList.filter(item => item.tradeDate === date);
-        // 2. 如果用户有点击排序，则对当前日期的记录进行排序 (保持原有逻辑)
-        if (column && (column !== 'positionPct' || order !== 'desc')) { // 如果不是默认排序，则重新排序
-            sort(filtered, state);
-        }
+        // 1. 指定日期的持仓明细（来自当日接口）
+        let filtered = daily.position.slice();
+        // 2. 按当前排序状态排序（等价于原先对全量列表预排序后过滤）
+        sort(filtered, state);
         // 3. 渲染表格
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="17">该日期无持仓</td></tr>'; // 更新 colspan
@@ -1231,17 +1352,16 @@
         const column = state.column;
         const order = state.order;
         tbody.innerHTML = '';
-        if (!analysis || !analysis.clearPositionRecordList) {
-            tbody.innerHTML = '<tr><td colspan="17">暂无清仓记录</td></tr>'; // 更新 colspan
-            if (countElement) countElement.textContent = '(0)'; // 更新计数
+        const daily = detailCache[date];
+        if (!daily || !daily.clearPosition) {
+            tbody.innerHTML = '<tr><td colspan="17">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
             return;
         }
-        // 1. 过滤出当前日期的记录 (数据已经是预排序状态)
-        let filtered = analysis.clearPositionRecordList.filter(item => item.tradeDate === date);
-        // 2. 如果用户有点击排序，则对当前日期的记录进行排序 (保持原有逻辑)
-        if (column && (column !== 'positionPct' || order !== 'desc')) { // 如果不是默认排序，则重新排序
-            sort(filtered, state);
-        }
+        // 1. 指定日期的清仓明细（来自当日接口）
+        let filtered = daily.clearPosition.slice();
+        // 2. 按当前排序状态排序
+        sort(filtered, state);
         // 3. 渲染表格
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="17">该日期无清仓记录</td></tr>'; // 更新 colspan
@@ -1388,17 +1508,16 @@
         const column = state.column;
         const order = state.order;
         tbody.innerHTML = '';
-        if (!analysis || !analysis.tradeRecordList) {
-            tbody.innerHTML = '<tr><td colspan="11">暂无交易记录</td></tr>'; // 更新 colspan
-            if (countElement) countElement.textContent = '(0)'; // 更新计数
+        const daily = detailCache[date];
+        if (!daily || !daily.trade) {
+            tbody.innerHTML = '<tr><td colspan="11">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
             return;
         }
-        // 1. 过滤出当前日期的记录 (数据已经是预排序状态)
-        let filtered = analysis.tradeRecordList.filter(item => item.tradeDate === date);
-        // 2. 如果用户有点击排序，则对当前日期的记录进行排序 (保持原有逻辑)
-        if (column && (column !== 'positionPct' || order !== 'desc')) { // 如果不是默认排序，则重新排序
-            sort(filtered, state);
-        }
+        // 1. 指定日期的交易明细（来自当日接口）
+        let filtered = daily.trade.slice();
+        // 2. 按当前排序状态排序
+        sort(filtered, state);
         // 3. 渲染表格
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="11">该日期无交易</td></tr>'; // 更新 colspan
@@ -1430,7 +1549,36 @@
     }
 
 
-    // 显示上榜记录
+    // 上榜统计 B信号：默认只显示前 3 条，展开后限制高度内部滚动，避免单行被几百条信号撑爆。
+    function formatCountBuySignal(signals, code) {
+        if (!signals || signals.length === 0) {
+            return '<span style="color: gray;">无信号</span>';
+        }
+        const expanded = expandedCountSignalCodes.has(code);
+        const previewCount = expanded ? signals.length : Math.min(COUNT_BUY_SIGNAL_PREVIEW, signals.length);
+        let listHtml = '<div class="count-signal-list' + (expanded ? ' is-expanded' : '') + '">';
+        for (let i = 0; i < previewCount; i++) {
+            listHtml += `<span class="count-signal-line">${signals[i]}</span>`;
+        }
+        listHtml += '</div>';
+        if (signals.length > COUNT_BUY_SIGNAL_PREVIEW) {
+            const toggleText = expanded ? '收起' : `展开全部（${signals.length}）`;
+            listHtml += `<button type="button" class="count-signal-toggle" onclick="toggleCountBuySignal(event, '${code}')">${toggleText}</button>`;
+        }
+        return listHtml;
+    }
+
+    function toggleCountBuySignal(event, code) {
+        event.stopPropagation();
+        if (expandedCountSignalCodes.has(code)) {
+            expandedCountSignalCodes.delete(code);
+        } else {
+            expandedCountSignalCodes.add(code);
+        }
+        showCountRecords();
+    }
+
+    // 显示上榜记录（区间级统计，首次只渲染前 100 条）
     function showCountRecords() {
         // 修复：正确获取 tbody 元素
         const tbody = document.querySelector('#countCollapse #countTable tbody');
@@ -1443,30 +1591,36 @@
         const column = state.column;
         const order = state.order;
         tbody.innerHTML = '';
-        if (!analysis || !analysis.countDTOList) {
-            tbody.innerHTML = '<tr><td colspan="11">暂无上榜记录</td></tr>'; // 更新 colspan
-            if (countElement) countElement.textContent = '(0)'; // 更新计数
+        if (!topCountLoaded) {
+            tbody.innerHTML = '<tr><td colspan="12">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
+            hideCountLoadMore();
             return;
         }
-        // 1. 过滤出当前日期的记录 (数据已经是预排序状态)
-        let filtered = analysis.countDTOList;
+        // 1. 当前 analysis 日期区间的上榜统计
+        let filtered = topCountList.slice();
         // 2. 排序
         if (column && order) {
             sort(filtered, state);
         }
         // 3. 渲染表格
         if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="11">暂无上榜记录</td></tr>'; // 更新 colspan
+            tbody.innerHTML = '<tr><td colspan="12">暂无上榜记录</td></tr>'; // 更新 colspan
             if (countElement) countElement.textContent = '(0)'; // 更新计数
+            hideCountLoadMore();
             return;
         }
         if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
-        filtered.forEach((item, index) => { // 添加 index 参数
+        const limit = Math.min(topCountRenderLimit, filtered.length);
+        // 使用 DocumentFragment 一次性插入，避免逐行触发 DOM 更新
+        const fragment = document.createDocumentFragment();
+        for (let index = 0; index < limit; index++) {
+            const item = filtered[index];
             const tr = document.createElement('tr');
             tr.addEventListener('click', () => loadStockInfo(item.code));
 
             // 格式化交易信号
-            const formattedBuySignal = item.buySignalList?.length ? item.buySignalList.join('<br>') : '<span style="color: gray;">无信号</span>';
+            const formattedBuySignal = formatCountBuySignal(item.buySignalList, item.code);
             const formattedSellSignal = item.sellSignalList?.length ? item.sellSignalList.join('<br>') : '<span style="color: gray;">无信号</span>';
 
             const stockLink = `https://xueqiu.com/S/${xueqiuMarket(item.code)}${item.code}`;
@@ -1482,13 +1636,43 @@
                 <td>${item.tradeAmountPct}</td>
                 <td>${item.profitAmount}</td>
                 <td>${item.profitAmountPct}</td>
-                <td class="trade-signal-cell">${formattedBuySignal}</td>
+                <td class="trade-signal-cell count-buy-signal-cell">${formattedBuySignal}</td>
                 <td class="trade-signal-cell">${formattedSellSignal}</td>
             `;
-            tbody.appendChild(tr);
-        });
+            fragment.appendChild(tr);
+        }
+        tbody.appendChild(fragment);
+        updateCountLoadMore(limit, filtered.length);
     }
 
+    function hideCountLoadMore() {
+        const wrap = document.getElementById('countLoadMoreWrap');
+        if (wrap) {
+            wrap.style.display = 'none';
+        }
+    }
+
+    function updateCountLoadMore(shown, total) {
+        const wrap = document.getElementById('countLoadMoreWrap');
+        const button = document.getElementById('countLoadMoreBtn');
+        if (!wrap || !button) {
+            return;
+        }
+        if (total > shown) {
+            wrap.style.display = '';
+            button.textContent = `查看更多（已显示 ${shown} / ${total}）`;
+        } else {
+            wrap.style.display = 'none';
+        }
+    }
+
+    function loadMoreCountRecords() {
+        if (!topCountLoaded || topCountRenderLimit >= topCountList.length) {
+            return;
+        }
+        topCountRenderLimit = Math.min(topCountRenderLimit + TOP_COUNT_PAGE_SIZE, topCountList.length);
+        showCountRecords();
+    }
 
     // 加载个股信息并展示K线图和B/S详情
     async function loadStockInfo(stockCode) {
@@ -1500,6 +1684,18 @@
                 return;
             }
             stockAnalysis = data.data;
+
+            // /analysis 不再返回全量交易明细；个股 B/S 详情用现有“个股交易记录”接口，
+            // 并继续按当前分析区间 (dailyReturnList 的交易日) 过滤，保持原有展示范围不变。
+            const tradeResponse = await ApiUtils.fetch(`/api/backtest/tradeRecord/stock?taskId=${encodeURIComponent(taskId)}&stockCode=${encodeURIComponent(stockCode)}`);
+            const tradeData = await tradeResponse.json();
+            if (!tradeData.success) {
+                alert('加载个股交易记录失败: ' + tradeData.msg);
+                return;
+            }
+            stockTradeRecordList = (tradeData.data || []).filter(item => analysisTradeDates.includes(item.tradeDate));
+            stockTradeRecordList.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+
             displayStockChart(stockAnalysis.klineDTOList, stockAnalysis.code, stockAnalysis.name);
             displayBSDetails(stockAnalysis.code);
         } catch (error) {
@@ -1594,7 +1790,7 @@
     // 获取买卖点
     function getBuySellPoints(stockCode) {
         const points = [];
-        const trades = analysis.tradeRecordList.filter(record => record.stockCode === stockCode);
+        const trades = stockTradeRecordList.filter(record => record.stockCode === stockCode);
         trades.forEach(trade => {
             points.push({
                 date: trade.tradeDate,
@@ -1624,13 +1820,13 @@
             return;
         }
         tbody.innerHTML = '';
-        if (!analysis || !analysis.tradeRecordList) {
+        if (!analysis || !stockTradeRecordList) {
             tbody.innerHTML = '<tr><td colspan="10">暂无B/S记录</td></tr>'; // 更新 colspan
             if (countElement) countElement.textContent = '(0)'; // 更新计数
             return;
         }
 
-        const filtered = analysis.tradeRecordList
+        const filtered = stockTradeRecordList
             // 匹配 选中个股
             .filter(item => item.stockCode === stockCode)
             // 根据 交易日期 升序
