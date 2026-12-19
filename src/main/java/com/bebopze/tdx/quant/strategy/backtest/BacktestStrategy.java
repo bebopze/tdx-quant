@@ -33,6 +33,7 @@ import lombok.Data;
 import lombok.Synchronized;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -309,11 +310,6 @@ public class BacktestStrategy {
     private void execBacktest__update(Long taskId, LocalDate startDate, LocalDate endDate) {
         log.info("execBacktest__update start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
                  taskId, startDate, endDate);
-//        log.info("execBacktest start     >>>     batchNo : {} , topBlockStrategyEnum : {} , buyConSet : {} , sellConSet : {} , startDate : {} , endDate : {} , btCompareDTO : {}",
-//                 batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate, JSON.toJSONString(btCompareDTO.get()));
-
-
-//        endDate = DateTimeUtil.min(endDate, LocalDate.now());
 
 
         LocalDate tradeDate = x.get().tradeDate;
@@ -321,11 +317,11 @@ public class BacktestStrategy {
         endDate = DateTimeUtil.min(endDate, LocalDate.now());
 
 
-//        // 总资金
-//        double prevCapital = x.get().prevCapital;
-//        // 可用金额
-//        double prevAvlCapital = x.get().prevAvlCapital;
-        Stat _x = DeepCopyUtil.deepCopy(x.get());
+        // 获取 当前持仓 最小买入日期
+        LocalDate minBuyDate = getPosMinBuyDate();
+        if (minBuyDate != null) {
+            startDate = DateTimeUtil.min(startDate, minBuyDate);
+        }
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -368,9 +364,6 @@ public class BacktestStrategy {
         // 可用金额
 //        x.get().prevAvlCapital = taskDO.getInitialCapital().doubleValue();
 //        x.get().prevAvlCapital = prevAvlCapital;
-
-
-        x.set(_x);
 
 
         while (tradeDate.isBefore(endDate)) {
@@ -3613,6 +3606,31 @@ public class BacktestStrategy {
 
         return closePrice == null ? 0.0 : closePrice;
     }
+
+
+    /**
+     * 获取 当前持仓 最小买入日期
+     *
+     * @return
+     */
+    private LocalDate getPosMinBuyDate() {
+
+        if (MapUtils.isNotEmpty(x.get().prev__stockCode_positionDO_Map)) {
+
+            LocalDate minBuyDate = x.get().prev__stockCode_positionDO_Map.values().stream()
+                                                                         .map(BtPositionRecordDO::getBuyDate)
+                                                                         .filter(Objects::nonNull)
+                                                                         .min(LocalDate::compareTo)
+                                                                         .orElse(null);
+            return minBuyDate;
+        }
+
+
+        return null;
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
 
 
     @Synchronized
