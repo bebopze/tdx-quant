@@ -184,7 +184,7 @@ public class BacktestStrategy {
 
         try {
             restoreThreadLocal(taskId);
-            execBacktest__update_2(taskId, update__startDate, update__endDate);
+            execBacktest__update(taskId, update__startDate, update__endDate);
         } catch (Exception e) {
             log.error("backtest_update - err     >>>     errMsg : {}", e.getMessage(), e);
         } finally {
@@ -306,8 +306,8 @@ public class BacktestStrategy {
     }
 
 
-    private void execBacktest__update_2(Long taskId, LocalDate startDate, LocalDate endDate) {
-        log.info("execBacktest__update_2 start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
+    private void execBacktest__update(Long taskId, LocalDate startDate, LocalDate endDate) {
+        log.info("execBacktest__update start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
                  taskId, startDate, endDate);
 //        log.info("execBacktest start     >>>     batchNo : {} , topBlockStrategyEnum : {} , buyConSet : {} , sellConSet : {} , startDate : {} , endDate : {} , btCompareDTO : {}",
 //                 batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate, JSON.toJSONString(btCompareDTO.get()));
@@ -418,11 +418,11 @@ public class BacktestStrategy {
     }
 
 
-    private void execBacktest__update(Long taskId,
-                                      LocalDate update__startDate,
-                                      LocalDate update__endDate) {
+    private void execBacktest__update_2(Long taskId,
+                                        LocalDate update__startDate,
+                                        LocalDate update__endDate) {
 
-        log.info("execBacktest__update start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
+        log.info("execBacktest__update_2 start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
                  taskId, update__startDate, update__endDate);
 
 
@@ -3618,14 +3618,6 @@ public class BacktestStrategy {
     @Synchronized
     private void initData(LocalDate startDate, LocalDate endDate) {
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 竞争到了🔐     >>>     🧑‍💻🏇");
-
-
-        // 重新初始化   统计数据
-        x.set(new Stat());
-
-
-        tradeRecord___idSet__cache.set(Sets.newHashSet());
-        tradeRecordList__cache.set(Lists.newArrayList());
 
 
         log.info("--------------------------- data.allType_stockDOList - before     >>>     size : {} , 线程 : {}",
