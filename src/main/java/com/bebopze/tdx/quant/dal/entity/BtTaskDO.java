@@ -343,6 +343,9 @@ public class BtTaskDO implements Serializable {
      *
      * @return
      */
+    // fastjson2 JSONObject 会被 springdoc Kotlin 反射误解析，schema 生成阶段隐藏该动态字段
+    // Jackson 运行期仍正常返回 extDataJson
+    @Schema(hidden = true)
     public JSONObject getExtDataJson() {
         // 返回轻量的扁平 extDataJson（旧前端 extData 的语义），绝不返回完整 Backup JSON
         return BtTaskExtDataDTO.toExtDataJson(extData);
@@ -363,6 +366,5 @@ public class BtTaskDO implements Serializable {
      */
     @TableField(exist = false)
     private LocalDate endDate2;
-
 
 }

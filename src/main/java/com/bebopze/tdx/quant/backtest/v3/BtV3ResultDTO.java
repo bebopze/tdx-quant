@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.backtest.v3;
 
 import com.alibaba.fastjson2.JSONObject;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
  */
 @Data
 public class BtV3ResultDTO {
+
     // ---------------------------------------------------------------- V3 特有
     private long comboId;
     private long comboMask;
@@ -26,6 +28,7 @@ public class BtV3ResultDTO {
     private int days;
     private double sharpe;
     private int trades;
+
 
     // ---------------------------------------------------------------- V2 列表字段
     private Integer batchNo;
@@ -60,6 +63,7 @@ public class BtV3ResultDTO {
     private Double sharpeRatio;
     private String tradeStatResult;
     private String drawdownResult;
+    @Schema(hidden = true)
     private JSONObject extDataJson;
     private LocalDateTime gmtCreate;
     private LocalDateTime gmtModify;
