@@ -185,6 +185,8 @@ public class BacktestStrategy {
         try {
             restoreThreadLocal(taskId);
             execBacktest__update_2(taskId, update__startDate, update__endDate);
+        } catch (Exception e) {
+            log.error("backtest_update - err     >>>     errMsg : {}", e.getMessage(), e);
         } finally {
 
             try {
@@ -344,7 +346,7 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
+//        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
 
 
         // BtTaskDO taskDO = createBacktestTask(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate);
@@ -356,8 +358,8 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        tradeDate = DateTimeUtil.max(taskDO.getStartDate(), data.startTradeDate());
-        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
+//        tradeDate = DateTimeUtil.max(taskDO.getStartDate(), data.startTradeDate());
+//        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
 
 
         // 总资金

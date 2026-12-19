@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.dal.entity;
 
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -17,6 +18,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.Optional;
 
 /**
@@ -256,7 +258,14 @@ public class BtPositionRecordDO implements Serializable {
 
     @JsonRawValue
     public String getTopBlockSet() {
-        return StringUtils.isNotBlank(topBlockSet) ? topBlockSet : "[]";
+        if (StringUtils.isBlank(topBlockSet)) {
+            return "[]";
+        }
+
+        String value = topBlockSet.trim();
+        // Fastjson2 把单元素 JSON 数组反序列化到 String 时会丢掉 []；
+        // 这里保证 getTopBlockSet() 始终返回合法 JSONArray，@JsonRawValue 才不会输出裸字符串。
+        return JSON.isValid(value) ? value : JSON.toJSONString(Collections.singletonList(value));
     }
 
 
@@ -268,5 +277,4 @@ public class BtPositionRecordDO implements Serializable {
      */
     @TableField(exist = false)
     private double act_closePrice;
-
 }
