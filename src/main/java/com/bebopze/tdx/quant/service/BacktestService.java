@@ -132,10 +132,10 @@ public interface BacktestService {
      * 回测task - 上榜 次数/涨幅 统计
      *
      * @param taskId
-     * @param date
-     * @return
+     * @param startDate
+     * @return endDate
      */
-    List<TopCountDTO> topCountList(Long taskId, LocalDate date);
+    List<TopCountDTO> topCountList(Long taskId, LocalDate startDate, LocalDate endDate);
 
 
     // -----------------------------------------------------------------------------------------------------------------

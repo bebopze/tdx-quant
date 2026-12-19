@@ -282,9 +282,12 @@ public class BacktestController {
     public Result<List<TopCountDTO>> topCountList(@RequestParam(defaultValue = "1") Long taskId,
 
                                                   @Schema(description = "交易日", example = "2017-01-01")
-                                                  @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
+                                                  @RequestParam(defaultValue = "2017-01-01") LocalDate startDate,
 
-        return Result.SUC(backTestService.topCountList(taskId, date));
+                                                  @Schema(description = "交易日", example = "2025-10-31")
+                                                  @RequestParam(required = false) LocalDate endDate) {
+
+        return Result.SUC(backTestService.topCountList(taskId, startDate, endDate));
     }
 
 

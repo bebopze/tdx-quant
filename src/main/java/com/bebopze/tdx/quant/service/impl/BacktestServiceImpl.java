@@ -741,7 +741,7 @@ public class BacktestServiceImpl implements BacktestService {
 
 
         // 上榜 次数/涨幅 统计
-        dto.setCountDTOList(dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList));
+//        dto.setCountDTOList(dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList));
 
 
         // 每日对应 -> 最大回撤
@@ -768,10 +768,10 @@ public class BacktestServiceImpl implements BacktestService {
     }
 
     @Override
-    public List<TopCountDTO> topCountList(Long taskId, LocalDate date) {
+    public List<TopCountDTO> topCountList(Long taskId, LocalDate startDate, LocalDate endDate) {
 
-        List<BtTradeRecordDO> tradeRecordDOList = btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, date, date);
-        List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, date, date);
+        List<BtTradeRecordDO> tradeRecordDOList = btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
+        List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
 
         return dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList);
     }
