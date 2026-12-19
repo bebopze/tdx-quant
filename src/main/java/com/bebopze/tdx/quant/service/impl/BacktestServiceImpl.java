@@ -716,14 +716,17 @@ public class BacktestServiceImpl implements BacktestService {
         dto.setTask(taskDO);
 
 
-//        // 交易记录
-//        dto.setTradeRecordList(btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate));
-//
-//
-//        // 持仓/清仓记录
+        // 交易记录
+        List<BtTradeRecordDO> tradeRecordDOList = btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
+//        dto.setTradeRecordList(tradeRecordDOList);
+
+
+        // 持仓/清仓记录
         List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
-//        dto.setPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 1).collect(Collectors.toList()));
-//        dto.setClearPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 2).collect(Collectors.toList()));
+        List<BtPositionRecordDO> positionRecordDOList = allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 1).collect(Collectors.toList());
+//        List<BtPositionRecordDO> clearPositionRecordDOList = allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 2).collect(Collectors.toList());
+//        dto.setPositionRecordList(positionRecordDOList);
+//        dto.setClearPositionRecordList(clearPositionRecordDOList);
 
 
         // 每日收益记录（根据 startDate -> 重新等比计算 nav、capital、...）
@@ -732,12 +735,12 @@ public class BacktestServiceImpl implements BacktestService {
 
 
         // 汇总结果（胜率/盈亏比、最大回撤、夏普比率、年化收益率、...）
-        dto.setSumReturnDTO(dataAnalysisService.sumReturn(dto.getDailyReturnList(), dto.getTradeRecordList(), dto.getPositionRecordList(), false));
-        dto.setMarginSumReturnDTO(dataAnalysisService.sumReturn(dto.getDailyReturnList(), dto.getTradeRecordList(), dto.getPositionRecordList(), true));
+        dto.setSumReturnDTO(dataAnalysisService.sumReturn(dto.getDailyReturnList(), tradeRecordDOList, positionRecordDOList, false));
+        dto.setMarginSumReturnDTO(dataAnalysisService.sumReturn(dto.getDailyReturnList(), tradeRecordDOList, positionRecordDOList, true));
 
 
         // 上榜 次数/涨幅 统计
-        dto.setCountDTOList(dataAnalysisService.countDTOList(dto.getTradeRecordList(), allPositionRecordDOList));
+        dto.setCountDTOList(dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList));
 
 
         // 每日对应 -> 最大回撤
