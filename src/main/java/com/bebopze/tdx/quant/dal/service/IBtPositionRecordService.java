@@ -16,7 +16,14 @@ import java.util.List;
  */
 public interface IBtPositionRecordService extends IService<BtPositionRecordDO> {
 
-
+    /**
+     * 根据 任务ID、交易日、持仓类型 查询
+     *
+     * @param taskId       任务ID
+     * @param tradeDate    交易日
+     * @param positionType 持仓类型：1-持仓中；2-已清仓；
+     * @return
+     */
     List<BtPositionRecordDO> listByTaskIdAndTradeDateAndPosType(Long taskId, LocalDate tradeDate, Integer positionType);
 
     List<BtPositionRecordDO> listByTaskIdAndTradeDateRange(Long taskId, LocalDate startDate, LocalDate endDate);
@@ -29,6 +36,4 @@ public interface IBtPositionRecordService extends IService<BtPositionRecordDO> {
 
 
     boolean retryBatchSave(List<BtPositionRecordDO> entityList);
-
-
 }

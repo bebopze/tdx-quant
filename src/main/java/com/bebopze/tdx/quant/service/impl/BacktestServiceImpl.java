@@ -700,6 +700,10 @@ public class BacktestServiceImpl implements BacktestService {
         }
     }
 
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     @Override
     public BtAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate) {
 
@@ -712,14 +716,14 @@ public class BacktestServiceImpl implements BacktestService {
         dto.setTask(taskDO);
 
 
-        // 交易记录
-        dto.setTradeRecordList(btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate));
-
-
-        // 持仓/清仓记录
+//        // 交易记录
+//        dto.setTradeRecordList(btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate));
+//
+//
+//        // 持仓/清仓记录
         List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, startDate, endDate);
-        dto.setPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 1).collect(Collectors.toList()));
-        dto.setClearPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 2).collect(Collectors.toList()));
+//        dto.setPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 1).collect(Collectors.toList()));
+//        dto.setClearPositionRecordList(allPositionRecordDOList.stream().filter(e -> e.getPositionType() == 2).collect(Collectors.toList()));
 
 
         // 每日收益记录（根据 startDate -> 重新等比计算 nav、capital、...）
@@ -742,6 +746,26 @@ public class BacktestServiceImpl implements BacktestService {
 
         return dto;
     }
+
+
+    @Override
+    public List<BtTradeRecordDO> tradeRecordList(Long taskId, LocalDate date) {
+        return btTradeRecordService.listByTaskIdAndTradeDate(taskId, date);
+    }
+
+    @Override
+    public List<BtPositionRecordDO> positionRecordList(Long taskId, LocalDate date) {
+        return btPositionRecordService.listByTaskIdAndTradeDateAndPosType(taskId, date, 1);
+    }
+
+    @Override
+    public List<BtPositionRecordDO> clearPositionRecordList(Long taskId, LocalDate date) {
+        return btPositionRecordService.listByTaskIdAndTradeDateAndPosType(taskId, date, 2);
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
 
     @Override
     public void favoriteTask(Long taskId, Integer favoriteFlag) {

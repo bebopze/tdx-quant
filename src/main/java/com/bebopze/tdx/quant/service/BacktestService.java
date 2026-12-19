@@ -4,6 +4,7 @@ import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
+import com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
 import org.springframework.scheduling.annotation.Async;
@@ -91,7 +92,43 @@ public interface BacktestService {
                                        String sortBy,
                                        String sortDir);
 
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     BtAnalysisDTO analysis(Long taskId, LocalDate startDate, LocalDate endDate);
+
+
+    /**
+     * 回测task - 指定日期 交易记录列表
+     *
+     * @param taskId
+     * @param date
+     * @return
+     */
+    List<BtTradeRecordDO> tradeRecordList(Long taskId, LocalDate date);
+
+    /**
+     * 回测task - 指定日期 持仓记录列表
+     *
+     * @param taskId
+     * @param date
+     * @return
+     */
+    List<BtPositionRecordDO> positionRecordList(Long taskId, LocalDate date);
+
+    /**
+     * 回测task - 指定日期 清仓记录列表
+     *
+     * @param taskId
+     * @param date
+     * @return
+     */
+    List<BtPositionRecordDO> clearPositionRecordList(Long taskId, LocalDate date);
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
 
     void favoriteTask(Long taskId, Integer favoriteFlag);
 

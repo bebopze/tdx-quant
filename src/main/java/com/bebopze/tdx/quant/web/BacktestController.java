@@ -7,6 +7,7 @@ import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
 import com.bebopze.tdx.quant.common.util.ConvertUtil;
+import com.bebopze.tdx.quant.dal.entity.BtPositionRecordDO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
 import com.bebopze.tdx.quant.service.BacktestService;
@@ -223,6 +224,9 @@ public class BacktestController {
     }
 
 
+    // -----------------------------------------------------------------------------------------------------------------
+
+
     @Operation(summary = "回测 - 结果分析", description = "回测 - 结果分析")
     @GetMapping("/analysis")
     public Result<BtAnalysisDTO> analysis(@RequestParam(defaultValue = "1") Long taskId,
@@ -237,6 +241,43 @@ public class BacktestController {
         endDate = endDate == null ? LocalDate.now() : endDate;
         return Result.SUC(backTestService.analysis(taskId, startDate, endDate));
     }
+
+
+    @Operation(summary = "回测task - 指定日期 交易记录列表", description = "回测task - 指定日期 交易记录列表")
+    @GetMapping("/analysis/tradeRecordList")
+    public Result<List<BtTradeRecordDO>> tradeRecordList(@RequestParam(defaultValue = "1") Long taskId,
+
+                                                         @Schema(description = "交易日", example = "2017-01-01")
+                                                         @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
+
+        return Result.SUC(backTestService.tradeRecordList(taskId, date));
+    }
+
+
+    @Operation(summary = "回测task - 指定日期 持仓记录列表", description = "回测task - 指定日期 持仓记录列表")
+    @GetMapping("/analysis/positionRecordList")
+    public Result<List<BtPositionRecordDO>> positionRecordList(@RequestParam(defaultValue = "1") Long taskId,
+
+                                                               @Schema(description = "交易日", example = "2017-01-01")
+                                                               @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
+
+        return Result.SUC(backTestService.positionRecordList(taskId, date));
+    }
+
+
+    @Operation(summary = "回测task - 指定日期 清仓记录列表", description = "回测task - 指定日期 清仓记录列表")
+    @GetMapping("/analysis/clearPositionRecordList")
+    public Result<List<BtPositionRecordDO>> clearPositionRecordList(@RequestParam(defaultValue = "1") Long taskId,
+
+                                                                    @Schema(description = "交易日", example = "2017-01-01")
+                                                                    @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
+
+        return Result.SUC(backTestService.clearPositionRecordList(taskId, date));
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
 
     @Operation(summary = "回测 - 收藏", description = "回测 - 收藏")
     @GetMapping("/task/favorite")
