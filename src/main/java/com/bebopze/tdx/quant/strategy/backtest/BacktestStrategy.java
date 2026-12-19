@@ -182,16 +182,21 @@ public class BacktestStrategy {
 
     @TotalTime
     public void backtest_update(Long taskId, LocalDate update__startDate, LocalDate update__endDate) {
+        boolean exFlag = false;
 
         try {
             restoreThreadLocal(taskId);
             execBacktest__update(taskId, update__startDate, update__endDate);
         } catch (Exception e) {
+            exFlag = true;
             log.error("backtest_update - err     >>>     errMsg : {}", e.getMessage(), e);
         } finally {
 
             try {
-                backupThreadLocal();
+                if (!exFlag) {
+                    // 更新 回测数据suc  ->  更新 backup
+                    backupThreadLocal();
+                }
             } finally {
                 clearThreadLocal();
             }
@@ -335,6 +340,16 @@ public class BacktestStrategy {
         // TODO   优化：一次只加载 N年数据（默认N=3）
         initData(startDate, endDate);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
+        // DEL     ->     待更新区间 old 回测数据
+        btTaskService.delBacktestDataByTaskIdAndDate(taskId, tradeDate.plusDays(1), endDate);
+
+
+        // -------------------------------------------------------------------------------------------------------------
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -3526,8 +3541,14 @@ public class BacktestStrategy {
      */
 
     private boolean is_openBS(LocalDate today_tradeDate) {
+        LocalDate prev_tradeDate = tradeDateDecr(today_tradeDate);
         BtOpenBSDTO bt_openBSDTO = btOpenBSDTO.get();
-        return bt_openBSDTO != null && Objects.equals(bt_openBSDTO.next_date, today_tradeDate);
+
+        return bt_openBSDTO != null &&
+                // next_date = today_tradeDate
+                (Objects.equals(bt_openBSDTO.next_date, today_tradeDate)
+                        // today_date = prev_tradeDate（场景：回测 最后1日 -> 开盘B，但是本轮回测 无法获取 next_date 数据）
+                        || Objects.equals(bt_openBSDTO.today_date, prev_tradeDate));
     }
 
 

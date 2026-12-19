@@ -187,30 +187,30 @@ public class BacktestBuyStrategy_Random extends AbstractBuyStrategy implements B
         // B + 涨停  ->  无法买入（最简化处理：[next_close] = [next_open]，次日开盘 直接买入）
         if (signal_B && today_涨停) {
 
-            if (idx < fun.getMaxIdx()) {
 
-                LocalDate next_date = klineArrDTO.date[idx + 1];
-
-
-                // 次日S  ->  不能B（提前预知 -> 次日收盘价？？？❌❌❌）
-
-                // 今日B + 涨停     =>     今日S  ->  次日不能B
-                Set<String> nextDate__sellStockCodeSet = backtestSellStrategy.rule(btCompareDTO.get().getTopBlockStrategyEnum(), data, tradeDate, Sets.newHashSet(stockCode), Maps.newHashMap(), btCompareDTO.get());
-                boolean next_date_S = nextDate__sellStockCodeSet.contains(stockCode);
-                if (next_date_S /*|| nextDate__大盘仓位限制->等比减仓*/) {
-                    return;
-                }
+            // 下个交易日（当 回测日期 tradeDate = 最大日期时   ->   next_date 为空 [本轮回测 数据范围  ->  只加载到了 tradeDate]）
+            LocalDate next_date = idx < fun.getMaxIdx() ? klineArrDTO.date[idx + 1] : null;
 
 
-                // -------------------------------------------------------------------------------------------------
+            // ---------------------------------------------------------------------------------------------------------
 
 
-                // 今日B + 涨停     =>     次日 -> 开盘B
-                btOpenBSDTO.get().today_date = tradeDate;
-                btOpenBSDTO.get().next_date = next_date;
-                btOpenBSDTO.get().open_B___stockCodeSet.add(stockCode);
-                btOpenBSDTO.get().open_B___buy_infoMap.put(stockCode, 涨停_SSF多_月多.getDesc());
+            // 今日B + 涨停     =>     今日S  ->  次日不能B
+            Set<String> today__sellStockCodeSet = backtestSellStrategy.rule(btCompareDTO.get().getTopBlockStrategyEnum(), data, tradeDate, Sets.newHashSet(stockCode), Maps.newHashMap(), btCompareDTO.get());
+            boolean today_S = today__sellStockCodeSet.contains(stockCode);
+            if (today_S /*|| today__大盘仓位限制->等比减仓*/) {
+                return;
             }
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 今日B + 涨停     =>     次日 -> 开盘B
+            btOpenBSDTO.get().today_date = tradeDate; // next_date=null  &&  today_date=[BS_tradeDate]     ->     也可作为 次日B 成立条件（场景：回测 最后1日 [tradeDate=最大日期] -> next_date=null，此时 根据 today_date 判断   =>   /api/backtest/update 回测更新 首日场景下 会发生 [1% 数据断档 首位相接 场景] ）
+            btOpenBSDTO.get().next_date = next_date;  // next_date=[BS_tradeDate]                          ->     99% 正常 回测日期 场景（tradeDate<最大日期时，此时 根据 next_date 判断）
+            btOpenBSDTO.get().open_B___stockCodeSet.add(stockCode);
+            btOpenBSDTO.get().open_B___buy_infoMap.put(stockCode, 涨停_SSF多_月多.getDesc());
         }
     }
 
