@@ -3,6 +3,7 @@ package com.bebopze.tdx.quant.web;
 import com.bebopze.tdx.quant.client.KlineAPI;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.Result;
+import com.bebopze.tdx.quant.common.domain.dto.analysis.TopCountDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
@@ -273,6 +274,17 @@ public class BacktestController {
                                                                     @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
 
         return Result.SUC(backTestService.clearPositionRecordList(taskId, date));
+    }
+
+
+    @Operation(summary = "回测task - 上榜 次数/涨幅 统计", description = "回测task - 上榜 次数/涨幅 统计")
+    @GetMapping("/analysis/topCountList")
+    public Result<List<TopCountDTO>> topCountList(@RequestParam(defaultValue = "1") Long taskId,
+
+                                                  @Schema(description = "交易日", example = "2017-01-01")
+                                                  @RequestParam(defaultValue = "2017-01-01") LocalDate date) {
+
+        return Result.SUC(backTestService.topCountList(taskId, date));
     }
 
 

@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.service;
 
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
+import com.bebopze.tdx.quant.common.domain.dto.analysis.TopCountDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtTaskStatisticsDTO;
@@ -125,6 +126,16 @@ public interface BacktestService {
      * @return
      */
     List<BtPositionRecordDO> clearPositionRecordList(Long taskId, LocalDate date);
+
+
+    /**
+     * 回测task - 上榜 次数/涨幅 统计
+     *
+     * @param taskId
+     * @param date
+     * @return
+     */
+    List<TopCountDTO> topCountList(Long taskId, LocalDate date);
 
 
     // -----------------------------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ package com.bebopze.tdx.quant.service.impl;
 import com.bebopze.tdx.quant.common.cache.BacktestCache;
 import com.bebopze.tdx.quant.common.constant.ThreadPoolType;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
+import com.bebopze.tdx.quant.common.domain.dto.analysis.TopCountDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
@@ -764,6 +765,15 @@ public class BacktestServiceImpl implements BacktestService {
     @Override
     public List<BtPositionRecordDO> clearPositionRecordList(Long taskId, LocalDate date) {
         return btPositionRecordService.listByTaskIdAndTradeDateAndPosType(taskId, date, 2);
+    }
+
+    @Override
+    public List<TopCountDTO> topCountList(Long taskId, LocalDate date) {
+
+        List<BtTradeRecordDO> tradeRecordDOList = btTradeRecordService.listByTaskIdAndTradeDateRange(taskId, date, date);
+        List<BtPositionRecordDO> allPositionRecordDOList = btPositionRecordService.listByTaskIdAndTradeDateRange(taskId, date, date);
+
+        return dataAnalysisService.countDTOList(tradeRecordDOList, allPositionRecordDOList);
     }
 
 
