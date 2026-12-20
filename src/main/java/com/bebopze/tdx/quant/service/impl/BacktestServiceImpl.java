@@ -30,7 +30,6 @@ import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner;
 import com.bebopze.tdx.quant.strategy.buy.QuantConditionCombiner;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
-import lombok.SneakyThrows;
 import org.apache.commons.lang3.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,7 +145,7 @@ public class BacktestServiceImpl implements BacktestService {
 
 
         // 分批执行（内存爆炸   ->   Cache优化）
-        while (chunkEndDate.isBefore(endDate)) {
+        while (chunkStartDate.isBefore(endDate)) {
 
 
             // ---------------------------------------------------------------------------------------------------------
@@ -185,7 +184,7 @@ public class BacktestServiceImpl implements BacktestService {
 
             // 更新 下个批次 startDate、endDate
             chunkStartDate = chunkEndDate;
-            chunkEndDate = chunkStartDate.plusYears(chunkYear);
+            chunkEndDate = DateTimeUtil.min(chunkStartDate.plusYears(chunkYear), endDate);
         }
     }
 
@@ -236,6 +235,13 @@ public class BacktestServiceImpl implements BacktestService {
         // -------------------------------------------------------------------------------------------------------------
 
 
+        // /exec2 的 batchNo 直接透传给 bt_task；为空时会落库为 NULL，导致 V1 批次历史不可见。（默认：0）
+        batchNo = batchNo == null ? 0 : batchNo;
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
         int chunkYear = btCompareDTO.getChunkYear();
 
         LocalDate chunkStartDate = startDate;
@@ -247,7 +253,7 @@ public class BacktestServiceImpl implements BacktestService {
 
 
         // 分批执行（内存爆炸   ->   Cache优化）
-        while (chunkEndDate.isBefore(endDate)) {
+        while (chunkStartDate.isBefore(endDate)) {
 
 
             // 首次
@@ -267,7 +273,7 @@ public class BacktestServiceImpl implements BacktestService {
 
             // 更新 下个批次 startDate、endDate
             chunkStartDate = chunkEndDate;
-            chunkEndDate = chunkStartDate.plusYears(chunkYear);
+            chunkEndDate = DateTimeUtil.min(chunkStartDate.plusYears(chunkYear), endDate);
         }
     }
 
