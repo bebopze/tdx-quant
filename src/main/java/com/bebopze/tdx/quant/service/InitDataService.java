@@ -37,16 +37,16 @@ public interface InitDataService {
      *
      * @param startDate
      * @param endDate
-     * @param btStockTypeSet 回测加载 股票类型列表：null-全部；1-A股；2-ETF；11-港股；12-美股；
-     * @param refresh
-     * @param keepOldFlag    日期变更，需要 刷新Cache 时   ->   是否保留 旧Cache 日期范围
+     * @param btStockTypeSet   回测加载 股票类型列表：null-全部；1-A股；2-ETF；11-港股；12-美股；
+     * @param refresh          是否 强制 刷新Cache：true/false
+     * @param keepOldRangeFlag 日期变更，触发 刷新Cache 时   ->   是否保留 旧Cache 日期范围（ 仅适用于：refresh = false ）
      * @return
      */
     BacktestCache initData(LocalDate startDate,
                            LocalDate endDate,
                            Set<Integer> btStockTypeSet,
                            boolean refresh,
-                           boolean keepOldFlag);
+                           boolean keepOldRangeFlag);
 
 
     void clearData();

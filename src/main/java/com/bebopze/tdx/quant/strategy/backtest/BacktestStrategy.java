@@ -3482,7 +3482,7 @@ public class BacktestStrategy {
 
 
     @Synchronized
-    private void initData(LocalDate startDate, LocalDate endDate, boolean keepOldFlag) {
+    private void initData(LocalDate startDate, LocalDate endDate, boolean keepOldRangeFlag) {
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 竞争到了🔐     >>>     🧑‍💻🏇");
 
 
@@ -3506,7 +3506,7 @@ public class BacktestStrategy {
 
 
         // 全量行情
-        data = initDataService.initData(startDate, endDate, btStockTypeSet, false, keepOldFlag);
+        data = initDataService.initData(startDate, endDate, btStockTypeSet, false, keepOldRangeFlag);
 
 
         log.info("--------------------------- data.allType_stockDOList - after      >>>     size : {} , 线程 : {}",
