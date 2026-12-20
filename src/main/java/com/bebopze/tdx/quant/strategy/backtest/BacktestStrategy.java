@@ -227,7 +227,7 @@ public class BacktestStrategy {
         // 数据初始化   ->   加载 全量行情数据
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
         long start = System.currentTimeMillis();
-        initData(startDate, endDate);
+        initData(startDate, endDate, true);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
 
 
@@ -236,6 +236,7 @@ public class BacktestStrategy {
         // -------------------------------------------------------------------------------------------------------------
 
 
+        // cache data   ->   实际 最后一个交易日（endTradeDate <= endDate）
         endDate = DateTimeUtil.min(endDate, data.endTradeDate());
 
 
@@ -321,13 +322,17 @@ public class BacktestStrategy {
         // 数据初始化   ->   加载 全量行情数据
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
         long start = System.currentTimeMillis();
-        initData(startDate, endDate);
+        initData(startDate, endDate, false);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
 
 
         // -------------------------------------------------------------------------------------------------------------
         //                                            回测-task   DEL 待更新区间 old 回测数据
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // cache data   ->   实际 最后一个交易日（endTradeDate <= endDate）
+        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
 
 
         // DEL     ->     待更新区间 old 回测数据
@@ -3477,7 +3482,7 @@ public class BacktestStrategy {
 
 
     @Synchronized
-    private void initData(LocalDate startDate, LocalDate endDate) {
+    private void initData(LocalDate startDate, LocalDate endDate, boolean keepOldFlag) {
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 竞争到了🔐     >>>     🧑‍💻🏇");
 
 
@@ -3501,7 +3506,7 @@ public class BacktestStrategy {
 
 
         // 全量行情
-        data = initDataService.initData(startDate, endDate, btStockTypeSet, false);
+        data = initDataService.initData(startDate, endDate, btStockTypeSet, false, keepOldFlag);
 
 
         log.info("--------------------------- data.allType_stockDOList - after      >>>     size : {} , 线程 : {}",

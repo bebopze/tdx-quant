@@ -73,7 +73,7 @@ public class InitDataServiceImpl implements InitDataService {
     @TotalTime
     @Override
     public BacktestCache initData() {
-        return initData(null, null, null, false);
+        return initData(null, null, null, false, true);
     }
 
 
@@ -92,6 +92,17 @@ public class InitDataServiceImpl implements InitDataService {
     }
 
 
+    @TotalTime
+    @Override
+    public BacktestCache initData(LocalDate startDate,
+                                  LocalDate endDate,
+                                  Set<Integer> btStockTypeSet,
+                                  boolean refresh) {
+
+        return initData(startDate, endDate, btStockTypeSet, refresh, true);
+    }
+
+
     /**
      * 初始化  全量行情 Cache（全A + 全板块）
      *
@@ -102,6 +113,7 @@ public class InitDataServiceImpl implements InitDataService {
      * @param endDate
      * @param btStockTypeSet 股票类型：null-全部；1-A股；2-ETF；11-港股；12-美股；
      * @param refresh
+     * @param keepOldFlag    日期变更，需要 刷新Cache 时   ->   是否保留 旧Cache 日期范围
      * @return
      */
     @TotalTime
@@ -110,8 +122,9 @@ public class InitDataServiceImpl implements InitDataService {
     public BacktestCache initData(LocalDate startDate,
                                   LocalDate endDate,
                                   Set<Integer> btStockTypeSet,
-                                  boolean refresh) {
-        log.info("initData     >>>     startDate : {}, endDate : {}, btStockTypeSet : {} , refresh : {}", startDate, endDate, btStockTypeSet, refresh);
+                                  boolean refresh,
+                                  boolean keepOldFlag) {
+        log.info("initData     >>>     startDate : {}, endDate : {}, btStockTypeSet : {} , refresh : {} , keepOldFlag : {}", startDate, endDate, btStockTypeSet, refresh, keepOldFlag);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -131,13 +144,15 @@ public class InitDataServiceImpl implements InitDataService {
             if (inCacheDateRange) {
                 return data;
             }
-            log.warn("initData - 超出 Cache日期区间 -> Cache不可用   =>   扩展 Cache日期边界     >>>     cacheStartDate : {}, cacheEndDate : {}, startDate : {}, endDate : {}",
-                     data.dataCacheStartDate, data.dataCacheEndDate, startDate, endDate);
+            log.warn("initData - 超出 Cache日期区间 -> Cache不可用   =>   扩展 Cache日期边界     >>>     keepOldFlag : {} , cacheStartDate : {}, cacheEndDate : {}, startDate : {}, endDate : {}",
+                     keepOldFlag, data.dataCacheStartDate, data.dataCacheEndDate, startDate, endDate);
 
 
             // 超出 Cache日期区间   ->   Cache不可用     =>     扩展 Cache日期边界   ->   refreshCache
-            startDate = DateTimeUtil.min(startDate, data.dataCacheStartDate);
-            endDate = DateTimeUtil.max(endDate, data.dataCacheEndDate);
+            if (keepOldFlag) {
+                startDate = DateTimeUtil.min(startDate, data.dataCacheStartDate);
+                endDate = DateTimeUtil.max(endDate, data.dataCacheEndDate);
+            }
         }
 
 
