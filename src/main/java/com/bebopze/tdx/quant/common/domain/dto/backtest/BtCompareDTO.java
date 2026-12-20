@@ -117,6 +117,10 @@ public class BtCompareDTO implements Serializable {
     private LocalDate endDate;
 
 
+    @Schema(description = "分批执行 每次加载N年数据（如果不想分批，设置为 100 年）", example = "3")
+    private int chunkYear = 3;
+
+
     // -------------------------------------- 控制参数 ------------------------------------------------------------------
 
 

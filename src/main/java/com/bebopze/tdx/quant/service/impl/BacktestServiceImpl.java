@@ -31,6 +31,7 @@ import com.bebopze.tdx.quant.strategy.buy.BuyStrategy__ConCombiner;
 import com.bebopze.tdx.quant.strategy.buy.QuantConditionCombiner;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import lombok.SneakyThrows;
 import org.apache.commons.lang3.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -79,6 +81,7 @@ public class BacktestServiceImpl implements BacktestService {
 
 
     @Override
+    @SneakyThrows
     public void execBacktest(LocalDate startDate, LocalDate endDate, boolean resume, Integer batchNo,
                              BtCompareDTO btCompareDTO) {
 
@@ -134,15 +137,57 @@ public class BacktestServiceImpl implements BacktestService {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        // 将嵌套循环改为平铺的任务列表
-        List<Runnable> taskList = createTaskList(buy_conCombinerSet, sellConSet, batchNoEntity, finishSet, btCompareDTO, startDate, endDate);
+        int chunkYear = btCompareDTO.getChunkYear();
+
+        LocalDate chunkStartDate = startDate;
+        LocalDate chunkEndDate = startDate.plusYears(chunkYear);
 
 
-        // 并行执行所有任务
-        ParallelCalcUtil.forEach(taskList,
-                                 Runnable::run,  // 直接执行 Runnable
-                                 ThreadPoolType.BACKTEST
-        );
+        // 是否首次flag（首次 -> 创建task + exec；  非首次 -> 更新task）
+        Long taskId = null;
+
+
+        // 分批执行（内存爆炸   ->   Cache优化）
+        while (chunkEndDate.isBefore(endDate)) {
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 首次
+            if (taskId == null) {
+
+
+                // 将嵌套循环改为平铺的任务列表
+                List<Callable<Long>> taskList = createTaskList(buy_conCombinerSet, sellConSet, batchNoEntity, finishSet, btCompareDTO, chunkStartDate, chunkEndDate);
+
+
+                // 并行执行所有任务
+                ParallelCalcUtil.forEach(taskList,
+                                         Callable::call,  // 直接执行 Callable
+                                         ThreadPoolType.BACKTEST
+                );
+
+
+                taskId = taskList.getFirst().call();
+
+
+            } else {
+
+
+                // 后续 全部走 更新逻辑（按 批次号）
+                BtTaskDO taskDO = btTaskService.getById(taskId);
+                execBacktestUpdate(taskDO.getBatchNo(), null, chunkStartDate, chunkEndDate);
+            }
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 更新 下个批次 startDate、endDate
+            chunkStartDate = chunkEndDate;
+            chunkEndDate = chunkStartDate.plusYears(chunkYear);
+        }
     }
 
 
@@ -192,7 +237,39 @@ public class BacktestServiceImpl implements BacktestService {
         // -------------------------------------------------------------------------------------------------------------
 
 
-        backTestStrategy.backtest(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate, btCompareDTO);
+        int chunkYear = btCompareDTO.getChunkYear();
+
+        LocalDate chunkStartDate = startDate;
+        LocalDate chunkEndDate = startDate.plusYears(chunkYear);
+
+
+        // 是否首次flag（首次 -> 创建task + exec；  非首次 -> 更新task）
+        Long taskId = null;
+
+
+        // 分批执行（内存爆炸   ->   Cache优化）
+        while (chunkEndDate.isBefore(endDate)) {
+
+
+            // 首次
+            if (taskId == null) {
+                taskId = backTestStrategy.backtest(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, chunkStartDate, chunkEndDate, btCompareDTO);
+            } else {
+
+
+                // 后续 全部走 更新逻辑（按 taskId）
+                // execBacktestUpdate(null, Lists.newArrayList(taskId), chunkStartDate, chunkEndDate);
+                backTestStrategy.backtest_update(taskId, chunkStartDate, chunkEndDate);
+            }
+
+
+            // ---------------------------------------------------------------------------------------------------------
+
+
+            // 更新 下个批次 startDate、endDate
+            chunkStartDate = chunkEndDate;
+            chunkEndDate = chunkStartDate.plusYears(chunkYear);
+        }
     }
 
 
@@ -351,13 +428,13 @@ public class BacktestServiceImpl implements BacktestService {
     }
 
 
-    private List<Runnable> createTaskList(List<Set<String>> buy_conCombinerSet,
-                                          Set<String> sellConSet,
-                                          BtTaskDO batchNoEntity,
-                                          Set<String> finishSet,
-                                          BtCompareDTO btCompareDTO,
-                                          LocalDate startDate,
-                                          LocalDate endDate) {
+    private List<Callable<Long>> createTaskList(List<Set<String>> buy_conCombinerSet,
+                                                Set<String> sellConSet,
+                                                BtTaskDO batchNoEntity,
+                                                Set<String> finishSet,
+                                                BtCompareDTO btCompareDTO,
+                                                LocalDate startDate,
+                                                LocalDate endDate) {
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -377,7 +454,7 @@ public class BacktestServiceImpl implements BacktestService {
         int total = buy_conCombinerSet.size();
 
 
-        List<Runnable> tasks = Lists.newArrayList();
+        List<Callable<Long>> tasks = Lists.newArrayList();
 
 
         buy_conCombinerSet.forEach(buyConSet -> {
@@ -393,9 +470,12 @@ public class BacktestServiceImpl implements BacktestService {
                       tasks.add(() -> {
                           long start = System.currentTimeMillis();
 
-                          backTestStrategy.backtest(finalBatchNo, topBlockStrategyEnum, buyConSet, sellConSet, finalStartDate, finalEndDate, btCompareDTO);
+                          Long taskId = backTestStrategy.backtest(finalBatchNo, topBlockStrategyEnum, buyConSet, sellConSet, finalStartDate, finalEndDate, btCompareDTO);
 
                           progressLog(finalBatchNo, current.incrementAndGet(), total, start);
+
+
+                          return taskId;
                       });
                   });
         });

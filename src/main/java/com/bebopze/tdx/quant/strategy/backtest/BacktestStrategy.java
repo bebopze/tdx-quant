@@ -227,7 +227,6 @@ public class BacktestStrategy {
         // 数据初始化   ->   加载 全量行情数据
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
         long start = System.currentTimeMillis();
-        // TODO   优化：一次只加载 N年数据（默认N=3）
         initData(startDate, endDate);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
 
@@ -270,15 +269,6 @@ public class BacktestStrategy {
 
 
             tradeDate = tradeDateIncr(tradeDate);
-//            // 备份
-//            Backup backup = backupThreadLocal();
-
-
-//            // 数据初始化   ->   加载 全量行情数据
-//            // TODO   优化：一次只加载 3年数据
-//            if (DateTimeUtil.diff(tradeDate, data.endDate()) > 10) {
-//                initData(tradeDate, tradeDate.plusYears(3));
-//            }
 
 
             try {
@@ -286,13 +276,7 @@ public class BacktestStrategy {
                 execBacktestDaily(topBlockStrategyEnum, buyConSet, sellConSet, tradeDate, taskDO);
             } catch (Exception e) {
                 log.error("execBacktestDaily     >>>     taskId : {} , tradeDate : {} , exMsg : {}", taskDO.getId(), tradeDate, e.getMessage(), e);
-
-
                 throw e;
-
-
-                // retry（TODO   暂时 先禁止重试   ->   直接抛出异常，终止执行！）
-//                retryExecBacktestDaily(topBlockStrategyEnum, buyConList, sellConList, tradeDate, taskDO, backup, 5);
             }
         }
 
@@ -337,11 +321,12 @@ public class BacktestStrategy {
         // 数据初始化   ->   加载 全量行情数据
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
         long start = System.currentTimeMillis();
-        // TODO   优化：一次只加载 N年数据（默认N=3）
         initData(startDate, endDate);
         log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
 
 
+        // -------------------------------------------------------------------------------------------------------------
+        //                                            回测-task   DEL 待更新区间 old 回测数据
         // -------------------------------------------------------------------------------------------------------------
 
 
@@ -350,35 +335,16 @@ public class BacktestStrategy {
 
 
         // -------------------------------------------------------------------------------------------------------------
-
-
-        // -------------------------------------------------------------------------------------------------------------
-        //                                            回测-task   创建
+        //                                            回测-task   查询
         // -------------------------------------------------------------------------------------------------------------
 
 
-//        endDate = DateTimeUtil.min(endDate, data.endTradeDate());
-
-
-        // BtTaskDO taskDO = createBacktestTask(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, startDate, endDate);
         BtTaskDO taskDO = btTaskService.getById(taskId);
 
 
         // -------------------------------------------------------------------------------------------------------------
         //                                            回测-task   按日 循环执行
         // -------------------------------------------------------------------------------------------------------------
-
-
-//        tradeDate = DateTimeUtil.max(taskDO.getStartDate(), data.startTradeDate());
-//        endDate = DateTimeUtil.min(taskDO.getEndDate(), data.endTradeDate());
-
-
-        // 总资金
-//        x.get().prevCapital = taskDO.getInitialCapital().doubleValue();
-//        x.get().prevCapital = prevCapital;
-        // 可用金额
-//        x.get().prevAvlCapital = taskDO.getInitialCapital().doubleValue();
-//        x.get().prevAvlCapital = prevAvlCapital;
 
 
         while (tradeDate.isBefore(endDate)) {
@@ -400,13 +366,7 @@ public class BacktestStrategy {
                 execBacktestDaily(btCompareDTO.get().getTopBlockStrategyEnum(), btCompareDTO.get().getBuyConSet(), btCompareDTO.get().getSellConSet(), tradeDate, taskDO);
             } catch (Exception e) {
                 log.error("execBacktestDaily     >>>     taskId : {} , tradeDate : {} , exMsg : {}", taskDO.getId(), tradeDate, e.getMessage(), e);
-
-
                 throw e;
-
-
-                // retry（TODO   暂时 先禁止重试   ->   直接抛出异常，终止执行！）
-//                retryExecBacktestDaily(topBlockStrategyEnum, buyConList, sellConList, tradeDate, taskDO, backup, 5);
             }
         }
 
@@ -419,145 +379,7 @@ public class BacktestStrategy {
         sumTotalReturn(taskDO);
 
 
-        log.info("execBacktest end     >>>     taskId : {} , startDate : {} , endDate : {}", taskDO.getId(), startDate, endDate);
-
-
-        // return taskDO.getId();
-    }
-
-
-    private void execBacktest__update_2(Long taskId,
-                                        LocalDate update__startDate,
-                                        LocalDate update__endDate) {
-
-        log.info("execBacktest__update_2 start     >>>     taskId : {} , update__startDate : {} , update__endDate : {}",
-                 taskId, update__startDate, update__endDate);
-
-
-        LocalDate tradeDate = x.get().tradeDate;
-        update__startDate = DateTimeUtil.min(update__startDate, tradeDate);
-        update__endDate = DateTimeUtil.min(update__endDate, LocalDate.now());
-
-
-        // -------------------------------------------------------------------------------------------------------------
-        //                              回测-task   pre   ==>   板块、个股   行情数据 初始化
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        // 数据初始化   ->   加载 全量行情数据
-        log.info("--------------------------- " + Thread.currentThread().getName() + "线程 等待🔐     >>>     😴ing");
-        long start = System.currentTimeMillis();
-        initData(update__startDate, update__endDate);
-        log.info("--------------------------- " + Thread.currentThread().getName() + "线程 释放🔐     >>>     ✅ 耗时：" + DateTimeUtil.formatNow2Hms(start));
-
-
-        // -------------------------------------------------------------------------------------------------------------
-        //                                            回测-task   status -> 3
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        BtTaskDO taskDO = btTaskService.getById(taskId);
-        Assert.notNull(taskDO, "任务不存在：" + taskId);
-        // 3-更新中
-        taskDO.setStatus(3);
-        taskDO.setEndDate(update__endDate);
-        btTaskService.updateById(taskDO);
-
-
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        Set<String> buyConSet = Sets.newHashSet(taskDO.getBuyStrategy().split(","));
-        Set<String> sellConSet = Sets.newHashSet(taskDO.getSellStrategy().split(","));
-
-        TopBlockStrategyEnum topBlockStrategyEnum = TopBlockStrategyEnum.getByDesc(taskDO.getTopBlockStrategy());
-
-
-        // -------------------------------------------------------------------------------------------------------------
-        //                                            回测-task   按日 循环执行
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        // DEL     ->     待更新区间 old 回测数据
-        btTaskService.delBacktestDataByTaskIdAndDate(taskId, update__startDate, update__endDate);
-
-
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        // last
-        // BtDailyReturnDO last_dailyReturnDO = btDailyReturnService.lastByTaskId(taskId);
-
-
-        // LocalDate tradeDate = last_dailyReturnDO.getTradeDate();
-        // update__endDate = DateTimeUtil.min(update__endDate, data.endTradeDate());
-
-
-        // -------------------------------------------------------------------------------------------------------------
-
-
-//        // 恢复
-//        restoreThreadLocal__update(taskId, tradeDate, last_dailyReturnDO);
-//
-//
-//        // 回测-对照组 可变参数
-//        BtCompareDTO btCompareDTO = JSON.parseObject(taskDO.getExtData(), BtCompareDTO.class);
-//
-//        btCompareDTO.setBatchNo(taskDO.getBatchNo());
-//        btCompareDTO.setTopBlockStrategyEnum(topBlockStrategyEnum);
-//        btCompareDTO.setBuyConSet(buyConSet);
-//        btCompareDTO.setSellConSet(sellConSet);
-//        btCompareDTO.setStartDate(taskDO.getStartDate());
-//        btCompareDTO.setEndDate(taskDO.getEndDate());
-//
-//        BacktestStrategy.btCompareDTO.set(btCompareDTO);
-
-
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        while (tradeDate.isBefore(update__endDate)) {
-
-
-            // ------------------ fail-fast（BS策略 快速淘汰）
-            if (failFast(taskDO, tradeDate)) {
-                taskDO.setFailFastFlag(1);
-                taskDO.setEndDate(tradeDate);
-                break;
-            }
-
-
-            tradeDate = tradeDateIncr(tradeDate);
-            // 备份
-            // Backup backup = backupThreadLocal();
-
-
-            try {
-                // 每日 - 回测（B/S）
-                execBacktestDaily(topBlockStrategyEnum, buyConSet, sellConSet, tradeDate, taskDO);
-            } catch (Exception e) {
-                log.error("execBacktestDaily     >>>     taskId : {} , tradeDate : {} , exMsg : {}", taskDO.getId(), tradeDate, e.getMessage(), e);
-
-
-                // retry
-                // retryExecBacktestDaily(topBlockStrategyEnum, buyConSet, sellConSet, tradeDate, taskDO, backup, 5);
-            }
-        }
-
-
-        // -------------------------------------------------------------------------------------------------------------
-        //                                            总收益
-        // -------------------------------------------------------------------------------------------------------------
-
-
-        taskDO.setEndDate(update__endDate);
-        sumTotalReturn(taskDO);
-
-
-        log.info("execBacktest__update end     >>>     taskId : {} , update__startDate : {} , update__endDate : {}", taskDO.getId(), update__startDate, update__endDate);
+        log.info("execBacktest__update end     >>>     taskId : {} , startDate : {} , endDate : {}", taskId, startDate, endDate);
     }
 
 
