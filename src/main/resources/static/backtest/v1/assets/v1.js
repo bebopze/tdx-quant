@@ -238,17 +238,17 @@
       <div class="card"><div class="card-hd">3 · 仓位 / 因子 / 控制参数</div><div class="card-bd">
         <div class="grid3">
           <label class="field"><span>买入前 N 支 scoreSortN</span><input id="scoreSortN" type="number" min="1" value="100"></label>
-          <label class="field"><span>单股总持仓上限 singleStockMaxPosPct（%）</span><input id="singleStockMaxPosPct" type="number" step="0.1" value="5"></label>
-          <label class="field"><span>单股单次买入下限 singleStockMinBuyPosPct（%）</span><input id="singleStockMinBuyPosPct" type="number" step="0.1" value="0.5"></label>
-          <label class="field"><span>单股单次买入上限 singleStockMaxBuyAvlPct（%）</span><input id="singleStockMaxBuyAvlPct" type="number" step="0.1" value="10"></label>
+          <label class="field"><span>单一个股 总持仓上限（占账户总资金%） singleStockMaxPosPct</span><input id="singleStockMaxPosPct" type="number" step="0.1" value="5"></label>
+          <label class="field"><span>单一个股 单次买入下限（占账户总资金%） singleStockMinBuyPosPct</span><input id="singleStockMinBuyPosPct" type="number" step="0.1" value="0"></label>
+          <label class="field"><span>单一个股 单次买入上限（占剩余资金%） singleStockMaxBuyAvlPct</span><input id="singleStockMaxBuyAvlPct" type="number" step="0.1" value="100"></label>
           <label class="field"><span>B 策略持仓占比 strategyPosRatio（0~1）</span><input id="strategyPosRatio" type="number" step="0.01" min="0" max="1" value="1"></label>
           <label class="field"><span>C_SSF_偏离率（%）</span><input id="C_SSF_偏离率" type="number" step="0.1" value="5"></label>
           <label class="field"><span>涨停口径 ztFlag</span>
             <select id="ztFlag"><option value="">不限（null）</option><option value="false">仅未涨停</option><option value="true">仅涨停</option></select>
           </label>
           <label class="field"><span>大盘仓位限制 marketPosLimitFlag</span><select id="marketPosLimitFlag"><option value="true" selected>开启</option><option value="false">关闭</option></select></label>
-          <label class="field"><span>TOP1 主线板块 top1TopBlockFlag</span><select id="top1TopBlockFlag"><option value="true" selected>开启</option><option value="false">关闭</option></select></label>
-          <label class="field"><span>快速失败 failFastFlag</span><select id="failFastFlag"><option value="true" selected>开启</option><option value="false">关闭</option></select></label>
+          <label class="field"><span>TOP1 主线板块 top1TopBlockFlag</span><select id="top1TopBlockFlag"><option value="true">开启</option><option value="false" selected>关闭</option></select></label>
+          <label class="field"><span>快速失败 failFastFlag</span><select id="failFastFlag"><option value="true">开启</option><option value="false" selected>关闭</option></select></label>
           <label class="field"><span>逐日交易检查 checkTradeFlag</span><select id="checkTradeFlag"><option value="false" selected>关闭</option><option value="true">开启</option></select></label>
           <label class="field"><span>参数扫描 taskListFlag</span><select id="taskListFlag"><option value="false" selected>关闭</option><option value="true">开启（多组参数批次）</option></select></label>
           <label class="field"><span>anyMatch__topStock_buyStrategy</span><select id="anyMatch__topStock_buyStrategy"><option value="false" selected>false</option><option value="true">true</option></select></label>
@@ -257,8 +257,8 @@
 
       <div class="card"><div class="card-hd">4 · 恢复执行（仅 /exec 支持中断恢复）</div><div class="card-bd">
         <div class="grid3">
-          <label class="field"><span>是否中断恢复 resume</span><select id="resume"><option value="false" selected>否 · 新开批次</option><option value="true">是 · 继续指定批次</option></select></label>
-          <label class="field"><span>恢复批次号 batchNo（resume=true 时必填）</span><input id="batchNo" type="number" min="0" placeholder="例如 10"></label>
+          <label class="field"><span>是否中断恢复 resume</span><select id="resume"><option value="false">否 · 新开批次</option><option value="true" selected>是 · 继续指定批次</option></select></label>
+          <label class="field"><span>恢复批次号 batchNo（resume=true 时必填）</span><input id="batchNo" type="number" min="0" value="0" placeholder="例如 10"></label>
         </div>
         <div class="v1-step-hint">当前 V1 的 /exec2 标准模式未消费 resume 参数；需要从已有批次继续执行时，请用 /exec 模式并填写 batchNo。</div>
       </div></div>
@@ -284,12 +284,15 @@
             const startDate = $('#startDate').value;
             const endDate = $('#endDate').value;
             const resume = $('#resume').value === 'true';
-            const batchNo = $('#batchNo').value ? Number($('#batchNo').value) : null;
+            const batchNoRaw = $('#batchNo').value.trim();
+            const batchNo = batchNoRaw === '' ? null : Number(batchNoRaw);
             const chunkYear = num($('#chunkYear').value);
             if (!startDate || !endDate) return toast('请选择开始/结束日期', true);
             if (startDate > endDate) return toast('开始日期不能晚于结束日期', true);
             if (!chunkYear || chunkYear < 1) return toast('chunkYear 必须 >= 1', true);
-            if (resume && !batchNo) return toast('resume=true 时必须填写 batchNo', true);
+            if (resume && (batchNo === null || !Number.isInteger(batchNo) || batchNo < 0)) {
+                return toast('resume=true 时必须填写合法的 batchNo（>= 0）', true);
+            }
             if (apiType === 'exec' && !resume) {
                 if (!confirm('全组合扫描会生成大量回测任务（约数千个），可能长时间占用回测线程，是否继续？')) return;
             }
@@ -324,7 +327,7 @@
                 anyMatch__topStock_buyStrategy: $('#anyMatch__topStock_buyStrategy').value === 'true'
             };
             const q = new URLSearchParams({startDate, endDate, resume: String(resume)});
-            if (resume && batchNo) q.set('batchNo', String(batchNo));
+            if (resume && batchNo !== null) q.set('batchNo', String(batchNo));
             if (apiType === 'exec2') {
                 q.set('topBlockStrategyEnum', topBlock);
                 q.set('buyConList', buyList.join(','));
@@ -338,6 +341,10 @@
                 if (!resume) {
                     const latest = await call('/execution/page?page=1&size=1');
                     before = latest && latest.list && latest.list[0] ? Number(latest.list[0].batchNo || 0) : 0;
+                    // /exec2 的 batchNo 会直接写入 bt_task；普通新建必须显式分配下一个批次号，
+                    // 否则 batch_no 落库为 NULL，执行历史/监控无法按批次展示。
+                    const nextBatchNo = await call('/execution/next-batch-no');
+                    q.set('batchNo', String(nextBatchNo));
                 }
                 const res = await ApiUtils.fetch(`/api/backtest/${apiType}?${q.toString()}`, {
                     method: 'POST',
@@ -346,7 +353,7 @@
                 });
                 const resp = await res.json();
                 if (!res.ok || !resp || resp.success !== true) throw new Error((resp && resp.msg) || `HTTP ${res.status}`);
-                if (resume && batchNo) {
+                if (resume && batchNo !== null) {
                     toast('已提交：继续批次 ' + batchNo);
                     location.href = 'job.html?batchNo=' + encodeURIComponent(batchNo);
                     return;

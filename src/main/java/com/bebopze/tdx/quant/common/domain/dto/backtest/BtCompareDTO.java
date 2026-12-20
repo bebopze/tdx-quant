@@ -37,22 +37,22 @@ public class BtCompareDTO implements Serializable {
     /**
      * 单一个股 总持仓上限  <=  账户总资金 x 5%
      */
-    @Schema(description = "单一个股 总持仓上限（占账户总资金比例）", example = "5")
+    @Schema(description = "单一个股 总持仓上限（占账户总资金%）", example = "5")
     private double singleStockMaxPosPct = 5;
 
 
     /**
      * 单一个股 单次买入下限  >=  账户总资金 x 0.5%
      */
-    @Schema(description = "单一个股 单次买入下限（占账户总资金比例）", example = "0.5")
-    private double singleStockMinBuyPosPct = 0.5;
+    @Schema(description = "单一个股 单次买入下限（占账户总资金%）", example = "0.5")
+    private double singleStockMinBuyPosPct = 0;
 
 
     /**
      * 单一个股 单次买入上限  <=  剩余资金 x 10%
      */
-    @Schema(description = "单一个股 单次买入上限（占剩余资金比例）", example = "10")
-    private double singleStockMaxBuyAvlPct = 10;
+    @Schema(description = "单一个股 单次买入上限（占剩余资金%）", example = "10")
+    private double singleStockMaxBuyAvlPct = 100;
 
 
     /**

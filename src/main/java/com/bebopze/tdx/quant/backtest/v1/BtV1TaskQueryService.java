@@ -202,6 +202,15 @@ public class BtV1TaskQueryService {
         return grouped.entrySet().stream().map(e -> summarize(e.getKey(), e.getValue())).collect(Collectors.toList());
     }
 
+    /**
+     * 下一个全库可用的 batchNo（跨 V1/V2/V3 的 bt_task 取 MAX(batch_no)+1）。
+     * V1 /exec2 普通新建不会在服务端自动分配批次，前端新建页用它显式传递 batchNo。
+     */
+    public Integer nextBatchNo() {
+        Integer next = jdbc.queryForObject("SELECT COALESCE(MAX(batch_no), 0) + 1 FROM bt_task", Integer.class);
+        return next == null ? 1 : next;
+    }
+
     private static boolean matchBatch(BtV1BatchDTO x, String keyword) {
         String k = keyword.trim().toLowerCase();
         return String.valueOf(x.getBatchNo()).contains(k)

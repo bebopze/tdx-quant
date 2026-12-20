@@ -125,7 +125,7 @@ public class BacktestController {
                                   @RequestParam(defaultValue = "true") boolean resume,
 
                                   @Schema(description = "任务批次号（resume=true 生效）", example = "0")
-                                  @RequestParam(required = false) Integer batchNo,
+                                  @RequestParam(required = false, defaultValue = "0") Integer batchNo,
 
 
                                   @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":true,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
@@ -285,6 +285,14 @@ public class BacktestController {
                                             .orElse(null));
     }
 
+
+    @Operation(summary = "V1回测 - 下一个可用 batchNo", description = "全库 MAX(batch_no)+1；用于 /exec2 普通新建时显式传递 batchNo")
+    @GetMapping("/v1/execution/next-batch-no")
+    public Result<Integer> v1ExecutionNextBatchNo() {
+        return Result.SUC(v1TaskQueryService.nextBatchNo());
+    }
+
+
     @Operation(summary = "V1回测 - 创建页选项", description = "运行时策略 key / 主线策略 / 股票类型枚举")
     @GetMapping("/v1/meta/options")
     public Result<Map<String, Object>> v1MetaOptions() {
@@ -419,6 +427,8 @@ public class BacktestController {
                                           @RequestParam(defaultValue = "2025-07-01") LocalDate endDate,
                                           @RequestParam(defaultValue = "true") boolean resume,
                                           @RequestParam(required = false) Integer batchNo,
+
+                                          @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":false,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
                                           @RequestBody BtCompareDTO btCompareDTO) {
 
         execCompat(BtCompatExecService.API_VERSION_2, topBlockStrategyEnum, buyConList, sellConList,
@@ -435,6 +445,8 @@ public class BacktestController {
                                           @RequestParam(defaultValue = "2025-07-01") LocalDate endDate,
                                           @RequestParam(defaultValue = "true") boolean resume,
                                           @RequestParam(required = false) Integer batchNo,
+
+                                          @Schema(description = "回测-对照组 可变参数", example = "{\"btStockType\":\"1\",\"buyStrategyKey\":\"Random\",\"sellStrategyKey\":\"A\",\"scoreSortN\":100,\"singleStockMaxPosPct\":20,\"singleStockMinBuyPosPct\":0,\"singleStockMaxBuyAvlPct\":100,\"ztFlag\":null,\"marketPosLimitFlag\":true,\"failFastFlag\":false,\"checkTradeFlag\":false,\"top1TopBlockFlag\":false,\"taskListFlag\":false}")
                                           @RequestBody BtCompareDTO btCompareDTO) {
 
         execCompat(BtCompatExecService.API_VERSION_3, topBlockStrategyEnum, buyConList, sellConList,
