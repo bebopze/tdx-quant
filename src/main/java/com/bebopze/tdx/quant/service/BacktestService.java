@@ -133,7 +133,8 @@ public interface BacktestService {
      *
      * @param taskId
      * @param startDate
-     * @return endDate
+     * @param endDate
+     * @return
      */
     List<TopCountDTO> topCountList(Long taskId, LocalDate startDate, LocalDate endDate);
 
@@ -170,4 +171,6 @@ public interface BacktestService {
      * @return
      */
     List<BtTradeRecordDO> stockTradeRecordList(Long taskId, String stockCode);
+
+
 }

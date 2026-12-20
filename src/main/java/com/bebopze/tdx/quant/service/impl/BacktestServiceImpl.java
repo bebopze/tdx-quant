@@ -5,7 +5,6 @@ import com.bebopze.tdx.quant.common.constant.ThreadPoolType;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.dto.analysis.TopCountDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
-import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtFactorStatDTO;
@@ -81,7 +80,6 @@ public class BacktestServiceImpl implements BacktestService {
 
 
     @Override
-    @SneakyThrows
     public void execBacktest(LocalDate startDate, LocalDate endDate, boolean resume, Integer batchNo,
                              BtCompareDTO btCompareDTO) {
 
@@ -162,14 +160,15 @@ public class BacktestServiceImpl implements BacktestService {
                 List<Callable<Long>> taskList = createTaskList(buy_conCombinerSet, sellConSet, batchNoEntity, finishSet, btCompareDTO, chunkStartDate, chunkEndDate);
 
 
-                // 并行执行所有任务
-                ParallelCalcUtil.forEach(taskList,
-                                         Callable::call,  // 直接执行 Callable
-                                         ThreadPoolType.BACKTEST
+                // 并行执行所有任务（且等待 所有任务 全部执行完毕）
+                List<Long> taskIdList = ParallelCalcUtil.map(taskList,
+                                                             Callable::call,  // 直接执行 Callable
+                                                             ThreadPoolType.BACKTEST
                 );
 
 
-                taskId = taskList.getFirst().call();
+                // 获取任意 taskId   ->   用于 后续获取 batchNo
+                taskId = taskIdList.getFirst();
 
 
             } else {
@@ -467,7 +466,7 @@ public class BacktestServiceImpl implements BacktestService {
                   .forEach(topBlockStrategyEnum -> {
 
 
-                      tasks.add(() -> {
+                      Callable<Long> task = () -> {
                           long start = System.currentTimeMillis();
 
                           Long taskId = backTestStrategy.backtest(finalBatchNo, topBlockStrategyEnum, buyConSet, sellConSet, finalStartDate, finalEndDate, btCompareDTO);
@@ -476,7 +475,10 @@ public class BacktestServiceImpl implements BacktestService {
 
 
                           return taskId;
-                      });
+                      };
+
+
+                      tasks.add(task);
                   });
         });
 
