@@ -637,7 +637,13 @@
           <button class="btn primary" id="btnSearch">查询</button><button class="btn" id="btnReset">重置</button>
           <span class="sp"></span><span class="muted small" id="total"></span>
         </div>
-        <div class="tbl-wrap"><table class="sortable-table"><thead><tr>${COLS.map(([k, l, type]) => `<th class="${type === 'num' ? 'num' : ''}" data-key="${k}">${l}${['id', 'batchNo', 'status', 'finalNav', 'totalReturnPct', 'annualReturnPct', 'maxDrawdownPct', 'winPct', 'sharpeRatio', 'totalTrades', 'totalDays', 'gmtModify', 'startDate', 'endDate'].includes(k) ? '<span class="sort-arrow">⇅</span>' : ''}</th>`).join('')}</tr></thead><tbody id="listBody"></tbody></table></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <span class="muted small" id="selectedCount">已选 0 项</span>
+          <button class="btn danger" id="btnBatchDelete" disabled>批量删除</button>
+          <button class="btn" id="btnClearSelection" disabled>清除选择</button>
+          <span class="muted small">删除会同时清理关联的交易、持仓、每日收益数据，且不可恢复。</span>
+        </div>
+        <div class="tbl-wrap"><table class="sortable-table"><thead><tr><th style="width:34px"><input type="checkbox" id="selectAll" title="全选当前页"></th>${COLS.map(([k, l, type]) => `<th class="${type === 'num' ? 'num' : ''}" data-key="${k}">${l}${['id', 'batchNo', 'status', 'finalNav', 'totalReturnPct', 'annualReturnPct', 'maxDrawdownPct', 'winPct', 'sharpeRatio', 'totalTrades', 'totalDays', 'gmtModify', 'startDate', 'endDate'].includes(k) ? '<span class="sort-arrow">⇅</span>' : ''}</th>`).join('')}</tr></thead><tbody id="listBody"></tbody></table></div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px">
           <span class="muted small" id="pageInfo"></span>
           <div style="display:flex;gap:4px"><button class="btn" id="prev">‹</button><span id="pageNum" class="muted small" style="padding:6px"></span><button class="btn" id="next">›</button></div>
@@ -646,12 +652,43 @@
 
         let page = 1, size = Number($('#fSize').value), totalPages = 1;
         let sortBy = 'totalReturnPct', sortDir = 'desc', lastRows = [];
+        const selectedIds = new Set();
+        const selectedStatus = new Map();
         const sortKeyMap = {
             id: 'id', batchNo: 'batchNo', status: 'status', finalNav: 'finalNav',
             totalReturnPct: 'totalReturnPct', annualReturnPct: 'annualReturnPct', maxDrawdownPct: 'maxDrawdownPct',
             winPct: 'winPct', sharpeRatio: 'sharpeRatio', totalTrades: 'totalTrades', totalDays: 'totalDays',
             gmtModify: 'gmtModify', startDate: 'startDate', endDate: 'endDate'
         };
+
+        const syncSelection = () => {
+            const ids = Array.from(selectedIds);
+            $('#selectedCount').textContent = `已选 ${ids.length} 项`;
+            $('#btnBatchDelete').disabled = ids.length === 0;
+            $('#btnClearSelection').disabled = ids.length === 0;
+            const boxes = $$('#listBody .row-select');
+            const checked = boxes.filter(cb => cb.checked).length;
+            const selectAll = $('#selectAll');
+            selectAll.checked = boxes.length > 0 && checked === boxes.length;
+            selectAll.indeterminate = checked > 0 && checked < boxes.length;
+        };
+        const clearSelection = () => {
+            selectedIds.clear();
+            selectedStatus.clear();
+            $$('#listBody .row-select').forEach(cb => cb.checked = false);
+            syncSelection();
+        };
+
+        $('#selectAll').onchange = e => {
+            const checked = e.target.checked;
+            $$('#listBody .row-select').forEach(cb => {
+                cb.checked = checked;
+                const id = String(cb.dataset.id);
+                if (checked) selectedIds.add(id); else selectedIds.delete(id);
+            });
+            syncSelection();
+        };
+        $('#btnClearSelection').onclick = clearSelection;
 
         const load = async () => {
             const q = new URLSearchParams({page: String(page), size: String(size), sortBy, sortDir});
@@ -665,6 +702,10 @@
                 const d = await call('/task/page?' + q.toString());
                 lastRows = d.list || [];
                 totalPages = Math.max(1, d.pages || 1);
+                if (d.total > 0 && page > totalPages) {
+                    page = totalPages;
+                    return load();
+                }
                 $('#total').textContent = `共 ${d.total} 条`;
                 $('#pageInfo').textContent = `共 ${d.total} 条 · 第 ${d.page} / ${d.pages || 1} 页`;
                 $('#pageNum').textContent = `${page} / ${totalPages}`;
@@ -682,9 +723,20 @@
                         else v = esc(v === null || v === undefined ? '—' : v);
                         return `<td class="${c}">${v}</td>`;
                     }).join('');
-                    return `<tr data-id="${t.id}">${cells}</tr>`;
-                }).join('') || `<tr><td colspan="${COLS.length}" class="muted">暂无结果</td></tr>`;
+                    const checked = selectedIds.has(String(t.id)) ? ' checked' : '';
+                    return `<tr data-id="${t.id}"><td><input type="checkbox" class="row-select" data-id="${t.id}"${checked}></td>${cells}</tr>`;
+                }).join('') || `<tr><td colspan="${COLS.length + 1}" class="muted">暂无结果</td></tr>`;
                 $$('#listBody tr[data-id]').forEach(tr => tr.onclick = () => location.href = 'detail.html?taskId=' + tr.dataset.id);
+                lastRows.forEach(t => selectedStatus.set(String(t.id), t.status));
+                $$('#listBody .row-select').forEach(cb => {
+                    cb.onclick = e => e.stopPropagation();
+                    cb.onchange = () => {
+                        const id = String(cb.dataset.id);
+                        if (cb.checked) selectedIds.add(id); else selectedIds.delete(id);
+                        syncSelection();
+                    };
+                });
+                syncSelection();
                 $$('#screen table thead th[data-key]').forEach(th => {
                     const k = th.dataset.key, apiKey = sortKeyMap[k];
                     if (!apiKey) return;
@@ -706,16 +758,47 @@
                 fail('查询结果列表失败', e);
             }
         };
+        $('#btnBatchDelete').onclick = async () => {
+            const ids = Array.from(selectedIds).sort((a, b) => Number(a) - Number(b));
+            if (!ids.length) return toast('请先勾选要删除的任务', true);
+            const running = ids.filter(id => selectedStatus.get(id) === 1);
+            const preview = ids.slice(0, 20).join(', ') + (ids.length > 20 ? ' …' : '');
+            const runningWarning = running.length
+                ? `\n\n警告：其中 ${running.length} 个任务状态为「进行中」，删除可能影响正在执行的回测。`
+                : '';
+            if (!confirm(`确定批量删除选中的 ${ids.length} 个任务吗？\nTask ID：${preview}${runningWarning}\n\n将同时删除关联的交易、持仓、每日收益数据，操作不可恢复。`)) return;
+
+            $('#btnBatchDelete').disabled = true;
+            let deleted = 0;
+            try {
+                // 已有 GET /api/backtest/task/delete 接口；按 200 个一组避免 URL 过长。
+                for (let i = 0; i < ids.length; i += 200) {
+                    const part = ids.slice(i, i + 200);
+                    const n = await call('/api/backtest/task/delete?taskIdList=' + encodeURIComponent(part.join(',')));
+                    deleted += Number.isFinite(Number(n)) ? Number(n) : part.length;
+                }
+                toast(`批量删除完成：共删除 ${deleted} 个任务`);
+            } catch (e) {
+                fail(`批量删除失败（已删除 ${deleted} 个）`, e);
+            } finally {
+                clearSelection();
+                await load();
+                updateSide();
+            }
+        };
         $('#btnSearch').onclick = () => {
+            clearSelection();
             page = 1;
             load();
         };
         $('#btnReset').onclick = () => {
             ['fKeyword', 'fTaskId', 'fBatch', 'fStatus', 'fFavorite', 'fFail', 'fStartDate', 'fEndDate'].forEach(id => $('#' + id).value = '');
+            clearSelection();
             page = 1;
             load();
         };
         $('#fSize').onchange = () => {
+            clearSelection();
             size = Number($('#fSize').value);
             page = 1;
             load();

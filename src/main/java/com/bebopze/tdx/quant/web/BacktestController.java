@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -222,15 +223,14 @@ public class BacktestController {
 
     @Operation(summary = "回测 - 批次 TOP-N 因子统计", description = "对批次/任务集合按指定字段排序，取 TOP-N，统计 buyStrategy 中每个 ext_data 因子的出现频率")
     @GetMapping("/task/statistics")
-    public Result<BtTaskStatisticsDTO> statisticsTask(
-            @RequestParam(required = false) Long taskId,
-            @RequestParam(required = false, defaultValue = "") String batchNoList,
-            @RequestParam(required = false) Integer favoriteFlag,
-            @RequestParam(required = false) LocalDateTime startCreateTime,
-            @RequestParam(required = false) LocalDateTime endCreateTime,
-            @RequestParam(defaultValue = "30") Integer topN,
-            @RequestParam(defaultValue = "finalNav") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir) {
+    public Result<BtTaskStatisticsDTO> statisticsTask(@RequestParam(required = false) Long taskId,
+                                                      @RequestParam(required = false, defaultValue = "") String batchNoList,
+                                                      @RequestParam(required = false) Integer favoriteFlag,
+                                                      @RequestParam(required = false) LocalDateTime startCreateTime,
+                                                      @RequestParam(required = false) LocalDateTime endCreateTime,
+                                                      @RequestParam(defaultValue = "30") Integer topN,
+                                                      @RequestParam(defaultValue = "finalNav") String sortBy,
+                                                      @RequestParam(defaultValue = "desc") String sortDir) {
 
         List<Integer> _batchNoList = ConvertUtil.str2IntList(batchNoList);
         return Result.SUC(backTestService.statisticsTask(taskId, _batchNoList, favoriteFlag, startCreateTime, endCreateTime, topN, sortBy, sortDir));
@@ -280,8 +280,8 @@ public class BacktestController {
     @GetMapping("/v1/execution/latest")
     public Result<BtV1BatchDTO> v1ExecutionLatest() {
         return Result.SUC(v1TaskQueryService.batchList().stream()
-                                            .max(java.util.Comparator.comparing(BtV1BatchDTO::getBatchNo,
-                                                                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                                            .max(Comparator.comparing(BtV1BatchDTO::getBatchNo,
+                                                                      Comparator.nullsLast(Comparator.naturalOrder())))
                                             .orElse(null));
     }
 
