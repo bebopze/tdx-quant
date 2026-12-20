@@ -1,8 +1,13 @@
 package com.bebopze.tdx.quant.web;
 
+import com.bebopze.tdx.quant.backtest.compat.BtCompatExecService;
+
+import com.bebopze.tdx.quant.backtest.v1.BtV1BatchDTO;
+import com.bebopze.tdx.quant.backtest.v1.BtV1TaskQueryService;
 import com.bebopze.tdx.quant.client.KlineAPI;
 import com.bebopze.tdx.quant.common.constant.TopBlockStrategyEnum;
 import com.bebopze.tdx.quant.common.domain.Result;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.analysis.TopCountDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtAnalysisDTO;
 import com.bebopze.tdx.quant.common.domain.dto.backtest.BtCompareDTO;
@@ -23,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 
@@ -43,6 +49,12 @@ public class BacktestController {
 
     @Autowired
     private DataService dataService;
+
+    @Autowired
+    private BtV1TaskQueryService v1TaskQueryService;
+
+    @Autowired
+    private BtCompatExecService btCompatExecService;
 
 
     @Operation(summary = "创建 -> 执行回测", description = "创建 -> 执行   回测task")
@@ -226,6 +238,61 @@ public class BacktestController {
 
 
     // -----------------------------------------------------------------------------------------------------------------
+    //                                    V1 新版本页面：分页结果 + 执行历史 / 监控
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    @Operation(summary = "V1回测 - 结果列表（服务端分页/筛选/排序）", description = "V1 个股回测结果分页查询")
+    @GetMapping("/v1/task/page")
+    public Result<OptionBsPageDTO<BtTaskDO>> v1TaskPage(@RequestParam(defaultValue = "1") int page,
+                                                        @RequestParam(defaultValue = "50") int size,
+                                                        @RequestParam(required = false) Long taskId,
+                                                        @RequestParam(required = false) Integer batchNo,
+                                                        @RequestParam(required = false) String keyword,
+                                                        @RequestParam(required = false) Integer status,
+                                                        @RequestParam(required = false) Integer favoriteFlag,
+                                                        @RequestParam(required = false) Integer failFastFlag,
+                                                        @RequestParam(required = false) LocalDate startDate,
+                                                        @RequestParam(required = false) LocalDate endDate,
+                                                        @RequestParam(defaultValue = "totalReturnPct") String sortBy,
+                                                        @RequestParam(defaultValue = "desc") String sortDir) {
+
+        return Result.SUC(v1TaskQueryService.taskPage(page, size, taskId, batchNo, keyword, status, favoriteFlag, failFastFlag, startDate, endDate, sortBy, sortDir));
+    }
+
+    @Operation(summary = "V1回测 - 执行历史（batchNo 批次分页）", description = "按 bt_task.batch_no 聚合的 V1 执行历史")
+    @GetMapping("/v1/execution/page")
+    public Result<OptionBsPageDTO<BtV1BatchDTO>> v1ExecutionPage(@RequestParam(defaultValue = "1") int page,
+                                                                 @RequestParam(defaultValue = "20") int size,
+                                                                 @RequestParam(required = false) String status,
+                                                                 @RequestParam(required = false) String keyword) {
+
+        return Result.SUC(v1TaskQueryService.batchPage(page, size, status, keyword));
+    }
+
+    @Operation(summary = "V1回测 - 执行监控（单个 batchNo 详情）", description = "V1 批次执行进度与任务状态统计")
+    @GetMapping("/v1/execution/detail")
+    public Result<BtV1BatchDTO> v1ExecutionDetail(@RequestParam Integer batchNo) {
+        return Result.SUC(v1TaskQueryService.batchDetail(batchNo));
+    }
+
+    @Operation(summary = "V1回测 - 最新执行批次", description = "返回 batchNo 最大的 V1 批次")
+    @GetMapping("/v1/execution/latest")
+    public Result<BtV1BatchDTO> v1ExecutionLatest() {
+        return Result.SUC(v1TaskQueryService.batchList().stream()
+                                            .max(java.util.Comparator.comparing(BtV1BatchDTO::getBatchNo,
+                                                                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                                            .orElse(null));
+    }
+
+    @Operation(summary = "V1回测 - 创建页选项", description = "运行时策略 key / 主线策略 / 股票类型枚举")
+    @GetMapping("/v1/meta/options")
+    public Result<Map<String, Object>> v1MetaOptions() {
+        return Result.SUC(v1TaskQueryService.options());
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
 
 
     @Operation(summary = "回测 - 结果分析", description = "回测 - 结果分析")
@@ -233,10 +300,10 @@ public class BacktestController {
     public Result<BtAnalysisDTO> analysis(@RequestParam(defaultValue = "1") Long taskId,
 
                                           @Schema(description = "交易日", example = "2017-01-01")
-                                                @RequestParam(defaultValue = "2017-01-01") LocalDate startDate,
+                                          @RequestParam(defaultValue = "2017-01-01") LocalDate startDate,
 
                                           @Schema(description = "交易日", example = "2025-10-31")
-                                                @RequestParam(required = false) LocalDate endDate) {
+                                          @RequestParam(required = false) LocalDate endDate) {
 
 
         endDate = endDate == null ? LocalDate.now() : endDate;
@@ -299,7 +366,7 @@ public class BacktestController {
     public Result<BtAnalysisDTO> favoriteTask(@RequestParam(defaultValue = "1") Long taskId,
 
                                               @Schema(description = "是否收藏：0-否；1-是", example = "1")
-                                                    @RequestParam(defaultValue = "1") Integer favoriteFlag) {
+                                              @RequestParam(defaultValue = "1") Integer favoriteFlag) {
 
 
         backTestService.favoriteTask(taskId, favoriteFlag);
