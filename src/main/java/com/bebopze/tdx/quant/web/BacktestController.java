@@ -340,6 +340,92 @@ public class BacktestController {
     }
 
 
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    @Operation(summary = "V2 兼容回测", description = "与 /exec2 同参数/同响应；内部使用 V2 二进制数据集 + V3 条件槽位（<5 阈值）")
+    @PostMapping("/v2/exec2")
+    public Result<Long> backtest2V2Compat(@RequestParam(defaultValue = "LV3") TopBlockStrategyEnum topBlockStrategyEnum,
+                                          @RequestParam(defaultValue = "SSF多,月多") String buyConList,
+                                          @RequestParam(defaultValue = "个股S,板块S,主线S") String sellConList,
+                                          @RequestParam(defaultValue = "2025-01-01") LocalDate startDate,
+                                          @RequestParam(defaultValue = "2025-07-01") LocalDate endDate,
+                                          @RequestParam(defaultValue = "true") boolean resume,
+                                          @RequestParam(required = false) Integer batchNo,
+                                          @RequestBody BtCompareDTO btCompareDTO) {
+
+        execCompat(BtCompatExecService.API_VERSION_2, topBlockStrategyEnum, buyConList, sellConList,
+                   startDate, endDate, resume, batchNo, btCompareDTO);
+        return Result.SUC();
+    }
+
+    @Operation(summary = "V3 兼容回测", description = "与 /exec2 同参数/同响应；内部使用 V3 二进制数据集 + V3 条件引擎（<3 阈值）")
+    @PostMapping("/v3/exec2")
+    public Result<Long> backtest2V3Compat(@RequestParam(defaultValue = "LV3") TopBlockStrategyEnum topBlockStrategyEnum,
+                                          @RequestParam(defaultValue = "SSF多,月多") String buyConList,
+                                          @RequestParam(defaultValue = "个股S,板块S,主线S") String sellConList,
+                                          @RequestParam(defaultValue = "2025-01-01") LocalDate startDate,
+                                          @RequestParam(defaultValue = "2025-07-01") LocalDate endDate,
+                                          @RequestParam(defaultValue = "true") boolean resume,
+                                          @RequestParam(required = false) Integer batchNo,
+                                          @RequestBody BtCompareDTO btCompareDTO) {
+
+        execCompat(BtCompatExecService.API_VERSION_3, topBlockStrategyEnum, buyConList, sellConList,
+                   startDate, endDate, resume, batchNo, btCompareDTO);
+        return Result.SUC();
+    }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
+
+    private void execCompat(int apiVersion,
+                            TopBlockStrategyEnum topBlockStrategyEnum,
+                            String buyConList,
+                            String sellConList,
+                            LocalDate startDate,
+                            LocalDate endDate,
+                            boolean resume,
+                            Integer batchNo,
+                            BtCompareDTO btCompareDTO) {
+
+
+        Set<String> _buyConSet = ConvertUtil.str2Set(buyConList);
+        Set<String> _sellConSet = ConvertUtil.str2Set(sellConList);
+
+
+        if (btCompareDTO.isTaskListFlag()) {
+            Lists.newArrayList(null, true, false).forEach(ztFlag -> {
+                Lists.newArrayList(true, false).forEach(marketPosLimitFlag -> {
+                    Lists.newArrayList(5, 10, 15, 20, 25, 30).forEach(posPct -> {
+
+                        if (btCompareDTO.getBuyStrategyKey().equals("ETF")) {
+                            if (ztFlag != null) {
+                                return;
+                            }
+                            posPct *= 2;
+                        }
+
+
+                        btCompareDTO.setZtFlag(ztFlag);
+                        btCompareDTO.setMarketPosLimitFlag(marketPosLimitFlag);
+                        btCompareDTO.setSingleStockMaxPosPct(posPct);
+
+
+                        btCompatExecService.exec2(apiVersion, topBlockStrategyEnum, _buyConSet, _sellConSet, startDate, endDate(endDate), resume, batchNo, btCompareDTO);
+                    });
+                });
+            });
+
+
+        } else {
+
+
+            btCompatExecService.exec2(apiVersion, topBlockStrategyEnum, _buyConSet, _sellConSet, startDate, endDate(endDate), resume, batchNo, btCompareDTO);
+        }
+    }
+
+
     private LocalDate endDate(LocalDate endDate) {
         try {
             LocalDate dataDate = dataService.dataInfo().getBlock_extDataDTO().getDate();

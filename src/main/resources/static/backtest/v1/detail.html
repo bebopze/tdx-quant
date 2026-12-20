@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>V1 回测结果详情</title>
+    <link href="../../js/vendor/bootstrap/5.3.0/bootstrap.min.css" rel="stylesheet">
+    <script src="../../js/vendor/bootstrap/5.3.0/bootstrap.bundle.min.js"></script>
+    <script src="../../js/vendor/echarts/5.4.0/echarts.min.js"></script>
+    <!-- 添加全局配置文件 -->
+    <script src="../../js/config.js"></script>
+    <script src="../../js/utils.js"></script>
+    <style>
+        .sort-icon {
+            margin-left: 4px;
+            font-size: 12px;
+        }
+
+        /* 确保图表容器有足够的宽度 */
+        #stockChartCard {
+            width: 100%;
+        }
+
+        #stockChartCard .card-body {
+            padding: 0; /* 移除默认内边距 */
+        }
+
+        #stockChart {
+            width: 100%;
+            height: 600px;
+        }
+
+        /* 确保卡片内容不被压缩 */
+        .card {
+            width: 100%;
+        }
+
+        .card-body {
+            width: 100%;
+        }
+
+        .collapse-icon {
+            transition: transform 0.2s;
+            font-weight: bold;
+        }
+
+        .collapsed .collapse-icon {
+            transform: rotate(180deg);
+        }
+
+        .card-header {
+            cursor: pointer;
+        }
+
+        /* 序号列样式 */
+        .index-column {
+            width: 50px;
+            text-align: center;
+        }
+
+        /* 列表总数显示样式 */
+        .record-count {
+            font-size: 0.9em;
+            color: #6c757d; /* Bootstrap muted text color */
+            margin-left: 10px;
+        }
+
+        /* --- 列表优化样式 --- */
+        /* 缩小整个表格的字体大小 */
+        .table {
+            font-size: 0.85rem; /* 调整此值以获得所需的字体大小 */
+        }
+
+        /* 固定表头行高和垂直居中 */
+        .table thead th {
+            /* height: 40px; */ /* 可以注释掉或减小固定高度 */
+            padding-top: 6px; /* 减小内边距以适应更小字体 */
+            padding-bottom: 6px;
+            padding-left: 4px;
+            padding-right: 4px;
+            vertical-align: middle; /* 垂直居中 */
+            text-align: center; /* 水平居中 */
+            white-space: nowrap; /* 表头不换行 */
+            overflow: hidden;
+            text-overflow: ellipsis;
+            /* background-color: #f8f9fa; */ /* 可选：给表头一点背景色区分 */
+            position: sticky; /* 可选：固定表头 (需要在 tbody 外层容器设置 max-height 和 overflow) */
+            top: 0;
+            z-index: 10;
+        }
+
+        /* 固定表格行高和垂直居中 */
+        .table tbody td {
+            /* height: 40px; */ /* 可以注释掉或减小固定高度 */
+            padding-top: 6px; /* 减小内边距 */
+            padding-bottom: 6px;
+            padding-left: 4px;
+            padding-right: 4px;
+            vertical-align: middle; /* 垂直居中 */
+            text-align: center; /* 水平居中 */
+            white-space: nowrap; /* 默认不换行 */
+            overflow: hidden;
+            text-overflow: ellipsis; /* 超出部分显示省略号 */
+        }
+
+
+        /* --- 新增：将 '回测任务信息' 表格的内容改为左对齐 --- */
+        /* 通过 id #taskInfoCollapse 来精确选择该表格 */
+        #taskInfoCollapse .table td,
+        #taskInfoCollapse .table th {
+            text-align: left !important; /* 强制左对齐，覆盖 Bootstrap 默认的居中 */
+        }
+
+
+        /* 合计行、平均值行 */
+
+        .sum-row,
+        .avg-row {
+            background-color: #dee2e6;
+            font-weight: bold;
+            font-style: italic;
+            border-top: 2px solid #dee2e6;
+        }
+
+        /* 针对平均值行中所有单元格的样式 */
+        .sum-row td,
+        .avg-row td {
+            background-color: #dee2e6;
+            border: 1px solid #adb5bd; /* 显式设置一个比背景色深的边框颜色，确保列分隔线可见 */
+            padding: 4px 6px;
+        }
+
+        /* 针对平均值行中合并列的标签单元格样式 */
+        .sum-row .avg-label,
+        .avg-row .avg-label {
+            background-color: #dee2e6;
+            font-size: 0.9em;
+            padding: 5px 10px;
+            text-align: center;
+            border: 1px solid #adb5bd;
+        }
+
+
+        /* --- 收益率/净值 图表 Tooltip 详细信息样式 --- */
+        /* 普通账户信息样式 */
+        .tooltip-normal-account {
+            color: #EE6666; /* 普通账户 收益率/净值 线的颜色 */
+        }
+
+        /* 融资账户信息样式 */
+        .tooltip-margin-account {
+            color: #5470C6; /* 融资账户 收益率/净值 线的颜色 */
+        }
+
+        /* --- 通用详细信息行样式 --- */
+        .tooltip-detail-line {
+            line-height: 1.3; /* 紧凑一些 */
+        }
+
+
+        /*!* --- 新增：为交易信号列添加特定样式 --- *!
+        !* 目标：让 '交易信号' 列的内容左对齐，并允许自动换行 *!
+        .table td:nth-child(4), !* 针对 '交易信号' 列（第4列） *!
+        .table th:nth-child(4) { !* 同时应用到表头 *!
+            text-align: left; !* 左对齐 *!
+            white-space: normal; !* 允许文本换行 *!
+            word-wrap: break-word; !* 长单词或URL可以在任意字符处断开 *!
+            overflow: hidden; !* 防止内容溢出单元格 *!
+            max-width: 300px; !* 可选：设置一个最大宽度，防止过宽撑大表格 *!
+        }
+
+        !* --- 新增：为 B/S详情 列表中的 '交易信号' 列添加特定样式 --- *!
+        !* 目标：让 'B/S详情' 表格的 '交易信号' 列内容左对齐，并允许自动换行 *!
+        #bsDetailsTable td:nth-child(10),
+        #bsDetailsTable th:nth-child(10) {
+            text-align: left;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow: hidden;
+            max-width: 300px;
+        }*/
+
+
+        /* 特殊处理：交易信号字段的通用样式 */
+        .trade-signal-cell {
+            text-align: left !important; /* 左对齐 */
+            white-space: normal !important; /* 允许文本换行 */
+            word-wrap: break-word; /* 长单词或URL可以在任意字符处断开 */
+            overflow: hidden; /* 防止内容溢出单元格 */
+            max-width: 300px; /* 可选：设置一个最大宽度，防止过宽撑大表格 */
+        }
+
+        /* 上榜统计 - B信号默认只展示前几条，展开后在限高的滚动区查看全部 */
+        .count-buy-signal-cell {
+            min-width: 230px;
+        }
+
+        .count-signal-list {
+            line-height: 1.35;
+            max-width: 300px;
+        }
+
+        .count-signal-line {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .count-signal-list.is-expanded {
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .count-signal-toggle {
+            margin-top: 2px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #0d66e6;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .count-signal-toggle:hover {
+            text-decoration: underline;
+        }
+
+
+        /* --- 新增：移除证券代码链接下划线 (使用类名) --- */
+        /* 移除持仓列表和当日委托列表中证券代码链接的下划线 */
+        .stock-code-link {
+            text-decoration: none;
+        }
+
+
+        /* --- 限制表格容器高度，防止卡片被撑开 --- */
+        /* 为包含表格的 card-body 设置最大高度和滚动条 */
+        /* 针对特定的卡片内容区域 */
+        #positionCollapse .card-body,
+        #clearPositionCollapse .card-body,
+        #tradeCollapse .card-body,
+        #countCollapse .card-body,
+            /*#stockChartCollapse .card-body,*/
+        #bsDetailsCollapse .card-body {
+            max-height: 500px; /* 设置你希望的最大高度 */
+            overflow-y: auto; /* 超出时显示滚动条 */
+            padding: 0; /* 移除默认内边距，让表格边框贴边 */
+        }
+
+        /* --- --- */
+        /* 可选：添加表格行悬停效果 */
+        .table-hover tbody tr:hover {
+            background-color: #f5f5f5;
+        }
+
+        /* --- --- */
+
+        /* --- 增加页面整体宽度 --- */
+        /* Bootstrap 的 container 默认有最大宽度限制，我们覆盖它 */
+        /* 原来的 .container 在不同断点有不同 max-width，这里统一拓宽 10% */
+
+
+        /* --- 定义页面宽度扩展比例的 CSS 变量 --- */
+        /* 修改这个变量的值即可统一调整页面整体宽度的扩展比例 */
+        :root {
+            --page-width-expansion-factor: 1.15; /* 1.1 代表 110%，即增加 10% */
+            /* 你可以尝试修改下面的值来调试，例如：
+               --page-width-expansion-factor: 1.05;  /* 增加 5% */
+            /* --page-width-expansion-factor: 1.15; /* 增加 15% */
+        }
+
+        /* --- --- */
+
+        @media (min-width: 576px) {
+            .container {
+                /* 原来可能是 540px */
+                /* max-width: calc(540px * 1.07); /* 大约 594px */
+                max-width: calc(540px * var(--page-width-expansion-factor));
+            }
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                /* 原来可能是 720px */
+                /* max-width: calc(720px * 1.07); /* 大约 792px */
+                max-width: calc(720px * var(--page-width-expansion-factor)); /* 大约 792px */
+            }
+        }
+
+        @media (min-width: 992px) {
+            .container {
+                /* 原来可能是 960px 或 970px */
+                /* max-width: calc(960px * 1.07); /* 大约 1056px */
+                max-width: calc(960px * var(--page-width-expansion-factor)); /* 大约 1056px */
+            }
+        }
+
+        @media (min-width: 1200px) {
+            .container {
+                /* 原来可能是 1140px */
+                /* max-width: calc(1140px * 1.07); /* 大约 1254px */
+                max-width: calc(1140px * var(--page-width-expansion-factor)); /* 大约 1254px */
+            }
+        }
+
+        @media (min-width: 1400px) {
+            .container {
+                /* 原来可能是 1320px (Bootstrap 5.3) */
+                /* max-width: calc(1320px * 1.07); /* 大约 1452px */
+                max-width: calc(1320px * var(--page-width-expansion-factor)); /* 大约 1452px */
+            }
+        }
+
+        /* 如果你希望在非常宽的屏幕上也保持 10% 的增加，
+           可以设置一个非常大的 min-width 媒体查询 */
+        @media (min-width: 2000px) {
+            /* 选择一个远大于你屏幕宽度的值 */
+            .container {
+                /* 基于 1320px 计算 */
+                /* max-width: calc(1320px * 1.07); /* 大约 1452px */
+                max-width: calc(1320px * var(--page-width-expansion-factor)); /* 大约 1452px */
+                /* 或者如果你想让它更宽，可以设置一个固定值，例如 */
+                /* max-width: 1800px; */
+            }
+        }
+
+        /* --- --- */
+    </style>
+</head>
+<body>
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>V1 回测结果详情 - 任务ID: <span id="taskName"></span></h2>
+        <div><a href="jobs.html" class="btn btn-outline-secondary">执行历史</a> <a href="list.html"
+                                                                                   class="btn btn-primary">返回 V1
+            结果列表</a></div>
+    </div>
+    <!-- 新增：日期范围选择 -->
+    <div class="card mb-4">
+        <div class="row mb-3">
+            <div class="col-md-5">
+                <label for="startDateInput" class="form-label">开始日期</label>
+                <input type="date" class="form-control" id="startDateInput">
+            </div>
+            <div class="col-md-5">
+                <label for="endDateInput" class="form-label">结束日期</label>
+                <input type="date" class="form-control" id="endDateInput">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-outline-secondary" id="applyDateRangeBtn">应用</button>
+            </div>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#taskInfoCollapse"
+             aria-expanded="true">
+            <span>回测任务信息</span>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="taskInfoCollapse" class="collapse show">
+            <div class="card-body">
+                <table class="table table-bordered">
+                    <tbody>
+                    <tr>
+                        <th style="width: 150px;">任务ID</th>
+                        <td id="taskIdCell"></td>
+                    </tr>
+                    <tr>
+                        <th>B策略</th>
+                        <td id="buyStrategyCell"></td>
+                    </tr>
+                    <tr>
+                        <th>S策略</th>
+                        <td id="sellStrategyCell"></td>
+                    </tr>
+                    <tr>
+                        <th>主线策略</th>
+                        <td id="topBlockStrategyCell"></td>
+                    </tr>
+                    <tr>
+                        <th>收藏</th>
+                        <td id="favoriteFlagCell" style="cursor: pointer; color: #007bff; text-decoration: underline;"
+                            onclick="toggleFavoriteInDetail()"
+                            title="点击切换收藏状态">
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- 净值 K线图 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#navChartCollapse"
+             aria-expanded="true">
+            <span>净值 K线图</span>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="navChartCollapse" class="collapse show">
+            <div class="card-body">
+                <div id="navChart" style="width: 100%; height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+    <!-- 收益率 K线图 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#returnChartCollapse"
+             aria-expanded="true">
+            <span>收益率 K线图</span>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="returnChartCollapse" class="collapse show">
+            <div class="card-body">
+                <div id="returnChart" style="width: 100%; height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+    <!-- 持仓记录 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#positionCollapse"
+             aria-expanded="true">
+            <div>
+                <span>当日持仓记录</span>
+                <span class="record-count" id="positionRecordCount"></span> <!-- 计数显示 -->
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="positionCollapse" class="collapse show">
+            <div class="card-body">
+                <table class="table table-bordered table-hover" id="positionTable"> <!-- 添加 table-hover -->
+                    <thead>
+                    <tr>
+                        <th class="index-column">序号</th> <!-- 序号表头 -->
+                        <th onclick="sortTable('stockCode', 'position')">股票代码<span class="sort-icon"
+                                                                                       id="sortStockCodePosition"></span>
+                        </th>
+                        <th onclick="sortTable('tradeDate', 'position')">交易日<span class="sort-icon"
+                                                                                     id="sortTradeDatePosition"></span>
+                        </th>
+                        <th onclick="sortTable('stockName', 'position')">股票名称<span class="sort-icon"
+                                                                                       id="sortStockNamePosition"></span>
+                        </th>
+                        <th onclick="sortTable('topBlockSet', 'position')">主线板块<span class="sort-icon"
+                                                                                         id="sortTopBlockSetPosition"></span>
+                        </th>
+                        <th onclick="sortTable('blockNamePath', 'position')">普通行业（LV2）<span class="sort-icon"
+                                                                                                id="sortBlockNamePathPosition"></span>
+                        </th>
+                        <th onclick="sortTable('avgCostPrice', 'position')">成本<span class="sort-icon"
+                                                                                      id="sortAvgCostPricePosition"></span>
+                        </th>
+                        <th onclick="sortTable('closePrice', 'position')">收盘价<span class="sort-icon"
+                                                                                      id="sortClosePricePosition"></span>
+                        </th>
+                        <th onclick="sortTable('quantity', 'position')">持仓数量<span class="sort-icon"
+                                                                                      id="sortQuantityPosition"></span>
+                        </th>
+                        <th onclick="sortTable('avlQuantity', 'position')">可用数量<span class="sort-icon"
+                                                                                         id="sortAvlQuantityPosition"></span>
+                        </th>
+                        <th onclick="sortTable('marketValue', 'position')">市值<span class="sort-icon"
+                                                                                     id="sortMarketValuePosition"></span>
+                        </th>
+                        <th onclick="sortTable('positionPct', 'position')">仓位占比(%)<span class="sort-icon"
+                                                                                            id="sortPositionPctPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTotalPnl', 'position')">累计盈亏<span class="sort-icon"
+                                                                                         id="sortCapTotalPnlPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTotalPnlPct', 'position')">累计盈亏率(%)<span class="sort-icon"
+                                                                                                 id="sortCapTotalPnlPctPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTodayPnl', 'position')">当日盈亏<span class="sort-icon"
+                                                                                         id="sortCapTodayPnlPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTodayPnlPct', 'position')">当日盈亏率(%)<span class="sort-icon"
+                                                                                                 id="sortCapTodayPnlPctPosition"></span>
+                        </th>
+                        <th onclick="sortTable('changePct', 'position')">当日涨跌(%)<span class="sort-icon"
+                                                                                          id="sortChangePctPosition"></span>
+                        </th>
+                        <th onclick="sortTable('buyDate', 'position')">买入日期<span class="sort-icon"
+                                                                                     id="sortBuyDatePosition"></span>
+                        </th>
+                        <th onclick="sortTable('holdingDays', 'position')">持仓天数<span class="sort-icon"
+                                                                                         id="sortHoldingDaysPosition"></span>
+                        </th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <!-- 动态加载 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- 当日清仓记录 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#clearPositionCollapse"
+             aria-expanded="true">
+            <div>
+                <span>当日清仓记录</span>
+                <span class="record-count" id="clearPositionRecordCount"></span> <!-- 计数显示 -->
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="clearPositionCollapse" class="collapse show">
+            <div class="card-body">
+                <table class="table table-bordered table-hover" id="clearPositionTable"> <!-- 添加 table-hover -->
+                    <thead>
+                    <tr>
+                        <th class="index-column">序号</th> <!-- 序号表头 -->
+                        <th onclick="sortTable('stockCode', 'clearPosition')">股票代码<span class="sort-icon"
+                                                                                            id="sortStockCodeClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('tradeDate', 'clearPosition')">交易日<span class="sort-icon"
+                                                                                          id="sortTradeDateClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('stockName', 'clearPosition')">股票名称<span class="sort-icon"
+                                                                                            id="sortStockNameClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('topBlockSet', 'clearPosition')">主线板块<span class="sort-icon"
+                                                                                              id="sortTopBlockSetClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('blockNamePath', 'clearPosition')">普通行业（LV2）<span class="sort-icon"
+                                                                                                     id="sortBlockNamePathClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('avgCostPrice', 'clearPosition')">成本<span class="sort-icon"
+                                                                                           id="sortAvgCostPriceClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('closePrice', 'clearPosition')">收盘价<span class="sort-icon"
+                                                                                           id="sortClosePriceClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('quantity', 'clearPosition')">清仓数量<span class="sort-icon"
+                                                                                           id="sortQuantityClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('avlQuantity', 'clearPosition')">可用数量<span class="sort-icon"
+                                                                                              id="sortAvlQuantityClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('marketValue', 'clearPosition')">市值<span class="sort-icon"
+                                                                                          id="sortMarketValueClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('positionPct', 'clearPosition')">仓位占比(%)<span class="sort-icon"
+                                                                                                 id="sortPositionPctClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTotalPnl', 'clearPosition')">累计盈亏<span class="sort-icon"
+                                                                                              id="sortCapTotalPnlClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTotalPnlPct', 'clearPosition')">累计盈亏率(%)<span class="sort-icon"
+                                                                                                      id="sortCapTotalPnlPctClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTodayPnl', 'clearPosition')">当日盈亏<span class="sort-icon"
+                                                                                              id="sortCapTodayPnlClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('capTodayPnlPct', 'clearPosition')">当日盈亏率(%)<span class="sort-icon"
+                                                                                                      id="sortCapTodayPnlPctClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('changePct', 'clearPosition')">当日涨跌(%)<span class="sort-icon"
+                                                                                               id="sortChangePctClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('buyDate', 'clearPosition')">买入日期<span class="sort-icon"
+                                                                                          id="sortBuyDateClearPosition"></span>
+                        </th>
+                        <th onclick="sortTable('holdingDays', 'clearPosition')">持仓天数<span class="sort-icon"
+                                                                                              id="sortHoldingDaysClearPosition"></span>
+                        </th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <!-- 动态加载 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- 交易记录 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#tradeCollapse"
+             aria-expanded="true">
+            <div>
+                <span>当日交易记录</span>
+                <span class="record-count" id="tradeRecordCount"></span>
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="tradeCollapse" class="collapse show">
+            <div class="card-body">
+                <!-- 确保 table-responsive 类用于允许水平滚动 -->
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover" id="tradeTable">
+                        <thead>
+                        <tr>
+                            <!-- 表头内容 -->
+                            <th class="index-column">序号</th>
+                            <th onclick="sortTable('tradeDate', 'trade')">交易日期<span class="sort-icon"
+                                                                                        id="sortTradeDateTrade"></span>
+                            </th>
+                            <th onclick="sortTable('tradeType', 'trade')">B/S类型<span class="sort-icon"
+                                                                                       id="sortTradeTypeTrade"></span>
+                            </th>
+                            <th onclick="sortTable('tradeSignalDesc', 'trade')">交易信号<span class="sort-icon"
+                                                                                              id="sortTradeSignalDescTrade"></span>
+                            </th>
+                            <th onclick="sortTable('stockCode', 'trade')">股票代码<span class="sort-icon"
+                                                                                        id="sortStockCodeTrade"></span>
+                            </th>
+                            <th onclick="sortTable('stockName', 'trade')">股票名称<span class="sort-icon"
+                                                                                        id="sortStockNameTrade"></span>
+                            </th>
+                            <th onclick="sortTable('price', 'trade')">交易价格<span class="sort-icon"
+                                                                                    id="sortPriceTrade"></span></th>
+                            <th onclick="sortTable('quantity', 'trade')">交易数量<span class="sort-icon"
+                                                                                       id="sortQuantityTrade"></span>
+                            </th>
+                            <th onclick="sortTable('amount', 'trade')">交易金额<span class="sort-icon"
+                                                                                     id="sortAmountTrade"></span></th>
+                            <th onclick="sortTable('positionPct', 'trade')">仓位占比(%)<span class="sort-icon"
+                                                                                             id="sortPositionPctTrade"></span>
+                            </th>
+                            <th onclick="sortTable('fee', 'trade')">交易费用<span class="sort-icon"
+                                                                                  id="sortFeeTrade"></span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 上榜统计（涨幅/次数） -->
+    <div class="card mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#countCollapse"
+             aria-expanded="true">
+            <div>
+                <span>上榜统计（涨幅/次数）</span>
+                <span class="record-count" id="countRecordCount"></span>
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="countCollapse" class="collapse show">
+            <div class="card-body">
+                <!-- 确保 table-responsive 类用于允许水平滚动 -->
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover" id="countTable">
+                        <thead>
+                        <tr>
+                            <th class="index-column">序号</th>
+                            <th onclick="sortTable('code', 'count')">股票代码<span class="sort-icon"
+                                                                                   id="sortCodeCount"></span>
+                            </th>
+                            <th onclick="sortTable('name', 'count')">股票名称<span class="sort-icon"
+                                                                                   id="sortNameCount"></span>
+                            </th>
+                            <th onclick="sortTable('count', 'count')">上榜次数<span class="sort-icon"
+                                                                                    id="sortCountCount"></span>
+                            </th>
+                            <th onclick="sortTable('pct', 'count')">上榜涨幅(%)<span class="sort-icon"
+                                                                                     id="sortPctCount"></span>
+                            </th>
+                            <th onclick="sortTable('avgPct', 'count')">日均涨幅(%)<span class="sort-icon"
+                                                                                        id="sortAvgPctCount"></span>
+                            </th>
+                            <th onclick="sortTable('tradeAmount', 'count')">上榜交易总金额<span class="sort-icon"
+                                                                                                id="sortTradeAmountCount"></span>
+                            </th>
+                            <th onclick="sortTable('tradeAmountPct', 'count')">上榜交易总金额占比(%)
+                                <span class="sort-icon" id="sortTradeAmountPctCount"></span>
+                            </th>
+                            <th onclick="sortTable('profitAmount', 'count')">上榜盈亏总金额<span class="sort-icon"
+                                                                                                 id="sortProfitAmountCount"></span>
+                            </th>
+                            <th onclick="sortTable('profitAmountPct', 'count')">上榜盈亏总金额占比(%)
+                                <span class="sort-icon" id="sortProfitAmountPctCount"></span>
+                            </th>
+                            <th onclick="sortTable('buySignalList', 'count')">B信号<span class="sort-icon"
+                                                                                         id="sortBuySignalListCount"></span>
+                            </th>
+                            <th onclick="sortTable('sellSignalList', 'count')">S信号<span class="sort-icon"
+                                                                                          id="sortSellSignalListCount"></span>
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <!-- 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-center my-2" id="countLoadMoreWrap" style="display: none;">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="countLoadMoreBtn"
+                            onclick="loadMoreCountRecords()">查看更多
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 个股K线图 -->
+    <div class="card mb-4 d-none" id="stockChartCard">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#stockChartCollapse"
+             aria-expanded="true">
+            <div>
+                <span>个股K线图 - <span id="stock_kline"></span></span>
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="stockChartCollapse" class="collapse show">
+            <div class="card-body p-0">
+                <div id="stockChart"></div>
+            </div>
+        </div>
+    </div>
+    <!-- B/S详情 -->
+    <div class="card mb-4 d-none" id="bsDetailsCard">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse"
+             data-bs-target="#bsDetailsCollapse"
+             aria-expanded="true">
+            <div>
+                <span>B/S详情 - <span id="kline_bs_record"></span></span>
+                <span class="record-count" id="bsDetailsRecordCount"></span> <!-- 计数显示 -->
+            </div>
+            <span class="collapse-icon">−</span>
+        </div>
+        <div id="bsDetailsCollapse" class="collapse show">
+            <div class="card-body">
+                <table class="table table-bordered table-hover" id="bsDetailsTable"> <!-- 添加 table-hover -->
+                    <thead>
+                    <tr>
+                        <th class="index-column">序号</th> <!-- 序号表头 -->
+                        <th>B/S类型</th>
+                        <th>日期</th>
+                        <th>价格</th>
+                        <th>数量</th>
+                        <th>成交金额</th>
+                        <th>仓位占比(%)</th>
+                        <th>盈亏额</th>
+                        <th>盈亏率(%)</th>
+                        <th>交易信号</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <!-- 动态加载 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    let analysis = null;
+    let currentDate = '';
+    let stockAnalysis = null;
+    // 每日明细按日期懒加载：date -> {position, clearPosition, trade}
+    let detailCache = {};
+    let detailRequestSeq = 0;
+    // 上榜统计是当前分析区间的汇总（不是每日数据）：整段只加载一次。
+    let topCountList = [];
+    let topCountLoaded = false;
+    let topCountRequestSeq = 0;
+    let topCountRenderLimit = 0;
+    const TOP_COUNT_PAGE_SIZE = 100;
+    const COUNT_BUY_SIGNAL_PREVIEW = 3;
+    const expandedCountSignalCodes = new Set();
+    let analysisTradeDates = [];
+    // 个股K线/B-S详情当前选中股票的交易记录（来自 /tradeRecord/stock，并按当前分析日期范围过滤）
+    let stockTradeRecordList = [];
+    const taskId = new URLSearchParams(window.location.search).get('taskId');
+    // 修复：正确获取图表容器元素
+    const returnChartDom = document.querySelector('#returnChartCollapse #returnChart');
+    const navChartDom = document.querySelector('#navChartCollapse #navChart');
+    // 存储排序状态 - 设置默认排序为 positionPct 降序
+    let sortState = {
+        position: {column: 'positionPct', order: 'desc'},      // 默认按仓位占比倒序
+        trade: {column: 'positionPct', order: 'desc'},         // 默认按仓位占比倒序
+        clearPosition: {column: 'positionPct', order: 'desc'}, // 默认按仓位占比倒序
+        count: {column: 'pct', order: 'desc'}                  // 默认按 pct 降序排序
+    };
+
+
+    // 更新排序图标函数
+    function updateSortIcon(tableType) {
+        const state = sortState[tableType];
+        // 清除所有图标
+        const allIcons = document.querySelectorAll(`#${tableType === 'position' ? 'positionTable' : tableType === 'clearPosition' ? 'clearPositionTable' : tableType === 'trade' ? 'tradeTable' : 'countTable'} th span.sort-icon`);
+        allIcons.forEach(icon => {
+            icon.textContent = '';
+        });
+        if (state.column) {
+            const iconIdPrefix = `sort${state.column.charAt(0).toUpperCase() + state.column.slice(1)}${tableType.charAt(0).toUpperCase() + tableType.slice(1)}`;
+            const iconElement = document.getElementById(iconIdPrefix);
+            if (iconElement) {
+                iconElement.textContent = state.order === 'asc' ? '↑' : '↓';
+            }
+        }
+    }
+
+    // 初始化排序图标函数 (在数据加载后调用)
+    function initializeSortIconsAfterLoad() {
+        ['position', 'clearPosition', 'trade', 'count'].forEach(tableType => {
+            updateSortIcon(tableType);
+        });
+    }
+
+    // 排序函数：仅触发排序，不实际排序
+    function sortTable(column, tableType) {
+        const state = sortState[tableType];
+        state.order = state.column === column ? (state.order === 'asc' ? 'desc' : 'asc') : 'desc';
+        state.column = column;
+        // 更新排序图标
+        updateSortIcon(tableType);
+        // 触发重新渲染
+        if (tableType === 'position') {
+            showPositionRecords(currentDate); // 使用当前日期重新加载并排序
+        } else if (tableType === 'clearPosition') {
+            showClearPositionRecords(currentDate);
+        } else if (tableType === 'trade') {
+            showTradeRecords(currentDate);
+        } else if (tableType === 'count') {
+            topCountRenderLimit = Math.min(TOP_COUNT_PAGE_SIZE, topCountList.length);
+            showCountRecords();
+        }
+    }
+
+    // --- 每日明细按日期懒加载 ---
+    function showDetailLoading(tableType, colspan, text) {
+        const tbodySelector = {
+            position: '#positionCollapse #positionTable tbody',
+            clearPosition: '#clearPositionCollapse #clearPositionTable tbody',
+            trade: '#tradeCollapse #tradeTable tbody',
+            count: '#countCollapse #countTable tbody'
+        }[tableType];
+        const countId = {
+            position: 'positionRecordCount',
+            clearPosition: 'clearPositionRecordCount',
+            trade: 'tradeRecordCount',
+            count: 'countRecordCount'
+        }[tableType];
+        const tbody = document.querySelector(tbodySelector);
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="${colspan}">${text || '加载中...'}</td></tr>`;
+        }
+        const countElement = document.getElementById(countId);
+        if (countElement) {
+            countElement.textContent = text && text !== '加载中...' ? '(0)' : '(...)';
+        }
+    }
+
+    // 上榜统计：区间级统计，只在 analysis 初次加载完成时请求一次。
+    function loadTopCountList(startDate, endDate) {
+        const requestSeq = ++topCountRequestSeq;
+        topCountLoaded = false;
+        topCountList = [];
+        topCountRenderLimit = 0;
+        showDetailLoading('count', 12);
+
+        const url = `/api/backtest/analysis/topCountList?taskId=${encodeURIComponent(taskId)}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+        ApiUtils.fetch(url).then(res => res.json()).then(resp => {
+            if (requestSeq !== topCountRequestSeq) {
+                return;
+            }
+            if (!resp.success) {
+                throw new Error(resp.msg || '加载上榜统计失败');
+            }
+            topCountList = resp.data || [];
+            topCountLoaded = true;
+            topCountRenderLimit = Math.min(TOP_COUNT_PAGE_SIZE, topCountList.length);
+            showCountRecords();
+        }).catch(error => {
+            if (requestSeq !== topCountRequestSeq) {
+                return;
+            }
+            console.error('上榜统计接口请求失败:', error);
+            topCountLoaded = true;
+            topCountList = [];
+            topCountRenderLimit = 0;
+            showDetailLoading('count', 12, '加载失败');
+        });
+    }
+
+    // --- 新增函数：加载并显示指定日期的记录 ---
+    function loadAndShowRecordsForDate(date) {
+        currentDate = date; // 更新当前日期
+
+        // 同一天重复点击（如排序）直接使用已加载的当日明细，不重复请求。
+        if (detailCache[date]) {
+            showPositionRecords(date);
+            showClearPositionRecords(date);
+            showTradeRecords(date);
+            return;
+        }
+
+        const requestSeq = ++detailRequestSeq;
+        showDetailLoading('position', 17);
+        showDetailLoading('clearPosition', 17);
+        showDetailLoading('trade', 11);
+
+        const query = `taskId=${encodeURIComponent(taskId)}&date=${encodeURIComponent(date)}`;
+        Promise.all([
+            ApiUtils.fetch(`/api/backtest/analysis/positionRecordList?${query}`).then(res => res.json()),
+            ApiUtils.fetch(`/api/backtest/analysis/clearPositionRecordList?${query}`).then(res => res.json()),
+            ApiUtils.fetch(`/api/backtest/analysis/tradeRecordList?${query}`).then(res => res.json())
+        ]).then(([positionResp, clearResp, tradeResp]) => {
+            if (requestSeq !== detailRequestSeq || currentDate !== date) {
+                return;
+            }
+            if (!positionResp.success || !clearResp.success || !tradeResp.success) {
+                throw new Error(positionResp.msg || clearResp.msg || tradeResp.msg || '加载每日明细失败');
+            }
+            detailCache[date] = {
+                position: positionResp.data || [],
+                clearPosition: clearResp.data || [],
+                trade: tradeResp.data || []
+            };
+            showPositionRecords(date);
+            showClearPositionRecords(date);
+            showTradeRecords(date);
+        }).catch(error => {
+            if (requestSeq !== detailRequestSeq || currentDate !== date) {
+                return;
+            }
+            console.error('每日明细接口请求失败:', error);
+            showDetailLoading('position', 17, '加载失败');
+            showDetailLoading('clearPosition', 17, '加载失败');
+            showDetailLoading('trade', 11, '加载失败');
+        });
+    }
+
+    // --- ---
+    function renderTaskInfo(task) {
+        document.getElementById('taskIdCell').textContent = task.id;
+        document.getElementById('buyStrategyCell').textContent = task.buyStrategy || '-';
+        document.getElementById('sellStrategyCell').textContent = task.sellStrategy || '-';
+        document.getElementById('topBlockStrategyCell').textContent = task.topBlockStrategy || '-';
+
+
+        // 渲染收藏状态（带样式）
+        const favoriteFlagCell = document.getElementById('favoriteFlagCell');
+        if (task.favoriteFlag === 1) {
+            favoriteFlagCell.textContent = '★ 已收藏';
+            favoriteFlagCell.style.color = '#ff0000';
+        } else if (task.favoriteFlag === 0) {
+            favoriteFlagCell.textContent = '☆ 未收藏';
+            favoriteFlagCell.style.color = '#0d66e6';
+        } else {
+            favoriteFlagCell.textContent = '-';
+            favoriteFlagCell.style.color = '';
+        }
+
+        // 保存当前任务 ID 到全局变量
+        window.currentTaskId = task.id;
+        window.currentFavoriteFlag = task.favoriteFlag;
+    }
+
+    /**
+     * 详情页 - 切换收藏状态（带二次确认）
+     */
+    function toggleFavoriteInDetail() {
+        if (window.currentTaskId === undefined || window.currentFavoriteFlag === undefined) {
+            alert('任务信息未加载，无法操作收藏');
+            return;
+        }
+
+        const isFavorited = window.currentFavoriteFlag === 1;
+        const newFavoriteFlag = isFavorited ? 0 : 1;
+        const actionText = isFavorited ? '【取消收藏】' : '【收藏】';
+
+        // 二次确认
+        if (confirm(`确定要${actionText}这个任务吗？`)) {
+            // 调用 API
+            ApiUtils.fetch(`/api/backtest/task/favorite?taskId=${window.currentTaskId}&favoriteFlag=${newFavoriteFlag}`, {
+                method: 'GET'
+            }).then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 更新本地状态
+                        window.currentFavoriteFlag = newFavoriteFlag;
+                        analysis.task.favoriteFlag = newFavoriteFlag;
+                        // 重新渲染收藏状态
+                        renderTaskInfo(analysis.task);
+                        // 提示成功
+                        alert(`${actionText}成功！`);
+                    } else {
+                        alert('收藏失败：' + data.msg);
+                    }
+                })
+                .catch(error => {
+                    console.error('收藏请求失败:', error);
+                    alert('网络错误，请重试');
+                });
+        }
+    }
+
+
+    // 默认日期范围：设置为最近10年
+    function setDefaultDateRange() {
+        const today = new Date();
+        const startDate = new Date(today.getFullYear() - 10, today.getMonth(), today.getDate());
+
+        const formatDate = (d) => {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        };
+
+        document.getElementById('startDateInput').value = formatDate(startDate);
+        document.getElementById('endDateInput').value = formatDate(today);
+    }
+
+    // 应用按钮点击事件
+    document.getElementById('applyDateRangeBtn').addEventListener('click', function () {
+        loadAnalysis(); // 重新加载数据，使用新日期范围
+    });
+
+
+    function loadAnalysis() {
+        // 新范围重新加载：丢弃旧范围缓存，并让上一个范围未返回的明细请求失效。
+        detailCache = {};
+        detailRequestSeq++;
+        topCountRequestSeq++;
+        topCountList = [];
+        topCountLoaded = false;
+        topCountRenderLimit = 0;
+        expandedCountSignalCodes.clear();
+        analysisTradeDates = [];
+        stockTradeRecordList = [];
+
+        const taskId = new URLSearchParams(window.location.search).get('taskId');
+        const startDate = document.getElementById('startDateInput').value;
+        const endDate = document.getElementById('endDateInput').value;
+
+        ApiUtils.fetch(`/api/backtest/analysis?taskId=${taskId}&startDate=${startDate}&endDate=${endDate}`)
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    alert('加载失败: ' + data.msg);
+                    return;
+                }
+                analysis = data.data;
+                // 渲染任务信息
+                if (analysis.task) {
+                    renderTaskInfo(analysis.task);
+                }
+                // 任务ID
+                document.getElementById('taskName').textContent = `${taskId}`;
+
+                // ✅ 修改：获取普通账户和融资账户的数据
+                const dailyReturns = analysis.dailyReturnList || []; // 普通账户
+                const marginDailyReturns = analysis.marginDailyReturnList || []; // 融资账户
+
+                const tradeDates = dailyReturns.map(item => item.tradeDate);
+                // /analysis 已不再返回逐条明细；明细改为切换日期时按日期接口加载。
+                analysisTradeDates = tradeDates;
+                detailCache = {};
+
+                const dates = tradeDates;
+
+                // 提取数据
+                const navs = dailyReturns.map(item => item.nav);
+                const marginNavs = marginDailyReturns.map(item => item.nav);
+
+                const returns = dailyReturns.map(item => item.dailyReturn * 100); // 将 dailyReturn 转换为百分比
+                const marginReturns = marginDailyReturns.map(item => item.dailyReturn * 100); // 将 dailyReturn 转换为百分比
+
+
+                // 初始化图表
+                const navChart = echarts.init(navChartDom);
+                const returnChart = echarts.init(returnChartDom);
+
+
+                // 计算净值图表的 Y 轴最小值
+                let minNav = Math.min(...navs);
+                const minMarginNav = Math.min(...marginNavs);
+                minNav = Math.min(minNav, minMarginNav);
+                // const minYAxis = minNav > 0.9 ? 1 : Math.max(minNav - 0.1, 0); // 如果最低净值大于 0.9，则 Y 轴从 1 开始，否则根据最低净值设定
+                // const minYAxis = Math.max(minNav - 0.1, 0).toFixed(2); // 如果最低净值大于 0.9，则 Y 轴从 1 开始，否则根据最低净值设定
+                const minYAxis = (Math.floor(minNav * 10) / 10 + (minNav * 1000 % 10 >= 5 ? .05 : 0)).toFixed(2);
+
+
+                // 净值 K线图 - 修改 series 部分
+                const navOption = {
+                    tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: '#fff',
+                        borderColor: '#ccc',
+                        borderWidth: 1,
+                        textStyle: {fontSize: 11, color: '#333'},
+                        // 修改 formatter 以显示两个账户的信息并应用颜色
+                        formatter: (params) => {
+                            const index = params[0].dataIndex;
+                            const item = dailyReturns[index]; // 普通账户数据
+                            const marginItem = marginDailyReturns[index]; // 融资账户数据
+                            let result = `<div style="line-height: 1.4;">
+                                          <div><strong style="font-weight: bold;">${item?.tradeDate || 'N/A'}</strong></div>`;
+
+                            params.forEach(param => {
+                                if (param.seriesName === '普通账户净值') {
+                                    result += `<div class="tooltip-detail-line">${param.marker} 普通账户净值: <span style="color: ${param.color}; font-weight: bold">${param.value != null ? param.value.toFixed(4) : 'N/A'}</span></div>`;
+                                } else if (param.seriesName === '融资账户净值') {
+                                    result += `<div class="tooltip-detail-line">${param.marker} 融资账户净值: <span style="color: ${param.color}; font-weight: bold">${param.value != null ? param.value.toFixed(4) : 'N/A'}</span></div>`;
+                                }
+                            });
+
+                            if (item || marginItem) {
+                                result += `<div> - </div>`;
+                                // 使用公共 CSS 类为 普通/融资账户 信息添加颜色
+                                result += `<div>日收益率: <span class="tooltip-detail-line tooltip-normal-account">${(parseFloat(item.dailyReturn || 0) * 100).toFixed(3)}%</span> / <span class="tooltip-detail-line tooltip-margin-account">${(parseFloat(marginItem.dailyReturn || 0) * 100).toFixed(3)}%</span></div>`;
+                                result += `<div>盈亏额: <span class="tooltip-detail-line tooltip-normal-account">${item.profitLossAmount.toFixed(2)}</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.profitLossAmount.toFixed(2)}</span></div>`;
+                                result += `<div>总资金: <span class="tooltip-detail-line tooltip-normal-account">${item.capital.toFixed(2)}</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.capital.toFixed(2)}</span></div>`;
+                                result += `<div>市值: <span class="tooltip-detail-line tooltip-normal-account">${item.marketValue.toFixed(2)}</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.marketValue.toFixed(2)}</span></div>`;
+                                result += `<div>仓位: <span class="tooltip-detail-line tooltip-normal-account">${item.positionPct.toFixed(2)}%</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.positionPct.toFixed(2)}%</span></div>`;
+                                result += `<div>上限: <span class="tooltip-detail-line tooltip-normal-account">${item.positionLimitPct.toFixed(2)}%</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.positionLimitPct.toFixed(2)}%</span></div>`;
+                                result += `<div>可用: <span class="tooltip-detail-line tooltip-normal-account">${item.avlCapital.toFixed(2)}</span> / <span class="tooltip-detail-line tooltip-margin-account">${marginItem.avlCapital.toFixed(2)}</span></div>`;
+                                result += `<div class="tooltip-detail-line tooltip-normal-account">买入: ${item.buyCapital.toFixed(2)} / 卖出: ${item.sellCapital.toFixed(2)}</div>`;
+                                result += `<div class="tooltip-detail-line tooltip-margin-account">买入: ${marginItem.buyCapital.toFixed(2)} / 卖出: ${marginItem.sellCapital.toFixed(2)}</div>`;
+                            }
+                            result += `</div>`;
+                            return result;
+                        }
+                    },
+                    xAxis: {type: 'category', data: dates, axisLabel: {interval: 0, rotate: 45}},
+                    yAxis: {
+                        type: 'value',
+                        name: '净值',
+                        min: minYAxis
+                    },
+                    legend: { // 添加图例
+                        data: ['普通账户净值', '融资账户净值']
+                    },
+                    series: [
+                        {name: '普通账户净值', type: 'line', data: navs, itemStyle: {color: '#EE6666'}},
+                        {name: '融资账户净值', type: 'line', data: marginNavs, itemStyle: {color: '#5470C6'}} // 使用不同颜色
+                    ],
+                    dataZoom: [{type: 'inside', start: 0, end: 100}, {type: 'slider', start: 0, end: 100}],
+                    grid: {left: 50, right: 10, top: 30}
+                };
+                navChart.setOption(navOption);
+
+
+                // 收益率 K线图 - 修改 series 部分
+                const returnOption = {
+                    tooltip: {
+                        trigger: 'axis',
+                        // 修改 formatter 以显示两个账户的信息
+                        formatter: (params) => {
+                            const index = params[0].dataIndex;
+                            const item = dailyReturns[index]; // 普通账户数据作为基准
+                            const marginItem = marginDailyReturns[index]; // 融资账户数据
+
+                            let result = `<div><p><strong>日期:</strong> ${item?.tradeDate || 'N/A'}</p>`;
+
+                            params.forEach(param => {
+                                if (param.seriesName === '普通账户收益率') {
+                                    result += `<p class="tooltip-detail-line">${param.marker} ${param.seriesName}: <span class="tooltip-normal-account">${param.value != null ? param.value.toFixed(3) : 'N/A'}%</span></p>`;
+                                } else if (param.seriesName === '融资账户收益率') {
+                                    result += `<p class="tooltip-detail-line">${param.marker} ${param.seriesName}: <span class="tooltip-margin-account">${param.value != null ? param.value.toFixed(3) : 'N/A'}%</span></p>`;
+                                }
+                            });
+
+                            if (item) {
+                                result += `<p class="tooltip-detail-line tooltip-normal-account">普通账户净值: ${(item.nav || 0).toFixed(4)}</p>`;
+                            }
+                            if (marginItem) {
+                                result += `<p class="tooltip-detail-line tooltip-margin-account">融资账户净值: ${(marginItem.nav || 0).toFixed(4)}</p>`;
+                            }
+
+                            result += `</div>`;
+                            return result;
+                        }
+                    },
+                    xAxis: {type: 'category', data: dates, axisLabel: {interval: 0, rotate: 45}},
+                    yAxis: {
+                        type: 'value',
+                        name: '收益率 (%)',
+                        axisLabel: {formatter: '{value}%'}
+                    },
+                    legend: { // 添加图例
+                        data: ['普通账户收益率', '融资账户收益率']
+                    },
+                    series: [
+                        {name: '普通账户收益率', type: 'line', data: returns, itemStyle: {color: '#EE6666'}},
+                        {name: '融资账户收益率', type: 'line', data: marginReturns, itemStyle: {color: '#5470C6'}} // 使用不同颜色
+                    ],
+                    dataZoom: [{type: 'inside', start: 0, end: 100}, {type: 'slider', start: 0, end: 100}],
+                    grid: {left: 50, right: 10, top: 30}
+                };
+                returnChart.setOption(returnOption);
+
+
+                // 绑定两个图表的点击事件
+                returnChart.on('click', function (params) {
+                    const date = dates[params.dataIndex];
+                    loadAndShowRecordsForDate(date); // 使用新函数
+                });
+                navChart.on('click', function (params) {
+                    const date = dates[params.dataIndex];
+                    loadAndShowRecordsForDate(date); // 使用新函数
+                });
+
+
+                // --- ---
+                // 页面加载时展示 最新一条记录（明细按日期从三个每日接口加载）
+                if (dates.length > 0) {
+                    currentDate = dates[dates.length - 1];
+                    loadAndShowRecordsForDate(currentDate); // 使用新函数
+                }
+
+                // 初始化排序图标 (在数据加载和预排序后)
+                initializeSortIconsAfterLoad();
+
+                // 上榜统计是区间级统计：每次 analysis 范围加载完成后请求一次，不随日期切换重复请求。
+                loadTopCountList(startDate, endDate);
+            })
+            .catch(error => {
+                console.error('接口请求失败:', error);
+                alert('加载数据失败，请检查网络或接口是否正常');
+            });
+    }
+
+    // 格式化交易信号描述
+    function formatTradeSignalDesc(signalDesc) {
+        if (!signalDesc) {
+            return '-'; // 或者返回空字符串 ''
+        }
+        // 1. 按 '|' 分割
+        const parts = signalDesc.split('|');
+        // 2. 处理每个部分：去除首尾逗号，并用 <br> 连接
+        const formattedParts = parts.map(part => {
+            // 去除开头的逗号
+            let cleanedPart = part.startsWith(',') ? part.substring(1) : part;
+            // 去除结尾的逗号
+            cleanedPart = cleanedPart.endsWith(',') ? cleanedPart.slice(0, -1) : cleanedPart;
+            return cleanedPart;
+        });
+        // 3. 用换行符 <br> 连接各部分
+        return formattedParts.join('<br>');
+    }
+
+    // 根据数值正负返回样式字符串
+    function getProfitColorStyle(value) {
+        if (value > 0) {
+            return ' style="color: red;"'; // 盈利 - 红色
+        } else if (value < 0) {
+            return ' style="color: teal;"'; // 亏损 - 蓝绿色
+        }
+        return ''; // 0 或其他情况不加样式
+    }
+
+
+    // 显示持仓记录
+    function showPositionRecords(date) {
+        // 修复：正确获取 tbody 元素
+        const tbody = document.querySelector('#positionCollapse #positionTable tbody');
+        const countElement = document.getElementById('positionRecordCount'); // 获取计数元素
+        if (!tbody) {
+            console.error('未找到 #positionTable tbody');
+            return;
+        }
+        const state = sortState.position;
+        const column = state.column;
+        const order = state.order;
+
+
+        tbody.innerHTML = '';
+        const daily = detailCache[date];
+        if (!daily || !daily.position) {
+            tbody.innerHTML = '<tr><td colspan="17">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
+            return;
+        }
+        // 1. 指定日期的持仓明细（来自当日接口）
+        let filtered = daily.position.slice();
+        // 2. 按当前排序状态排序（等价于原先对全量列表预排序后过滤）
+        sort(filtered, state);
+        // 3. 渲染表格
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="17">该日期无持仓</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            return;
+        }
+        if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
+
+
+        // 合计行
+        const sumRow = createPositionsSumRow(filtered);
+        tbody.appendChild(sumRow); // 将合计行添加到 tbody 的开头（紧跟在清空之后，但在列表行之前）
+
+
+        filtered.forEach((item, index) => { // 添加 index 参数
+            const tr = document.createElement('tr');
+            tr.addEventListener('click', () => loadStockInfo(item.stockCode));
+            const stockLink = `https://xueqiu.com/S/${xueqiuMarket(item.stockCode)}${item.stockCode}`;
+            // topBlockSet:["880493-软件服务", "880921-阿里概念"]
+            const topBlockCodeNameSet = (item.topBlockSet ?? []).join('|');
+            tr.innerHTML = `
+                <td class="index-column">${index + 1}</td> <!-- 序号列 -->
+                <td><a href="${stockLink}" target="_blank" class="stock-code-link">${item.stockCode}</a></td>
+                <td>${item.tradeDate}</td>
+                <td>${item.stockName}</td>
+                <td>${topBlockCodeNameSet}</td>
+                <td>${item.blockNamePath}</td>
+                <td>${item.avgCostPrice}</td>
+                <td>${item.closePrice}</td>
+                <td>${item.quantity}</td>
+                <td>${item.avlQuantity}</td>
+                <td>${item.marketValue}</td>
+                <td>${item.positionPct}</td>
+                <!-- 累计盈亏 -->
+                <td${getProfitColorStyle(item.capTotalPnl)}>${item.capTotalPnl}</td>
+                <!-- 累计盈亏率(%) -->
+                <td${getProfitColorStyle(item.capTotalPnlPct)}>${item.capTotalPnlPct}</td>
+                <!-- 当日盈亏 -->
+                <td${getProfitColorStyle(item.capTodayPnl)}>${item.capTodayPnl}</td>
+                <!-- 当日盈亏率(%) -->
+                <td${getProfitColorStyle(item.capTodayPnlPct)}>${item.capTodayPnlPct}</td>
+                <!-- 当日涨跌(%) -->
+                <td${getProfitColorStyle(item.changePct)}>${item.changePct}</td>
+                <td>${item.buyDate}</td>
+                <td>${item.holdingDays}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 显示清仓记录
+    function showClearPositionRecords(date) {
+        const tbody = document.querySelector('#clearPositionCollapse #clearPositionTable tbody');
+        const countElement = document.getElementById('clearPositionRecordCount'); // 获取计数元素
+        if (!tbody) {
+            console.error('未找到 #clearPositionTable tbody');
+            return;
+        }
+        const state = sortState.clearPosition;
+        const column = state.column;
+        const order = state.order;
+        tbody.innerHTML = '';
+        const daily = detailCache[date];
+        if (!daily || !daily.clearPosition) {
+            tbody.innerHTML = '<tr><td colspan="17">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
+            return;
+        }
+        // 1. 指定日期的清仓明细（来自当日接口）
+        let filtered = daily.clearPosition.slice();
+        // 2. 按当前排序状态排序
+        sort(filtered, state);
+        // 3. 渲染表格
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="17">该日期无清仓记录</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            return;
+        }
+        if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
+
+
+        // 合计行
+        const sumRow = createPositionsSumRow(filtered);
+        tbody.appendChild(sumRow); // 将合计行添加到 tbody 的开头（紧跟在清空之后，但在列表行之前）
+
+
+        filtered.forEach((item, index) => { // 添加 index 参数
+            const tr = document.createElement('tr');
+            tr.addEventListener('click', () => loadStockInfo(item.stockCode));
+            const stockLink = `https://xueqiu.com/S/${xueqiuMarket(item.stockCode)}${item.stockCode}`;
+            // topBlockSet:["880493-软件服务", "880921-阿里概念"]
+            const topBlockCodeNameSet = (item.topBlockSet ?? []).join('|');
+            tr.innerHTML = `
+                <td class="index-column">${index + 1}</td> <!-- 序号列 -->
+                <td><a href="${stockLink}" target="_blank" class="stock-code-link">${item.stockCode}</a></td>
+                <td>${item.tradeDate}</td>
+                <td>${item.stockName}</td>
+                <td>${topBlockCodeNameSet}</td>
+                <td>${item.blockNamePath}</td>
+                <td>${item.avgCostPrice}</td>
+                <td>${item.closePrice}</td>
+                <td>${item.quantity}</td>
+                <td>${item.avlQuantity}</td>
+                <td>${item.marketValue}</td>
+                <td>${item.positionPct}</td>
+                <!-- 累计盈亏 -->
+                <td${getProfitColorStyle(item.capTotalPnl)}>${item.capTotalPnl}</td>
+                <!-- 累计盈亏率(%) -->
+                <td${getProfitColorStyle(item.capTotalPnlPct)}>${item.capTotalPnlPct}</td>
+                <!-- 当日盈亏 -->
+                <td${getProfitColorStyle(item.capTodayPnl)}>${item.capTodayPnl}</td>
+                <!-- 当日盈亏率(%) -->
+                <td${getProfitColorStyle(item.capTodayPnlPct)}>${item.capTodayPnlPct}</td>
+                <!-- 当日涨跌幅(%) -->
+                <td${getProfitColorStyle(item.changePct)}>${item.changePct}</td>
+                <td>${item.buyDate}</td>
+                <td>${item.holdingDays}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+
+    // 持仓列表 -> 合计行
+    function createPositionsSumRow(sortedPositions) {
+
+        let sumValues = {
+            marketValue: 0,         // 市值
+            positionPct: 0,         // 仓位占比（%）
+            capTodayPnl: 0,         // 当日浮动盈亏
+            capTodayPnlPct: 0,      // 当日盈亏率（%）
+            capTotalPnl: 0,         // 累计浮动盈亏
+            capTotalPnlPct: 0,      // 累计盈亏率（%）
+            changePct: 0,           // 当日涨跌幅（%）
+            buyDate: null,          // 首次买入日期
+            holdingDays: 0,         // 持仓天数
+        };
+
+
+        sortedPositions.reduce((acc, cur) => {
+            sumValues.marketValue += cur.marketValue;
+            sumValues.positionPct += cur.positionPct;
+            sumValues.capTodayPnl += cur.capTodayPnl;
+            sumValues.capTodayPnlPct += cur.capTodayPnlPct;
+            sumValues.capTotalPnl += cur.capTotalPnl;
+            sumValues.capTotalPnlPct += cur.capTotalPnlPct;
+            sumValues.changePct += cur.changePct;
+            sumValues.buyDate = sumValues.buyDate < cur.buyDate ? sumValues.buyDate : cur.buyDate;
+            sumValues.holdingDays += cur.holdingDays;
+        }, sumValues);
+
+
+        // 创建并插入合计行
+        const sumRow = document.createElement('tr');
+        sumRow.classList.add('sum-row'); // 添加特定类名用于样式
+
+        // 根据表头结构填充合计行，非数字列可填充提示文字或空
+        // 假设表头顺序是: 序号	股票代码	 交易日	股票名称	普通行业（LV2）	成本	收盘价	持仓数量	可用数量	市值	仓位占比(%)	累计盈亏	累计盈亏率(%)	当日盈亏	当日盈亏率(%)	当日涨跌(%)	买入日期	持仓天数
+        // 对应的列索引 (0-based) 需要根据实际HTML调整
+        // 索引 0: Checkbox
+        sumRow.innerHTML += `<td></td>`; // Checkbox 列，通常为空或用于放置“合计”标签
+        // 索引 1:  (序号) - 非合计列
+        sumRow.innerHTML += `<td>合计</td>`;
+        // 索引 2:  (股票代码) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 3:  (股票名称) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 4:  (主线板块) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 5:  (普通行业（LV2）) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 6:  (成本) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 7:  (收盘价) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 8:  (持仓数量) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+        // 索引 9:  (可用数量) - 非合计列
+        sumRow.innerHTML += `<td></td>`;
+
+
+        // 索引 9: marketValue (市值) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.marketValue.toFixed(0)}</td>`;
+        // 索引 10: positionPct (仓位占比(%) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.positionPct.toFixed(2)}%</td>`;
+        // 索引 11: capTotalPnl (累计盈亏) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.capTotalPnl.toFixed(0)}</td>`;
+        // 索引 12: capTotalPnlPct (累计盈亏率(%)) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.capTotalPnlPct.toFixed(2)}%</td>`;
+        // 索引 13: capTodayPnl (当日盈亏) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.capTodayPnl.toFixed(2)}</td>`;
+        // 索引 14: capTodayPnlPct (当日盈亏率(%)) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.capTodayPnlPct.toFixed(2)}%</td>`;
+        // 索引 15: changePct (当日涨跌(%)) - 合计列
+        sumRow.innerHTML += `<td>${(sumValues.changePct / sortedPositions.length).toFixed(2)}%</td>`;
+        // 索引 16: buyDate (买入日期) - 合计列
+        sumRow.innerHTML += `<td>${sumValues.buyDate}</td>`;
+        // 索引 17: holdingDays (持仓天数) - 合计列
+        sumRow.innerHTML += `<td>${(sumValues.holdingDays / sortedPositions.length).toFixed(0)}</td>`;
+
+
+        return sumRow;
+    }
+
+
+    // 显示交易记录
+    function showTradeRecords(date) {
+        // 修复：正确获取 tbody 元素
+        const tbody = document.querySelector('#tradeCollapse #tradeTable tbody');
+        const countElement = document.getElementById('tradeRecordCount'); // 获取计数元素
+        if (!tbody) {
+            console.error('未找到 #tradeTable tbody');
+            return;
+        }
+        const state = sortState.trade;
+        const column = state.column;
+        const order = state.order;
+        tbody.innerHTML = '';
+        const daily = detailCache[date];
+        if (!daily || !daily.trade) {
+            tbody.innerHTML = '<tr><td colspan="11">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
+            return;
+        }
+        // 1. 指定日期的交易明细（来自当日接口）
+        let filtered = daily.trade.slice();
+        // 2. 按当前排序状态排序
+        sort(filtered, state);
+        // 3. 渲染表格
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11">该日期无交易</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            return;
+        }
+        if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
+        filtered.forEach((item, index) => { // 添加 index 参数
+            const tr = document.createElement('tr');
+            tr.addEventListener('click', () => loadStockInfo(item.stockCode));
+            // 格式化交易信号
+            const formattedSignal = formatTradeSignalDesc(item.tradeSignalDesc);
+            const stockLink = `https://xueqiu.com/S/${xueqiuMarket(item.stockCode)}${item.stockCode}`;
+            tr.innerHTML = `
+                <td class="index-column">${index + 1}</td> <!-- 序号列 -->
+                <td>${item.tradeDate}</td>
+                <td>${item.tradeType === 1 ? '买入' : '卖出'}</td>
+                <td class="trade-signal-cell">${formattedSignal}</td>
+                <td><a href="${stockLink}" target="_blank" class="stock-code-link">${item.stockCode}</a></td>
+                <td>${item.stockName}</td>
+                <td>${item.price}</td>
+                <td>${item.quantity}</td>
+                <td>${item.amount}</td>
+                <td>${item.positionPct}</td>
+                <td>${item.fee}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+
+    // 上榜统计 B信号：默认只显示前 3 条，展开后限制高度内部滚动，避免单行被几百条信号撑爆。
+    function formatCountBuySignal(signals, code) {
+        if (!signals || signals.length === 0) {
+            return '<span style="color: gray;">无信号</span>';
+        }
+        const expanded = expandedCountSignalCodes.has(code);
+        const previewCount = expanded ? signals.length : Math.min(COUNT_BUY_SIGNAL_PREVIEW, signals.length);
+        let listHtml = '<div class="count-signal-list' + (expanded ? ' is-expanded' : '') + '">';
+        for (let i = 0; i < previewCount; i++) {
+            listHtml += `<span class="count-signal-line">${signals[i]}</span>`;
+        }
+        listHtml += '</div>';
+        if (signals.length > COUNT_BUY_SIGNAL_PREVIEW) {
+            const toggleText = expanded ? '收起' : `展开全部（${signals.length}）`;
+            listHtml += `<button type="button" class="count-signal-toggle" onclick="toggleCountBuySignal(event, '${code}')">${toggleText}</button>`;
+        }
+        return listHtml;
+    }
+
+    function toggleCountBuySignal(event, code) {
+        event.stopPropagation();
+        if (expandedCountSignalCodes.has(code)) {
+            expandedCountSignalCodes.delete(code);
+        } else {
+            expandedCountSignalCodes.add(code);
+        }
+        showCountRecords();
+    }
+
+    // 显示上榜记录（区间级统计，首次只渲染前 100 条）
+    function showCountRecords() {
+        // 修复：正确获取 tbody 元素
+        const tbody = document.querySelector('#countCollapse #countTable tbody');
+        const countElement = document.getElementById('countRecordCount'); // 获取计数元素
+        if (!tbody) {
+            console.error('未找到 #countTable tbody');
+            return;
+        }
+        const state = sortState.count;
+        const column = state.column;
+        const order = state.order;
+        tbody.innerHTML = '';
+        if (!topCountLoaded) {
+            tbody.innerHTML = '<tr><td colspan="12">加载中...</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(...)'; // 更新计数
+            hideCountLoadMore();
+            return;
+        }
+        // 1. 当前 analysis 日期区间的上榜统计
+        let filtered = topCountList.slice();
+        // 2. 排序
+        if (column && order) {
+            sort(filtered, state);
+        }
+        // 3. 渲染表格
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="12">暂无上榜记录</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            hideCountLoadMore();
+            return;
+        }
+        if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
+        const limit = Math.min(topCountRenderLimit, filtered.length);
+        // 使用 DocumentFragment 一次性插入，避免逐行触发 DOM 更新
+        const fragment = document.createDocumentFragment();
+        for (let index = 0; index < limit; index++) {
+            const item = filtered[index];
+            const tr = document.createElement('tr');
+            tr.addEventListener('click', () => loadStockInfo(item.code));
+
+            // 格式化交易信号
+            const formattedBuySignal = formatCountBuySignal(item.buySignalList, item.code);
+            const formattedSellSignal = item.sellSignalList?.length ? item.sellSignalList.join('<br>') : '<span style="color: gray;">无信号</span>';
+
+            const stockLink = `https://xueqiu.com/S/${xueqiuMarket(item.code)}${item.code}`;
+
+            tr.innerHTML = `
+                <td class="index-column">${index + 1}</td>
+                <td><a href="${stockLink}" target="_blank" class="stock-code-link">${item.code}</a></td>
+                <td>${item.name}</td>
+                <td>${item.count}</td>
+                <td>${item.pct}</td>
+                <td>${item.avgPct}</td>
+                <td>${item.tradeAmount}</td>
+                <td>${item.tradeAmountPct}</td>
+                <td>${item.profitAmount}</td>
+                <td>${item.profitAmountPct}</td>
+                <td class="trade-signal-cell count-buy-signal-cell">${formattedBuySignal}</td>
+                <td class="trade-signal-cell">${formattedSellSignal}</td>
+            `;
+            fragment.appendChild(tr);
+        }
+        tbody.appendChild(fragment);
+        updateCountLoadMore(limit, filtered.length);
+    }
+
+    function hideCountLoadMore() {
+        const wrap = document.getElementById('countLoadMoreWrap');
+        if (wrap) {
+            wrap.style.display = 'none';
+        }
+    }
+
+    function updateCountLoadMore(shown, total) {
+        const wrap = document.getElementById('countLoadMoreWrap');
+        const button = document.getElementById('countLoadMoreBtn');
+        if (!wrap || !button) {
+            return;
+        }
+        if (total > shown) {
+            wrap.style.display = '';
+            button.textContent = `查看更多（已显示 ${shown} / ${total}）`;
+        } else {
+            wrap.style.display = 'none';
+        }
+    }
+
+    function loadMoreCountRecords() {
+        if (!topCountLoaded || topCountRenderLimit >= topCountList.length) {
+            return;
+        }
+        topCountRenderLimit = Math.min(topCountRenderLimit + TOP_COUNT_PAGE_SIZE, topCountList.length);
+        showCountRecords();
+    }
+
+    // 加载个股信息并展示K线图和B/S详情
+    async function loadStockInfo(stockCode) {
+        try {
+            const response = await ApiUtils.fetch(`/api/stock/info?code=${stockCode}`);
+            const data = await response.json();
+            if (!data.success) {
+                alert('加载个股信息失败: ' + data.msg);
+                return;
+            }
+            stockAnalysis = data.data;
+
+            // /analysis 不再返回全量交易明细；个股 B/S 详情用现有“个股交易记录”接口，
+            // 并继续按当前分析区间 (dailyReturnList 的交易日) 过滤，保持原有展示范围不变。
+            const tradeResponse = await ApiUtils.fetch(`/api/backtest/tradeRecord/stock?taskId=${encodeURIComponent(taskId)}&stockCode=${encodeURIComponent(stockCode)}`);
+            const tradeData = await tradeResponse.json();
+            if (!tradeData.success) {
+                alert('加载个股交易记录失败: ' + tradeData.msg);
+                return;
+            }
+            stockTradeRecordList = (tradeData.data || []).filter(item => analysisTradeDates.includes(item.tradeDate));
+            stockTradeRecordList.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+
+            displayStockChart(stockAnalysis.klineDTOList, stockAnalysis.code, stockAnalysis.name);
+            displayBSDetails(stockAnalysis.code);
+        } catch (error) {
+            console.error('接口请求失败:', error);
+            alert('加载个股信息失败，请检查网络或接口是否正常');
+        }
+    }
+
+    // 展示个股K线图
+    function displayStockChart(klines, stockCode, stockName) {
+
+        const stockLink = `https://xueqiu.com/S/${xueqiuMarket(stockCode)}${stockCode}`;
+
+        // 个股K线图 - stockName（stockCode）
+        let stockLink_a = `<a href="${stockLink}" target="_blank" class="stock-code-link">${stockCode}</a>`;
+        document.getElementById('stock_kline').innerHTML = `${stockAnalysis.name}（${stockLink_a}）`;
+
+        // 1. 显示容器
+        const card = document.getElementById('stockChartCard');
+        card.classList.remove('d-none');
+        // 2. 清理旧实例并初始化
+        const chartDom = document.querySelector('#stockChartCollapse #stockChart');
+        echarts.dispose(chartDom);
+        const myChart = echarts.init(chartDom);
+        // 3. 构造数据和配置
+        const dates = klines.map(item => item.date);
+        const option = {
+            title: {
+                text: `${stockName} (${stockCode}) K线图`,
+                left: 'center'
+            },
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: {
+                    type: 'cross'
+                }
+            },
+            xAxis: [{
+                type: 'category',
+                data: dates,
+                scale: true,
+                boundaryGap: false,
+                axisLine: {onZero: false},
+                splitLine: {show: false},
+                splitNumber: 20,
+                min: 'dataMin',
+                max: 'dataMax',
+                axisLabel: {
+                    interval: 0,
+                    rotate: 45
+                }
+            }],
+            yAxis: [{
+                type: 'value',
+                scale: true,
+                splitArea: {show: true}
+            }],
+            dataZoom: [
+                {type: 'inside', start: 0, end: 100},
+                {show: true, type: 'slider', y: '90%', start: 0, end: 100}
+            ],
+            series: [
+                {
+                    name: '股价',
+                    type: 'candlestick',
+                    data: klines.map(item => [item.open, item.close, item.low, item.high]),
+                    itemStyle: {color: '#ec0000', color0: '#00da3c'}
+                },
+                ...getBuySellPoints(stockCode).filter(point => point.type === '买入').map(point => ({
+                    name: point.type,
+                    type: 'scatter',
+                    symbolSize: 10,
+                    label: {show: true, formatter: '{@[0]}'},
+                    data: [[point.date, point.price]],
+                    itemStyle: {color: '#ed03f6'}
+                })),
+                ...getBuySellPoints(stockCode).filter(point => point.type === '卖出').map(point => ({
+                    name: point.type,
+                    type: 'scatter',
+                    symbolSize: 10,
+                    label: {show: true, formatter: '{@[1]}'},
+                    data: [[point.date, point.price]],
+                    itemStyle: {color: '#00da3c'}
+                }))
+            ]
+        };
+        // 4. 渲染并 resize
+        myChart.setOption(option);
+        setTimeout(() => myChart.resize(), 100);
+    }
+
+    // 获取买卖点
+    function getBuySellPoints(stockCode) {
+        const points = [];
+        const trades = stockTradeRecordList.filter(record => record.stockCode === stockCode);
+        trades.forEach(trade => {
+            points.push({
+                date: trade.tradeDate,
+                price: trade.price,
+                type: trade.tradeType === 1 ? '买入' : '卖出'
+            });
+        });
+        return points;
+    }
+
+
+    // 展示B/S详情
+    function displayBSDetails(stockCode) {
+
+        const stockLink = `https://xueqiu.com/S/${xueqiuMarket(stockCode)}${stockCode}`;
+
+        // B/S详情 - stockName（stockCode）
+        let stockLink_a = `<a href="${stockLink}" target="_blank" class="stock-code-link">${stockCode}</a>`;
+        document.getElementById('kline_bs_record').innerHTML = `${stockAnalysis.name}（${stockLink_a}）`;
+
+
+        // 获取 tbody 元素
+        const tbody = document.querySelector('#bsDetailsCollapse #bsDetailsTable tbody');
+        const countElement = document.getElementById('bsDetailsRecordCount'); // 获取计数元素
+        if (!tbody) {
+            console.error('未找到 #bsDetailsTable tbody');
+            return;
+        }
+        tbody.innerHTML = '';
+        if (!analysis || !stockTradeRecordList) {
+            tbody.innerHTML = '<tr><td colspan="10">暂无B/S记录</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            return;
+        }
+
+        const filtered = stockTradeRecordList
+            // 匹配 选中个股
+            .filter(item => item.stockCode === stockCode)
+            // 根据 交易日期 升序
+            .sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10">该股票无B/S记录</td></tr>'; // 更新 colspan
+            if (countElement) countElement.textContent = '(0)'; // 更新计数
+            return;
+        }
+        if (countElement) countElement.textContent = `(${filtered.length})`; // 更新计数
+
+        filtered.forEach((item, index) => { // 添加 index 参数
+            const tr = document.createElement('tr');
+            // 格式化交易信号
+            const formattedSignal = formatTradeSignalDesc(item.tradeSignalDesc);
+
+            tr.innerHTML = `
+                <td class="index-column">${index + 1}</td> <!-- 序号列 -->
+                <td>${item.tradeType === 1 ? '买入' : '卖出'}</td>
+                <td>${item.tradeDate}</td>
+                <td>${item.price}</td>
+                <td>${item.quantity}</td>
+                <td>${item.amount}</td>
+                <td>${item.positionPct}</td>
+                <td>${item.profitLossAmount}</td>
+                <td>${item.profitLossPct}</td>
+                <td class="trade-signal-cell">${formattedSignal}</td>`;
+            tbody.appendChild(tr);
+        });
+        document.getElementById('bsDetailsCard').classList.remove('d-none');
+    }
+
+
+    // 折叠/展开功能
+    document.addEventListener('DOMContentLoaded', function () {
+
+        setDefaultDateRange(); // 设置默认日期范围
+
+
+        // 为所有可折叠面板添加事件监听
+        const collapses = [
+            {id: 'taskInfoCollapse', icon: 'taskInfoCollapse'},
+            {id: 'navChartCollapse', icon: 'navChartCollapse'},
+            {id: 'returnChartCollapse', icon: 'returnChartCollapse'},
+            {id: 'positionCollapse', icon: 'positionCollapse'},
+            {id: 'clearPositionCollapse', icon: 'clearPositionCollapse'},
+            {id: 'tradeCollapse', icon: 'tradeCollapse'},
+            {id: 'countCollapse', icon: 'countCollapse'},
+            {id: 'stockChartCollapse', icon: 'stockChartCollapse'},
+            {id: 'bsDetailsCollapse', icon: 'bsDetailsCollapse'}
+        ];
+        collapses.forEach(item => {
+            const collapseElement = document.getElementById(item.id);
+            if (collapseElement) {
+                const collapseHeader = collapseElement.previousElementSibling;
+                const icon = collapseHeader.querySelector('.collapse-icon');
+                collapseElement.addEventListener('hide.bs.collapse', function () {
+                    icon.textContent = '+';
+                    collapseHeader.classList.add('collapsed');
+                });
+                collapseElement.addEventListener('show.bs.collapse', function () {
+                    icon.textContent = '−';
+                    collapseHeader.classList.remove('collapsed');
+                });
+            }
+        });
+    });
+    window.onload = loadAnalysis;
+</script>
+</body>
+</html>
