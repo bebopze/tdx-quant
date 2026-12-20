@@ -83,6 +83,14 @@ public class BacktestServiceImpl implements BacktestService {
                              BtCompareDTO btCompareDTO) {
 
 
+        Assert.notNull(startDate, "[开始日期]不能为空");
+        Assert.notNull(endDate, "[结束日期]不能为空");
+        Assert.isTrue(!startDate.isAfter(endDate), String.format("开始日期[%s] 不能晚于 结束日期[%s]", startDate, endDate));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
         List<Set<String>> buy_conCombinerSet = BuyStrategy__ConCombiner.generateCombinations(3);     // 7029
         List<Set<String>> buy_conCombinerList = QuantConditionCombiner.generateCombinationsNew(2);   // 98302
         // 涨停策略（打板）
@@ -134,14 +142,22 @@ public class BacktestServiceImpl implements BacktestService {
         // -------------------------------------------------------------------------------------------------------------
 
 
+        // ----------------------------------------------
+
+
         int chunkYear = btCompareDTO.getChunkYear();
+        Assert.isTrue(chunkYear > 0, String.format("chunkYear=[%s] 必须大于0", chunkYear));
+
 
         LocalDate chunkStartDate = startDate;
-        LocalDate chunkEndDate = startDate.plusYears(chunkYear);
+        LocalDate chunkEndDate = DateTimeUtil.min(chunkStartDate.plusYears(chunkYear), endDate);
 
 
         // 是否首次flag（首次 -> 创建task + exec；  非首次 -> 更新task）
         Long taskId = null;
+
+
+        // ----------------------------------------------
 
 
         // 分批执行（内存爆炸   ->   Cache优化）
@@ -227,6 +243,14 @@ public class BacktestServiceImpl implements BacktestService {
                           BtCompareDTO btCompareDTO) {
 
 
+        Assert.notNull(startDate, "[开始日期]不能为空");
+        Assert.notNull(endDate, "[结束日期]不能为空");
+        Assert.isTrue(!startDate.isAfter(endDate), String.format("开始日期[%s] 不能晚于 结束日期[%s]", startDate, endDate));
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
+
         // Sell策略 ： 暂时固定
         // List<String> sellConList = Lists.newArrayList("月空_MA20空", "SSF空", "高位爆量上影大阴", "C_SSF_偏离率>25%");
         // sellConSet = Sets.newHashSet("个股S", "板块S", "主线S");
@@ -242,23 +266,38 @@ public class BacktestServiceImpl implements BacktestService {
         // -------------------------------------------------------------------------------------------------------------
 
 
+        // ----------------------------------------------
+
+
         int chunkYear = btCompareDTO.getChunkYear();
+        Assert.isTrue(chunkYear > 0, String.format("chunkYear=[%s] 必须大于0", chunkYear));
+
 
         LocalDate chunkStartDate = startDate;
-        LocalDate chunkEndDate = startDate.plusYears(chunkYear);
+        LocalDate chunkEndDate = DateTimeUtil.min(chunkStartDate.plusYears(chunkYear), endDate);
 
 
         // 是否首次flag（首次 -> 创建task + exec；  非首次 -> 更新task）
         Long taskId = null;
 
 
+        // ----------------------------------------------
+
+
         // 分批执行（内存爆炸   ->   Cache优化）
         while (chunkStartDate.isBefore(endDate)) {
 
 
+            // ---------------------------------------------------------------------------------------------------------
+
+
             // 首次
             if (taskId == null) {
+
+
                 taskId = backTestStrategy.backtest(batchNo, topBlockStrategyEnum, buyConSet, sellConSet, chunkStartDate, chunkEndDate, btCompareDTO);
+
+
             } else {
 
 
