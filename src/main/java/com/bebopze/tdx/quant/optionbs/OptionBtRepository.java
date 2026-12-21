@@ -273,21 +273,28 @@ public class OptionBtRepository {
     }
 
     public OptionBsPageDTO<ObtTradeDO> trades(long id,
-                                                int page,
-                                                int size,
-                                                String type,
-                                                String reason,
-                                                String from,
-                                                String to) {
+                                              int page,
+                                              int size,
+                                              String type,
+                                              String reason,
+                                              String optionCode,
+                                              String from,
+                                              String to) {
+
         Integer tradeType = type == null || type.isBlank() ? null : Integer.parseInt(type);
         LocalDate start = parseDate(from);
         LocalDate end = parseDate(to);
-        long total = tradeMapper.countByTaskId(id, tradeType, reason, start, end);
-        List<ObtTradeDO> list = tradeMapper.pageByTaskId(id, tradeType, reason, start, end, (page - 1) * size, size);
+        long total = tradeMapper.countByTaskId(id, tradeType, reason, optionCode, start, end);
+        List<ObtTradeDO> list = tradeMapper.pageByTaskId(id, tradeType, reason, optionCode, start, end, (page - 1) * size, size);
         return pageResult(list, total, page, size);
     }
 
-    public OptionBsPageDTO<ObtCloseRecordDO> closes(long id, int page, int size, String reason, String from, String to) {
+    public OptionBsPageDTO<ObtCloseRecordDO> closes(long id,
+                                                    int page,
+                                                    int size,
+                                                    String reason,
+                                                    String from,
+                                                    String to) {
         LocalDate start = parseDate(from);
         LocalDate end = parseDate(to);
         long total = closeMapper.countByTaskId(id, reason, start, end);
@@ -324,7 +331,7 @@ public class OptionBtRepository {
     }
 
     public long tradeCount(long id, String from, String to) {
-        return tradeMapper.countByTaskId(id, null, null, parseDate(from), parseDate(to));
+        return tradeMapper.countByTaskId(id, null, null, null, parseDate(from), parseDate(to));
     }
 
     public double avgHoldDays(long id) {

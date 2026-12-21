@@ -28,6 +28,7 @@ public interface ObtTradeMapper extends BaseMapper<ObtTradeDO> {
     long countByTaskId(@Param("taskId") Long taskId,
                        @Param("tradeType") Integer tradeType,
                        @Param("reasonCode") String reasonCode,
+                       @Param("optionCode") String optionCode,
                        @Param("startDate") LocalDate startDate,
                        @Param("endDate") LocalDate endDate);
 
@@ -35,6 +36,7 @@ public interface ObtTradeMapper extends BaseMapper<ObtTradeDO> {
     List<ObtTradeDO> pageByTaskId(@Param("taskId") Long taskId,
                                   @Param("tradeType") Integer tradeType,
                                   @Param("reasonCode") String reasonCode,
+                                  @Param("optionCode") String optionCode,
                                   @Param("startDate") LocalDate startDate,
                                   @Param("endDate") LocalDate endDate,
                                   @Param("offset") int offset,
@@ -42,8 +44,8 @@ public interface ObtTradeMapper extends BaseMapper<ObtTradeDO> {
 
 
     List<OptionBsSellReasonDTO> listSellReasons(@Param("taskId") Long taskId,
-                                              @Param("startDate") java.time.LocalDate startDate,
-                                              @Param("endDate") java.time.LocalDate endDate);
+                                                @Param("startDate") java.time.LocalDate startDate,
+                                                @Param("endDate") java.time.LocalDate endDate);
 
 
     List<ObtTradeDO> listAllByTaskId(@Param("taskId") Long taskId);

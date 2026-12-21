@@ -40,7 +40,14 @@ public interface OptionBacktestService {
 
     OptionBsPositionPageDTO positions(long id, String date, int page, int size);
 
-    OptionBsPageDTO<ObtTradeDO> trades(long id, int page, int size, String type, String reason, String from, String to);
+    OptionBsPageDTO<ObtTradeDO> trades(long id,
+                                       int page,
+                                       int size,
+                                       String type,
+                                       String reason,
+                                       String optionCode,
+                                       String from,
+                                       String to);
 
     OptionBsPageDTO<ObtCloseRecordDO> closes(long id, int page, int size, String reason, String from, String to);
 

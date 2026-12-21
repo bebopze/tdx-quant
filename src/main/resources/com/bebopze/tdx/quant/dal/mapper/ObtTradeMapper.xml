@@ -39,6 +39,10 @@
             AND reason_code = #{reasonCode}
         </if>
 
+        <if test="optionCode != null and optionCode != ''">
+            AND option_code = #{optionCode}
+        </if>
+
         <if test="startDate != null">
             <![CDATA[ AND trade_date >= #{startDate} ]]>
         </if>

@@ -131,9 +131,11 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
                                               int size,
                                               String type,
                                               String reason,
+                                              String optionCode,
                                               String from,
                                               String to) {
-        return repo.trades(id, page, size, type, reason, from, to);
+
+        return repo.trades(id, page, size, type, reason, optionCode, from, to);
     }
 
 

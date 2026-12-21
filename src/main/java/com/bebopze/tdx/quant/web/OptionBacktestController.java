@@ -119,10 +119,11 @@ public class OptionBacktestController {
                                                       @RequestParam(defaultValue = "100") int size,
                                                       @RequestParam(required = false) String type,
                                                       @RequestParam(required = false) String reason,
+                                                      @RequestParam(required = false) String optionCode,
                                                       @RequestParam(required = false) String from,
                                                       @RequestParam(required = false) String to) {
 
-        return Result.SUC(service.trades(id, page, size, type, reason, from, to));
+        return Result.SUC(service.trades(id, page, size, type, reason, optionCode, from, to));
     }
 
     @Operation(summary = "每日清仓")

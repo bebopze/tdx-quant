@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务详情</title>
     <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
+    <link rel="stylesheet" href="assets/contract-bs.css?v=5a9ddbea2c5d">
     <script>
         (function () {
             var t = 'a';
@@ -332,6 +333,7 @@
     </main>
 </div>
 <script src="assets/common.js?v=20261222-1074d3df10c7"></script>
+<script src="assets/contract-bs.js?v=e3bfd5adc4c4"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -941,6 +943,10 @@
                 + `<div class="num" style="font-size:9px;color:var(--dim)">${esc(code)}</div>`;
         }
 
+        function contractReviewButton(p) {
+            return `<button type="button" class="contract-review-link" data-option-code="${esc(p.optionCode)}" title="查看该合约的 K 线与 B/S 复盘：${esc(p.optionName)}">${esc(p.optionName)}</button>`;
+        }
+
         function tquoteHref(p) {
             const q = new URLSearchParams();
             const date = String(p.tradeDate || listDate || '').slice(0, 10);
@@ -1158,7 +1164,7 @@
             $('#posBody').innerHTML = summary + list.map((p, i) => `<tr>
                 <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td>
                 <td>${underlyingCell(p.underlyingCode)}</td>
-                <td><span style="color:var(--text)">${esc(p.optionName)}</span><div class="num" style="font-size:9px;color:var(--dim)">${esc(p.optionCode)}</div></td>
+                <td>${contractReviewButton(p)}<div class="num" style="font-size:9px;color:var(--dim)">${esc(p.optionCode)}</div></td>
                 <td><span class="tag ${p.callPutType === 'C' ? 'c' : 'p'}">${p.callPutType === 'C' ? '认购' : '认沽'}</span></td>
                 <td class="num r"><a class="strike-link" target="_blank" rel="noopener noreferrer" title="在 T 型报价中查看 ${esc(p.optionName || p.optionCode)}" href="${esc(tquoteHref(p))}">${O.num(p.strikePrice, 4)}</a></td><td class="num">${month(p.contractMonth)}</td>
                 <td class="num r ${dteOf(p) < 15 ? 'up' : ''}">${dteOf(p)}</td><td class="num r">${O.num(p.qty)}</td><td class="num r">${O.num(p.avgCost, 4)}</td><td class="num r">${O.num(p.closePrice, 4)}</td>
@@ -1179,7 +1185,7 @@
                 return;
             }
             $('#closedBody').innerHTML = summary + list.map((p, i) => `<tr>
-                <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td>${underlyingCell(p.underlyingCode)}</td><td>${esc(p.optionName)}</td>
+                <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td>${underlyingCell(p.underlyingCode)}</td><td>${contractReviewButton(p)}</td>
                 <td class="num">${esc(p.openDate)}</td><td class="num">${esc(p.closeDate)}</td><td class="num r">${O.num(p.qty)}</td>
                 <td class="num r">${O.num(p.avgCost, 4)}</td><td class="num r">${O.num(p.avgSellPrice, 4)}</td><td class="num r">${p.holdDays}</td>
                 <td class="num r ${O.cls(p.realizedPnl)}">${O.num(p.realizedPnl)}</td>
@@ -1197,7 +1203,7 @@
             }
             $('#tradeBody').innerHTML = summary + list.map((p, i) => `<tr>
                 <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td class="num">${esc(p.tradeDate)}</td><td class="num" style="color:var(--dim)">${esc(p.tradeTime)}</td>
-                <td>${underlyingCell(p.underlyingCode)}</td><td>${esc(p.optionName)}</td>
+                <td>${underlyingCell(p.underlyingCode)}</td><td>${contractReviewButton(p)}</td>
                 <td><span class="tag ${Number(p.tradeType) === 1 ? 'buy' : 'sell'}">${Number(p.tradeType) === 1 ? '买入' : '卖出'}</span></td>
                 <td class="num r">${O.num(p.price, 4)}</td><td class="num r">${O.num(p.qty)}</td><td class="num r">${O.num(p.amount)}</td>
                 <td class="num r" title="成交金额 / 当日账户总资产">${accountPctText(p.__accountPct)}</td>
@@ -1347,6 +1353,7 @@
         });
         activateTabUI(activeTab);
         initSortableHeaders();
+        if (window.ContractBs) ContractBs.initDetail();
         loadAll();
     })();
 </script>
