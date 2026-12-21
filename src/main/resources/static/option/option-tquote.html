@@ -1477,6 +1477,7 @@
         var S = {
             date: null,             // 当前日期 'YYYY-MM-DD'
             underlying: null,       // 当前标的 code
+            contract: null,         // URL 深链要自动选中的合约代码
             underlyings: [],        // 标的列表
             tradeDates: [],         // 交易日历（升序）
             months: [],             // T型报价 月份分组
@@ -1895,6 +1896,7 @@
                 renderEtfChart(S.etfKline);
                 renderDistChart();
                 syncUrl();
+                if (S.contract) selectContractFromUrl();
             } catch (e) {
                 console.error(e);
                 showBanner('加载失败：' + esc(e.message) + '（请确认后端 7001 已启动，或点击「刷新」重试）', true);
@@ -2736,6 +2738,42 @@
 
         // ------------------------------------------------------------------ 抽屉：合约详情
 
+        /** URL 带 contract=<合约代码>：自动切到对应月份 Tab、渲染并打开合约详情抽屉。 */
+        function selectContractFromUrl() {
+            var code = String(S.contract || '');
+            S.contract = null;
+            if (!code) return;
+            var month = null;
+            for (var i = 0; i < S.months.length && !month; i++) {
+                var m = S.months[i];
+                var all = (m.callDtoList || []).concat(m.putDtoList || []);
+                for (var j = 0; j < all.length; j++) {
+                    if (String(all[j].code) === code) {
+                        month = m;
+                        break;
+                    }
+                }
+            }
+            if (!month) {
+                toast('当前日期未找到合约：' + code);
+                return;
+            }
+            S.monthKey = month.key;
+            renderMonthTabs();
+            renderStats();
+            renderTable();
+            renderDistChart();
+            syncUrl();
+            var cells = el.tqBody.querySelectorAll('td.c-code');
+            for (var k = 0; k < cells.length; k++) {
+                if (cells[k].getAttribute('data-code') === code) {
+                    if (cells[k].scrollIntoView) cells[k].scrollIntoView({block: 'center'});
+                    break;
+                }
+            }
+            openDetail(code);
+        }
+
         async function openDetail(code) {
             if (!code) return;
             setBusy(true);
@@ -3065,6 +3103,7 @@
             S.date = (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) ? d : today();
             S.underlying = p.get('underlying') || null;
             S.monthKey = p.get('month') || null;
+            S.contract = p.get('contract') || p.get('code') || null;
             var r = p.get('range');
             if (r) {
                 S.range = r;

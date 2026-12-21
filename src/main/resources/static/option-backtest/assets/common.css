@@ -2620,3 +2620,16 @@ html[data-theme="b"] tbody tr.sum-row td.sum-label {
 .risk-row .v.flat {
     color: var(--text-2);
 }
+
+/* 回测明细：行权价跳转 T 型报价 */
+.strike-link {
+    color: var(--accent);
+    font-family: var(--mono);
+    text-decoration: none;
+    border-bottom: 1px dashed currentColor;
+    cursor: pointer;
+}
+
+.strike-link:hover {
+    color: var(--text);
+}

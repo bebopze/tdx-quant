@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务详情</title>
-    <link rel="stylesheet" href="assets/common.css?v=20261222-f6120e639b50">
+    <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
     <script>
         (function () {
             var t = 'a';
@@ -936,6 +936,20 @@
             return ['IM1000', 'IF300', 'IH50'].includes(c) ? 100 : 10000;
         }
 
+        function underlyingCell(code) {
+            return `<span style="color:var(--text)">${esc(O.undName(code))}</span>`
+                + `<div class="num" style="font-size:9px;color:var(--dim)">${esc(code)}</div>`;
+        }
+
+        function tquoteHref(p) {
+            const q = new URLSearchParams();
+            const date = String(p.tradeDate || listDate || '').slice(0, 10);
+            if (date) q.set('date', date);
+            if (p.underlyingCode) q.set('underlying', p.underlyingCode);
+            if (p.optionCode) q.set('contract', p.optionCode);
+            return '../option/option-tquote.html?' + q.toString();
+        }
+
         function summaryRow(tab) {
             const rows = summaryRows || [];
             const n = rows.length;
@@ -1143,10 +1157,10 @@
             }
             $('#posBody').innerHTML = summary + list.map((p, i) => `<tr>
                 <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td>
-                <td><span style="color:var(--text)">${esc(O.undName(p.underlyingCode))}</span> <span class="num" style="font-size:9px;color:var(--dim)">${esc(p.underlyingCode)}</span></td>
+                <td>${underlyingCell(p.underlyingCode)}</td>
                 <td><span style="color:var(--text)">${esc(p.optionName)}</span><div class="num" style="font-size:9px;color:var(--dim)">${esc(p.optionCode)}</div></td>
                 <td><span class="tag ${p.callPutType === 'C' ? 'c' : 'p'}">${p.callPutType === 'C' ? '认购' : '认沽'}</span></td>
-                <td class="num r">${O.num(p.strikePrice, 4)}</td><td class="num">${month(p.contractMonth)}</td>
+                <td class="num r"><a class="strike-link" target="_blank" rel="noopener noreferrer" title="在 T 型报价中查看 ${esc(p.optionName || p.optionCode)}" href="${esc(tquoteHref(p))}">${O.num(p.strikePrice, 4)}</a></td><td class="num">${month(p.contractMonth)}</td>
                 <td class="num r ${dteOf(p) < 15 ? 'up' : ''}">${dteOf(p)}</td><td class="num r">${O.num(p.qty)}</td><td class="num r">${O.num(p.avgCost, 4)}</td><td class="num r">${O.num(p.closePrice, 4)}</td>
                 <td class="num r">${O.num(p.costAmount)}</td><td class="num r">${O.num(p.marketValue)}</td>
                 <td class="num r ${O.cls(p.unrealizedPnl)}">${O.num(p.unrealizedPnl)}</td>
@@ -1165,7 +1179,7 @@
                 return;
             }
             $('#closedBody').innerHTML = summary + list.map((p, i) => `<tr>
-                <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td>${esc(O.undName(p.underlyingCode))}</td><td>${esc(p.optionName)}</td>
+                <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td>${underlyingCell(p.underlyingCode)}</td><td>${esc(p.optionName)}</td>
                 <td class="num">${esc(p.openDate)}</td><td class="num">${esc(p.closeDate)}</td><td class="num r">${O.num(p.qty)}</td>
                 <td class="num r">${O.num(p.avgCost, 4)}</td><td class="num r">${O.num(p.avgSellPrice, 4)}</td><td class="num r">${p.holdDays}</td>
                 <td class="num r ${O.cls(p.realizedPnl)}">${O.num(p.realizedPnl)}</td>
@@ -1183,7 +1197,7 @@
             }
             $('#tradeBody').innerHTML = summary + list.map((p, i) => `<tr>
                 <td class="num" style="color:var(--dim)">${currentRowOffset + i + 1}</td><td class="num">${esc(p.tradeDate)}</td><td class="num" style="color:var(--dim)">${esc(p.tradeTime)}</td>
-                <td>${esc(O.undName(p.underlyingCode))}</td><td>${esc(p.optionName)}</td>
+                <td>${underlyingCell(p.underlyingCode)}</td><td>${esc(p.optionName)}</td>
                 <td><span class="tag ${Number(p.tradeType) === 1 ? 'buy' : 'sell'}">${Number(p.tradeType) === 1 ? '买入' : '卖出'}</span></td>
                 <td class="num r">${O.num(p.price, 4)}</td><td class="num r">${O.num(p.qty)}</td><td class="num r">${O.num(p.amount)}</td>
                 <td class="num r" title="成交金额 / 当日账户总资产">${accountPctText(p.__accountPct)}</td>
