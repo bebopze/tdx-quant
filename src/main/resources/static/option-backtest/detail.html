@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务详情</title>
     <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
-    <link rel="stylesheet" href="assets/contract-bs.css?v=5a9ddbea2c5d">
+    <link rel="stylesheet" href="assets/contract-bs.css?v=449cc6fa3d3e">
     <script>
         (function () {
             var t = 'a';
@@ -333,7 +333,7 @@
     </main>
 </div>
 <script src="assets/common.js?v=20261222-1074d3df10c7"></script>
-<script src="assets/contract-bs.js?v=e3bfd5adc4c4"></script>
+<script src="assets/contract-bs.js?v=f56eac21fa0f"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -938,13 +938,21 @@
             return ['IM1000', 'IF300', 'IH50'].includes(c) ? 100 : 10000;
         }
 
+        function isIndexUnderlying(code) {
+            return /^(IH|IF|IM)/i.test(String(code || ''));
+        }
+
+        function fmtStrike(strike, underlyingCode) {
+            return O.num(strike, isIndexUnderlying(underlyingCode) ? 0 : 4);
+        }
+
         function underlyingCell(code) {
             return `<span style="color:var(--text)">${esc(O.undName(code))}</span>`
                 + `<div class="num" style="font-size:9px;color:var(--dim)">${esc(code)}</div>`;
         }
 
         function contractReviewButton(p) {
-            return `<button type="button" class="contract-review-link" data-option-code="${esc(p.optionCode)}" title="查看该合约的 K 线与 B/S 复盘：${esc(p.optionName)}">${esc(p.optionName)}</button>`;
+            return `<button type="button" class="contract-review-link${isIndexUnderlying(p.underlyingCode) ? ' contract-review-link-index' : ''}" data-option-code="${esc(p.optionCode)}" title="查看该合约的 K 线与 B/S 复盘：${esc(p.optionName)}">${esc(p.optionName)}</button>`;
         }
 
         function tquoteHref(p) {
@@ -1166,7 +1174,7 @@
                 <td>${underlyingCell(p.underlyingCode)}</td>
                 <td>${contractReviewButton(p)}<div class="num" style="font-size:9px;color:var(--dim)">${esc(p.optionCode)}</div></td>
                 <td><span class="tag ${p.callPutType === 'C' ? 'c' : 'p'}">${p.callPutType === 'C' ? '认购' : '认沽'}</span></td>
-                <td class="num r"><a class="strike-link" target="_blank" rel="noopener noreferrer" title="在 T 型报价中查看 ${esc(p.optionName || p.optionCode)}" href="${esc(tquoteHref(p))}">${O.num(p.strikePrice, 4)}</a></td><td class="num">${month(p.contractMonth)}</td>
+                <td class="num r"><a class="strike-link${isIndexUnderlying(p.underlyingCode) ? ' strike-link-index' : ''}" target="_blank" rel="noopener noreferrer" title="在 T 型报价中查看 ${esc(p.optionName || p.optionCode)}" href="${esc(tquoteHref(p))}">${fmtStrike(p.strikePrice, p.underlyingCode)}</a></td><td class="num">${month(p.contractMonth)}</td>
                 <td class="num r ${dteOf(p) < 15 ? 'up' : ''}">${dteOf(p)}</td><td class="num r">${O.num(p.qty)}</td><td class="num r">${O.num(p.avgCost, 4)}</td><td class="num r">${O.num(p.closePrice, 4)}</td>
                 <td class="num r">${O.num(p.costAmount)}</td><td class="num r">${O.num(p.marketValue)}</td>
                 <td class="num r ${O.cls(p.unrealizedPnl)}">${O.num(p.unrealizedPnl)}</td>

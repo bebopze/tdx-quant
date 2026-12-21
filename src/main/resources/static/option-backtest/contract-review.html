@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="a">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>合约 B/S 复盘 · 期权 BS 回测</title>
+    <script>
+        (function () {
+            var t = 'a';
+            try {
+                t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('obt.theme') || 'a';
+            } catch (e) {
+            }
+            document.documentElement.setAttribute('data-theme', t === 'b' ? 'b' : 'a');
+        })();
+    </script>
+    <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
+    <link rel="stylesheet" href="assets/contract-bs.css?v=449cc6fa3d3e">
+    <script src="../js/vendor/echarts/5.4.0/echarts.min.js"></script>
+    <script src="../js/config.js"></script>
+</head>
+<body class="cb-review-page">
+<div class="cbr-root">
+    <header class="cbr-top">
+        <div class="cbr-top-row">
+            <div class="cbr-crumb"><a id="crBack" href="list.html">期权 BS 回测</a><i>/</i><span
+                    id="crTaskNo">—</span><i>/</i><b>合约复盘</b></div>
+            <span class="cb-pill cb-blue">方案 E · 三栏复盘工作台</span>
+            <div class="cbr-actions">
+                <button type="button" class="btn" id="themeBtn" title="切换主题"><span id="themeLabel">A 终端</span>
+                </button>
+                <a class="btn" id="crTquote" target="_blank" rel="noopener noreferrer">T型报价 ↗</a>
+                <a class="btn" id="crBackLink">← 回测详情</a>
+            </div>
+        </div>
+        <div class="cbr-title-row"><h1 id="crTitle">—</h1></div>
+        <div class="cbr-meta" id="crMeta"></div>
+        <div class="cbr-meta"><span id="crTaskLine">加载合约数据…</span><span class="cbr-taskline">B/S 来自回测成交记录 · K线来自 option/kline</span>
+        </div>
+    </header>
+    <main class="cbr-main">
+        <div id="crLoading" class="cbr-loading-wrap">
+            <div class="cb-state cb-loading"><span class="cb-spinner"></span>
+                <div><b>正在加载合约复盘</b><span>K线 · B/S 成交明细</span></div>
+            </div>
+        </div>
+        <div id="crError" class="cbr-loading-wrap" hidden></div>
+        <div id="crWorkspace" class="cbr-workspace" hidden>
+            <aside class="cbr-side">
+                <div class="cbr-side-head"><h2>B/S 事件</h2><span class="count" id="crCount">—</span></div>
+                <div class="cbr-filter" id="crFilters"></div>
+                <div class="cbr-event-list cb-scroll" id="crEvents"></div>
+                <div class="cbr-keyhint">点击事件或 K线 B/S 圆点联动<br>键盘 ↑↓ 切换事件</div>
+            </aside>
+            <section class="cbr-center">
+                <div class="cbr-center-top"><span class="title">复盘视图</span>
+                    <div class="cb-legend"><span><i class="cb-dot b">B</i>买入</span><span><i class="cb-dot s">S</i>卖出</span><span><i
+                            class="cb-bar"></i>成交量</span></div>
+                    <div class="cb-tag-row" style="margin-left:auto">
+                        <button type="button" class="cb-chip on" data-cr-days="0">全部</button>
+                        <button type="button" class="cb-chip" data-cr-days="20">近20日</button>
+                        <button type="button" class="cb-chip" data-cr-days="10">近10日</button>
+                    </div>
+                </div>
+                <div class="cbr-summary" id="crSummary"></div>
+                <div class="cbr-chart-card">
+                    <div class="cbr-chart-head">
+                        <div class="l"><h2>合约 K 线</h2><span class="sub">日线 · OHLC + 成交量</span></div>
+                    </div>
+                    <div id="crChart" class="cbr-chart"></div>
+                </div>
+            </section>
+            <aside class="cbr-side cbr-right cb-scroll" id="crRight"></aside>
+        </div>
+    </main>
+</div>
+<script src="assets/common.js?v=20261222-1074d3df10c7"></script>
+<script src="assets/contract-bs.js?v=f56eac21fa0f"></script>
+<script>
+    if (window.ContractBs) ContractBs.initReview();
+</script>
+</body>
+</html>

@@ -1571,6 +1571,17 @@
             return isFinite(n) ? n : null;
         }
 
+        /** 股指期权（IH / IF / IM）行权价是点位，展示整数（0 位小数）；ETF 期权保留 4 位。 */
+        function isIndexUnderlying(code) {
+            return /^(IH|IF|IM)/i.test(String(code || ''));
+        }
+
+        function fmtStrike(v) {
+            var n = num(v);
+            if (n === null) return '—';
+            return n.toFixed(isIndexUnderlying(S && S.underlying) ? 0 : 4);
+        }
+
         /** 价格：4 位小数 */
         function fmtPrice(v) {
             var n = num(v);
@@ -1991,7 +2002,7 @@
                 ['认沽量', fmtVol(m.putVolume).replace(/<[^>]+>/g, ''), 'down'],
                 ['PCR(量)', m.pcrVolume == null ? '—' : Number(m.pcrVolume).toFixed(4), ''],
                 ['PCR(额)', m.pcrAmount == null ? '—' : Number(m.pcrAmount).toFixed(4), ''],
-                ['平值', m.atmStrike == null ? '—' : Number(m.atmStrike).toFixed(4), 'gold'],
+                ['平值', m.atmStrike == null ? '—' : fmtStrike(m.atmStrike), 'gold'],
                 ['标的价', m.underlyingClose == null ? '—' : Number(m.underlyingClose).toFixed(4), '']
             ];
 
@@ -2115,8 +2126,8 @@
                 else if (money === 'ITM') mk = '<span class="mk itm">实</span>';
                 else if (money === 'OTM') mk = '<span class="mk otm">虚</span>';
 
-                var strikeCell = '<td class="c-strike" title="行权价 ' + r.strike.toFixed(4) + '">'
-                    + r.strike.toFixed(4) + mk + '</td>';
+                var strikeCell = '<td class="c-strike" title="行权价 ' + fmtStrike(r.strike) + '">'
+                    + fmtStrike(r.strike) + mk + '</td>';
 
                 return '<tr class="' + (isAtm ? 'atm' : '') + '" data-strike="' + r.strike + '">'
                     + sideCells(c, 'call') + strikeCell + sideCells(p, 'put')
@@ -2686,7 +2697,7 @@
 
             var rows = buildRows(m);
             var cats = rows.map(function (r) {
-                return r.strike.toFixed(4);
+                return fmtStrike(r.strike);
             });
             var cVol = rows.map(function (r) {
                 return r.call ? num(r.call.volume) : 0;
@@ -2818,7 +2829,7 @@
             var isCall = dto.callPutType === 'C';
 
             el.dName.textContent = dto.name || '—';
-            el.dCode.textContent = dto.code + '　行权价 ' + (dto.strikePrice == null ? '—' : Number(dto.strikePrice).toFixed(4))
+            el.dCode.textContent = dto.code + '　行权价 ' + fmtStrike(dto.strikePrice)
                 + '　到期 ' + (q.expiryDate || dto.endDate || '—');
             el.dBadge.textContent = isCall ? '认购 C' : '认沽 P';
             el.dBadge.className = 'badge ' + (isCall ? 'c' : 'p');
@@ -3062,7 +3073,7 @@
             rows.forEach(function (r) {
                 var c = r.call || {}, p = r.put || {};
                 lines.push([
-                    r.strike.toFixed(4),
+                    fmtStrike(r.strike),
                     raw(c.code), raw(c.close), raw(c.changePrice), raw(c.changePct), raw(c.volume), raw(c.amount), raw(c.intrinsicValue), raw(c.timeValue),
                     raw(p.code), raw(p.close), raw(p.changePrice), raw(p.changePct), raw(p.volume), raw(p.amount), raw(p.intrinsicValue), raw(p.timeValue)
                 ].join(','));
