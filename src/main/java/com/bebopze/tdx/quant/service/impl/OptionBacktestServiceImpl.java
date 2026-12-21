@@ -191,7 +191,9 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             double nav = e.getNav() == null ? 0 : e.getNav().doubleValue();
             if (!mk.equals(curMonth)) {
                 curMonth = mk;
-                monthStartNav = prevNav;
+                // 过滤区间可能从月中开始：第一行没有“上一行 prevNav”，必须用自身 nav 作基准。
+                // 否则会拿默认 1.0 当分母，产生 6,365,251% 这种假收益。
+                monthStartNav = n == 0 ? nav : prevNav;
             }
             OptionBsMonthlyReturnDTO month = findMonth(monthly, mk);
             if (month == null) {

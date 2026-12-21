@@ -135,7 +135,17 @@
 
             <div class="detail-grid3">
                 <div class="card">
-                    <div class="card-head"><h3>月度收益热力图</h3><span class="hint">红涨绿跌 · 0 轴居中</span></div>
+                    <div class="card-head">
+                        <h3 id="heatmapTitle">月度收益热力图</h3>
+                        <span class="hint">红涨绿跌 · 0 轴居中</span>
+                        <div class="right" id="heatLevelTabs">
+                            <button class="tab" data-level="day" title="日收益">日</button>
+                            <button class="tab" data-level="week" title="周收益">周</button>
+                            <button class="tab active" data-level="month" title="月收益">月</button>
+                            <button class="tab" data-level="quarter" title="季度收益">季</button>
+                            <button class="tab" data-level="year" title="年度收益">年</button>
+                        </div>
+                    </div>
                     <div id="monthlyChart" class="chart-sm"></div>
                 </div>
                 <div class="card">
@@ -321,7 +331,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261222-9a8be375"></script>
+<script src="assets/common.js?v=20261222-1074d3df10c7"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -333,6 +343,7 @@
         let posPage = 1, posSize = 100, closedPage = 1, tradePage = 1;
         let equityPage = 1, signalPage = 1, listDate = '', chartName = 'equity';
         let activePhase = null, phaseView = null, phaseTimer = null;
+        let heatmapLevel = 'month', heatmapOverviewLevel = 'month';
         let currentRowOffset = 0;
         let summaryRows = [];
         const phaseCache = new Map();
@@ -407,6 +418,27 @@
             }
         }
 
+        const HEATMAP_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+        const HEATMAP_TITLES = {
+            day: '日收益热力图', week: '周收益热力图', month: '月度收益热力图',
+            quarter: '季度收益热力图', year: '年度收益热力图'
+        };
+
+        function drawHeatmap(view) {
+            if (!view) return;
+            const level = HEATMAP_LEVELS.includes(heatmapLevel) ? heatmapLevel : 'month';
+            O.renderHeatmap($('#monthlyChart'), {
+                level,
+                equity: view.equity || [],
+                monthlyReturns: view.monthlyReturns || []
+            });
+            const title = $('#heatmapTitle');
+            if (title) title.textContent = HEATMAP_TITLES[level] || '收益热力图';
+            document.querySelectorAll('#heatLevelTabs .tab').forEach(b => {
+                b.classList.toggle('active', b.dataset.level === level);
+            });
+        }
+
         async function loadStats() {
             stats = await O.api('/api/option/backtest/' + id + '/stats');
             equity = stats.equity || [];
@@ -414,7 +446,8 @@
             signals = stats.signals || [];
             renderRisk();
             renderSignals();
-            O.renderMonthly($('#monthlyChart'), stats.monthlyReturns || {});
+            heatmapLevel = heatmapOverviewLevel;
+            drawHeatmap(stats);
             O.renderSellReasons($('#sellChart'), stats.sellReasons || []);
             O.renderContribution($('#contribChart'), stats.contribution || []);
             $('#cntEquity').textContent = equity.length;
@@ -553,7 +586,8 @@
             phaseView = ps;
             renderKpi(ps);
             renderRisk(ps);
-            O.renderMonthly($('#monthlyChart'), ps.monthlyReturns || {});
+            heatmapLevel = 'day';
+            drawHeatmap(ps);
             O.renderSellReasons($('#sellChart'), ps.sellReasons || []);
             O.renderContribution($('#contribChart'), ps.contribution || []);
             const phaseSig = phaseSignals(phase, ps.signals);
@@ -598,7 +632,8 @@
             if (stats) {
                 renderKpi();
                 renderRisk();
-                O.renderMonthly($('#monthlyChart'), stats.monthlyReturns || {});
+                heatmapLevel = heatmapOverviewLevel;
+                drawHeatmap(stats);
                 O.renderSellReasons($('#sellChart'), stats.sellReasons || {});
                 O.renderContribution($('#contribChart'), stats.contribution || []);
                 renderSignals();
@@ -1228,6 +1263,13 @@
             }[c]));
         }
 
+        document.querySelectorAll('#heatLevelTabs .tab').forEach(b => b.addEventListener('click', () => {
+            const level = b.dataset.level;
+            if (!HEATMAP_TITLES[level]) return;
+            if (!activePhase) heatmapOverviewLevel = level;
+            heatmapLevel = level;
+            drawHeatmap(activePhase ? phaseView : stats);
+        }));
         document.querySelectorAll('[data-chart]').forEach(b => b.addEventListener('click', () => {
             document.querySelectorAll('[data-chart]').forEach(x => x.classList.remove('active'));
             b.classList.add('active');
@@ -1272,7 +1314,7 @@
         window.addEventListener('obt-theme', () => {
             if (equity.length) loadChart();
             if (stats) {
-                O.renderMonthly($('#monthlyChart'), stats.monthlyReturns || {});
+                drawHeatmap(activePhase ? phaseView : stats);
                 O.renderSellReasons($('#sellChart'), stats.sellReasons || []);
                 O.renderContribution($('#contribChart'), stats.contribution || []);
             }

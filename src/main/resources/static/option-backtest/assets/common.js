@@ -293,45 +293,171 @@
         });
     }
 
-    function renderMonthly(el, monthly) {
-        const c = chart(el), t = chartTheme();
-        // 后端 DTO 使用 List<{month, returnPct}>；兼容旧 Map 结构。
-        if (Array.isArray(monthly)) {
-            const obj = {};
-            monthly.forEach(x => {
-                if (x && x.month) obj[x.month] = x.returnPct;
-            });
-            monthly = obj;
+    const HEATMAP_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+
+    function pad2(n) {
+        return String(n).padStart(2, '0');
+    }
+
+    function isoWeekKey(dateStr) {
+        const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number);
+        const date = new Date(Date.UTC(y, m - 1, d));
+        const dayNr = (date.getUTCDay() + 6) % 7; // Monday=0
+        date.setUTCDate(date.getUTCDate() - dayNr + 3); // Thursday of this ISO week
+        const weekYear = date.getUTCFullYear();
+        const firstThursday = new Date(Date.UTC(weekYear, 0, 4));
+        firstThursday.setUTCDate(firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3);
+        const week = 1 + Math.round((date - firstThursday) / 604800000);
+        return weekYear + '-W' + pad2(week);
+    }
+
+    function heatmapPeriodKey(dateStr, level) {
+        const d = String(dateStr || '').slice(0, 10);
+        if (level === 'day') return d;
+        if (level === 'week') return isoWeekKey(d);
+        if (level === 'month') return d.slice(0, 7);
+        if (level === 'quarter') {
+            return d.slice(0, 4) + '-Q' + (Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1);
         }
-        const years = Array.from(new Set(Object.keys(monthly || {}).map(k => k.slice(0, 4)))).sort();
-        const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-        const data = [];
-        const rawValues = [];
-        years.forEach((y, yi) => months.forEach((m, mi) => {
-            const v = monthly[y + '-' + m];
-            if (v !== undefined) {
-                const n = Number(v);
-                data.push([mi, yi, n.toFixed(2)]);
-                rawValues.push(n);
+        return d.slice(0, 4);
+    }
+
+    /** 日/周/月/季/年收益率：非日级按区间净值首尾计算，保证与区间收益口径一致。 */
+    function aggregateHeatmapPeriods(equity, level) {
+        const rows = (equity || []).filter(x => x && x.tradeDate).map(x => ({
+            date: String(x.tradeDate).slice(0, 10),
+            nav: Number(x.nav),
+            daily: Number(x.dailyReturnPct) || 0
+        })).sort((a, b) => a.date.localeCompare(b.date));
+
+        if (level === 'day') {
+            return rows.map(x => ({key: x.date, value: x.daily}));
+        }
+
+        const out = [];
+        let currentKey = null, baseNav = null, lastNav = null, startDate = '', endDate = '';
+        rows.forEach(x => {
+            const key = heatmapPeriodKey(x.date, level);
+            if (key !== currentKey) {
+                if (currentKey !== null) {
+                    out.push({
+                        key: currentKey,
+                        value: (lastNav / Math.max(baseNav, 1e-9) - 1) * 100,
+                        startDate, endDate
+                    });
+                }
+                currentKey = key;
+                startDate = x.date;
+                baseNav = lastNav === null ? x.nav : lastNav;
             }
-        }));
+            lastNav = x.nav;
+            endDate = x.date;
+        });
+        if (currentKey !== null) {
+            out.push({key: currentKey, value: (lastNav / Math.max(baseNav, 1e-9) - 1) * 100, startDate, endDate});
+        }
+        return out;
+    }
+
+    function monthlyHeatmapPeriods(monthly) {
+        if (Array.isArray(monthly)) {
+            return monthly.filter(x => x && x.month).map(x => ({key: x.month, value: Number(x.returnPct) || 0}));
+        }
+        return Object.keys(monthly || {}).map(k => ({key: k, value: Number(monthly[k]) || 0}));
+    }
+
+    /**
+     * 多粒度收益热力图。
+     * options: {equity: 日净值数组, monthlyReturns: 后端月度收益, level: day|week|month|quarter|year}
+     */
+    function renderHeatmap(el, options) {
+        if (!el) return;
+        const o = options || {};
+        const level = HEATMAP_LEVELS.includes(o.level) ? o.level : 'month';
+
+        let periods = [];
+        if (level === 'month' && o.monthlyReturns != null) {
+            periods = monthlyHeatmapPeriods(o.monthlyReturns);
+        } else {
+            periods = aggregateHeatmapPeriods(o.equity, level);
+        }
+        periods = periods.slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
+
+        const values = periods.map(x => Number(x.value) || 0);
         // 正负收益的取值范围不同：负收益最小约 -100%，正收益理论上无上限。
-        // 因此不能共用一个线性色阶：正侧按 P95 封顶（超过取最深红），负侧按实际最低负值归一（最深绿）。
-        const positive = rawValues.filter(v => v > 0).sort((a, b) => a - b);
-        const negativeAbs = rawValues.filter(v => v < 0).map(v => -v);
+        // 不能共用一个线性色阶：正侧按 P95 封顶（超过取最深红），负侧按实际最低负值归一（最深绿）。
+        const positive = values.filter(v => v > 0).sort((a, b) => a - b);
+        const negativeAbs = values.filter(v => v < 0).map(v => -v);
         const positiveCap = Math.max(positive.length ? positive[Math.ceil(positive.length * 0.95) - 1] : 1, 1e-9);
         const negativeCap = Math.max(negativeAbs.length ? Math.max(...negativeAbs) : 1, 1e-9);
-        // 第 4 维是带符号的归一值 [-1,1]：仅用于色阶，显示/ tooltip 仍使用原始收益率。
-        data.forEach(d => {
-            const v = Number(d[2]);
-            d.push(Math.max(-1, Math.min(1, v < 0 ? v / negativeCap : v / positiveCap)));
+
+        const xLabels = [], yLabels = [];
+        const pushLabels = arr => Array.from(new Set(arr)).sort();
+
+        if (level === 'year') {
+            yLabels.push('年度');
+            periods.forEach(x => xLabels.push(String(x.key).slice(0, 4)));
+        } else if (level === 'day') {
+            for (let i = 1; i <= 31; i++) xLabels.push(pad2(i));
+            pushLabels(periods.map(x => String(x.key).slice(0, 7))).forEach(x => yLabels.push(x));
+        } else if (level === 'week') {
+            for (let i = 1; i <= 53; i++) xLabels.push('W' + pad2(i));
+            pushLabels(periods.map(x => String(x.key).slice(0, 4))).forEach(x => yLabels.push(x));
+        } else if (level === 'quarter') {
+            xLabels.push('Q1', 'Q2', 'Q3', 'Q4');
+            pushLabels(periods.map(x => String(x.key).slice(0, 4))).forEach(x => yLabels.push(x));
+        } else {
+            for (let i = 1; i <= 12; i++) xLabels.push(pad2(i));
+            pushLabels(periods.map(x => String(x.key).slice(0, 4))).forEach(x => yLabels.push(x));
+        }
+
+        const data = [];
+        periods.forEach(x => {
+            const key = String(x.key);
+            const v = Number(x.value) || 0;
+            let xi, yi;
+            if (level === 'year') {
+                xi = xLabels.indexOf(key.slice(0, 4));
+                yi = 0;
+            } else if (level === 'day') {
+                xi = Number(key.slice(8, 10)) - 1;
+                yi = yLabels.indexOf(key.slice(0, 7));
+            } else if (level === 'week') {
+                xi = Number(key.slice(6, 8)) - 1;
+                yi = yLabels.indexOf(key.slice(0, 4));
+            } else if (level === 'quarter') {
+                xi = Number(key.slice(6, 7)) - 1;
+                yi = yLabels.indexOf(key.slice(0, 4));
+            } else {
+                xi = Number(key.slice(5, 7)) - 1;
+                yi = yLabels.indexOf(key.slice(0, 4));
+            }
+            if (xi < 0 || xi >= xLabels.length || yi < 0) return;
+            const normalized = Math.max(-1, Math.min(1, v < 0 ? v / negativeCap : v / positiveCap));
+            // [x, y, 显示值, 归一色值, 周期标签]；tooltip / label 仍显示原始收益率。
+            data.push([xi, yi, v.toFixed(2), normalized, key]);
         });
+
+        // 日级：按“年月 × 日”展示，行数可能很多，按行数增加图表高度。
+        const height = Math.max(220, Math.min(1600, Math.max(yLabels.length, 1) * 18 + 70));
+        el.style.height = height + 'px';
+
+        const c = chart(el), t = chartTheme();
+        const left = level === 'day' ? 58 : 44;
         c.setOption({
             animationDuration: 500,
-            grid: {left: 44, right: 16, top: 8, bottom: 48},
-            tooltip: tooltip(t, {formatter: p => years[p.value[1]] + '-' + months[p.value[0]] + '　' + p.value[2] + '%'}),
-            xAxis: {type: 'category', data: months, axisLabel: {color: t.axis, fontSize: 9}, axisLine: {show: false}},
-            yAxis: {type: 'category', data: years, axisLabel: {color: t.axis, fontSize: 9}, axisLine: {show: false}},
+            grid: {left, right: 16, top: 8, bottom: 48},
+            tooltip: tooltip(t, {formatter: p => p.value[4] + '　' + p.value[2] + '%'}),
+            xAxis: {
+                type: 'category', data: xLabels,
+                axisLabel: {color: t.axis, fontSize: 9, interval: 'auto'},
+                axisLine: {show: false}
+            },
+            yAxis: {
+                type: 'category', data: yLabels,
+                axisLabel: {color: t.axis, fontSize: 9, interval: 'auto'},
+                axisLine: {show: false}
+            },
             visualMap: {
                 min: -1, max: 1, dimension: 3, orient: 'horizontal', left: 'center', bottom: 2,
                 itemWidth: 10, itemHeight: 60, textStyle: {color: t.axis, fontSize: 9},
@@ -343,10 +469,18 @@
             },
             series: [{
                 type: 'heatmap', data,
-                label: {show: true, fontSize: 8, color: t.heatLabel, formatter: p => p.value[2]},
+                label: {
+                    show: true, fontSize: level === 'day' ? 7 : 8, color: t.heatLabel,
+                    // 日级格子较窄，只显示整数；tooltip 仍使用原始两位小数收益率。
+                    formatter: p => level === 'day' ? String(Math.round(Number(p.value[2]))) : p.value[2]
+                },
                 itemStyle: {borderColor: t.heatBorder, borderWidth: 1}
             }]
         });
+    }
+
+    function renderMonthly(el, monthly) {
+        renderHeatmap(el, {level: 'month', monthlyReturns: monthly});
     }
 
     function renderSellReasons(el, rows) {
@@ -493,7 +627,7 @@
     window.Obt = {
         api, apiUrl, qs, num, money, pct, cls, statusHtml, undName,
         initTheme, setTheme, currentTheme, chartTheme,
-        renderEquity, renderDrawdown, renderDaily, renderMonthly, renderSellReasons, renderContribution,
+        renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons, renderContribution,
         renderPager, csvDownload, toast
     };
 
