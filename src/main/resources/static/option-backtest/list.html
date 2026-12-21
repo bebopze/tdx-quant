@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务列表</title>
-    <link rel="stylesheet" href="assets/common.css?v=20261127n">
+    <link rel="stylesheet" href="assets/common.css?v=20261222-f6120e639b50">
     <script>
         (function () {
             var t = 'a';
@@ -158,12 +158,12 @@
                 </div>
                 <div class="kpi">
                     <div class="k-label">平均年化</div>
-                    <div class="k-val up" id="kpiAvg">—</div>
+                    <div class="k-val" id="kpiAvg">—</div>
                     <div class="k-sub">当前筛选任务</div>
                 </div>
                 <div class="kpi">
                     <div class="k-label">最佳总收益</div>
-                    <div class="k-val up" id="kpiBest">—</div>
+                    <div class="k-val" id="kpiBest">—</div>
                     <div class="k-sub" id="kpiBestSub">—</div>
                 </div>
             </div>
@@ -319,8 +319,8 @@
                         <td class="num r" style="color:var(--text)">${O.money(t.finalEquity)}</td>
                         <td class="num r ${O.cls(t.totalReturnPct)}" style="font-weight:700">${O.pct(t.totalReturnPct)}</td>
                         <td class="num r ${O.cls(t.annualReturnPct)}">${O.pct(t.annualReturnPct)}</td>
-                        <td class="num r" style="color:var(--up)">${t.maxDrawdownPct == null ? '—' : Number(t.maxDrawdownPct).toFixed(2) + '%'}</td>
-                        <td class="num r">${t.sharpeRatio == null ? '—' : Number(t.sharpeRatio).toFixed(2)}</td>
+                        <td class="num r ${O.cls(t.maxDrawdownPct)}">${t.maxDrawdownPct == null ? '—' : Number(t.maxDrawdownPct).toFixed(2) + '%'}</td>
+                        <td class="num r ${O.cls(t.sharpeRatio)}">${t.sharpeRatio == null ? '—' : Number(t.sharpeRatio).toFixed(2)}</td>
                         <td class="num r">${t.winRatePct == null ? '—' : Number(t.winRatePct).toFixed(1) + '%'}</td>
                         <td class="num r">${O.num(t.totalTrades)}</td>
                         <td>${O.statusHtml(t.status)}</td>
@@ -365,8 +365,11 @@
             $('#kpiTotalSub').textContent = '当前筛选 · 成功 ' + success;
             $('#kpiRun').textContent = running + ' / ' + success;
             $('#kpiRunSub').textContent = '运行中 / 成功（当前页）';
-            $('#kpiAvg').textContent = rows.length ? O.pct(avg) : '—';
-            $('#kpiBest').textContent = best ? O.pct(best.totalReturnPct) : '—';
+            const avgEl = $('#kpiAvg'), bestEl = $('#kpiBest');
+            avgEl.textContent = rows.length ? O.pct(avg) : '—';
+            avgEl.className = 'k-val ' + (rows.length ? O.cls(avg) : '');
+            bestEl.textContent = best ? O.pct(best.totalReturnPct) : '—';
+            bestEl.className = 'k-val ' + (best ? O.cls(best.totalReturnPct) : '');
             $('#kpiBestSub').textContent = best ? (best.taskNo || '') : '';
         }
 

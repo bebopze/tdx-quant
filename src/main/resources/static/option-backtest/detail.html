@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务详情</title>
-    <link rel="stylesheet" href="assets/common.css?v=20261127n">
+    <link rel="stylesheet" href="assets/common.css?v=20261222-f6120e639b50">
     <script>
         (function () {
             var t = 'a';
@@ -561,14 +561,14 @@
             const dd = Number(ps && ps.riskMetrics ? ps.riskMetrics.maxDrawdownPct : 0);
             const trades = ps ? ps.tradeCount : 0;
             const sigN = phaseSignals(phase, ps ? ps.signals : signals).length;
-            const cls = ret >= 0 ? 'up' : 'down';
+            const cls = O.cls(ret);
             $('#phaseBar').className = 'phase-bar ' + (phase.type === 1 ? 'phase-bull' : 'phase-bear');
             $('#phaseBar').classList.remove('hidden');
             $('#phaseBar').innerHTML = `
                 <b>${phase.start} ~ ${phase.end}</b>
                 <span class="ph-type">${phase.type === 1 ? '中期底 → 顶（认购）' : '中期顶 → 底（认沽）'}</span>
                 <span class="ph-item">阶段收益 <strong class="${cls}">${O.pct(ret)}</strong></span>
-                <span class="ph-item">最大回撤 <strong style="color:var(--up)">${dd.toFixed(2)}%</strong></span>
+                <span class="ph-item">最大回撤 <strong class="${O.cls(dd)}">${dd.toFixed(2)}%</strong></span>
                 <span class="ph-item">交易 <strong>${O.num(trades)}</strong></span>
                 <span class="ph-item">信号 <strong>${sigN}</strong></span>
                 <span class="ph-close" id="phaseClose">清除联动 ×</span>`;
@@ -689,25 +689,25 @@
                     ['阶段期末权益', O.money(last), `${p.start || ''} ~ ${p.end || ''}`, ''],
                     ['阶段收益率', O.pct(ret), '区间权益变化', O.cls(ret)],
                     ['阶段年化', O.pct(annual), '按阶段交易日', O.cls(annual)],
-                    ['阶段最大回撤', mdd.toFixed(2) + '%', '区间最大回撤', 'drawdown'],
-                    ['阶段夏普', Number(r.sharpe || 0).toFixed(2), '日频', ''],
-                    ['阶段卡玛', Number(calmar).toFixed(2), '阶段收益/最大回撤', ''],
+                    ['阶段最大回撤', mdd.toFixed(2) + '%', '区间最大回撤', O.cls(mdd)],
+                    ['阶段夏普', Number(r.sharpe || 0).toFixed(2), '日频', O.cls(r.sharpe)],
+                    ['阶段卡玛', Number(calmar).toFixed(2), '阶段收益/最大回撤', O.cls(calmar)],
                     ['阶段胜率', Number(r.winRatePct || 0).toFixed(1) + '%', '盈利交易日', ''],
                     ['阶段交易笔数', O.num(view.tradeCount || 0), '区间成交', '']
                 ];
             } else {
                 items = [
                     ['期末权益', O.money(task.finalEquity), '初始 ' + O.money(task.initialCapital), ''],
-                    ['总收益率', O.pct(task.totalReturnPct), '基准见净值图', 'up'],
+                    ['总收益率', O.pct(task.totalReturnPct), '基准见净值图', O.cls(task.totalReturnPct)],
                     ['年化收益率', O.pct(task.annualReturnPct), 'CAGR', O.cls(task.annualReturnPct)],
-                    ['最大回撤', task.maxDrawdownPct == null ? '—' : Number(task.maxDrawdownPct).toFixed(2) + '%', (task.maxDrawdownStart || '') + ' ~ ' + (task.maxDrawdownEnd || ''), 'drawdown'],
-                    ['夏普比率', task.sharpeRatio == null ? '—' : Number(task.sharpeRatio).toFixed(2), 'rf 2.0%', ''],
-                    ['卡玛比率', task.calmarRatio == null ? '—' : Number(task.calmarRatio).toFixed(2), '年化/最大回撤', ''],
+                    ['最大回撤', task.maxDrawdownPct == null ? '—' : Number(task.maxDrawdownPct).toFixed(2) + '%', (task.maxDrawdownStart || '') + ' ~ ' + (task.maxDrawdownEnd || ''), O.cls(task.maxDrawdownPct)],
+                    ['夏普比率', task.sharpeRatio == null ? '—' : Number(task.sharpeRatio).toFixed(2), 'rf 2.0%', O.cls(task.sharpeRatio)],
+                    ['卡玛比率', task.calmarRatio == null ? '—' : Number(task.calmarRatio).toFixed(2), '年化/最大回撤', O.cls(task.calmarRatio)],
                     ['胜率', task.winRatePct == null ? '—' : Number(task.winRatePct).toFixed(1) + '%', '盈利交易日', ''],
                     ['交易笔数', O.num(task.totalTrades), '买 ' + O.num(task.buyTrades) + ' / 卖 ' + O.num(task.sellTrades), '']
                 ];
             }
-            $('#kpis').innerHTML = items.map(([k, v, sub, c]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-val ${c === 'drawdown' ? '' : c}" ${c === 'drawdown' ? 'style="color:var(--up)"' : ''}>${v}</div><div class="k-sub">${sub}</div></div>`).join('');
+            $('#kpis').innerHTML = items.map(([k, v, sub, c]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-val ${c}">${v}</div><div class="k-sub">${sub}</div></div>`).join('');
         }
 
         function renderRisk(view) {
@@ -717,22 +717,22 @@
                 ? Number(view.periodReturnPct || 0) / Math.abs(Number(r.maxDrawdownPct))
                 : Number(task.calmarRatio || 0);
             const items = [
-                ['年化波动率', O.pct(r.volatilityPct)],
-                ['夏普', Number(r.sharpe || 0).toFixed(2)],
-                ['索提诺', Number(r.sortino || 0).toFixed(2)],
-                ['卡玛', Number(calmar).toFixed(2)],
-                ['最大回撤', O.pct(r.maxDrawdownPct)],
-                ['最长回撤天数', O.num(phase ? view.maxDrawdownDays : task.maxDrawdownDays) + ' 天'],
-                ['VaR 95%', O.pct(r.var95Pct)],
-                ['胜率（日）', O.pct(r.winRatePct)],
-                ['盈亏比', Number(r.profitFactor || 0).toFixed(2)],
-                ['平均仓位', O.pct(r.avgPositionPct)],
-                ['交易成本', O.money(r.totalFee)],
-                ['月胜率', O.pct(r.monthlyWinRate)],
-                ['平均持仓', Number(r.avgHoldDays || 0).toFixed(1) + ' 天'],
-                ['信号次数', O.num(r.signals)]
+                ['年化波动率', O.pct(r.volatilityPct), ''],
+                ['夏普', Number(r.sharpe || 0).toFixed(2), O.cls(r.sharpe)],
+                ['索提诺', Number(r.sortino || 0).toFixed(2), O.cls(r.sortino)],
+                ['卡玛', Number(calmar).toFixed(2), O.cls(calmar)],
+                ['最大回撤', O.pct(r.maxDrawdownPct), O.cls(r.maxDrawdownPct)],
+                ['最长回撤天数', O.num(phase ? view.maxDrawdownDays : task.maxDrawdownDays) + ' 天', ''],
+                ['VaR 95%', O.pct(r.var95Pct), O.cls(r.var95Pct)],
+                ['胜率（日）', O.pct(r.winRatePct), ''],
+                ['盈亏比', Number(r.profitFactor || 0).toFixed(2), ''],
+                ['平均仓位', O.pct(r.avgPositionPct), ''],
+                ['交易成本', O.money(r.totalFee), ''],
+                ['月胜率', O.pct(r.monthlyWinRate), ''],
+                ['平均持仓', Number(r.avgHoldDays || 0).toFixed(1) + ' 天', ''],
+                ['信号次数', O.num(r.signals), '']
             ];
-            $('#riskList').innerHTML = items.map(([k, v]) => `<div class="risk-row"><span class="n">${k}</span><span class="v">${v}</span></div>`).join('');
+            $('#riskList').innerHTML = items.map(([k, v, c]) => `<div class="risk-row"><span class="n">${k}</span><span class="v ${c}">${v}</span></div>`).join('');
         }
 
         function renderSignals(listArg) {
@@ -974,7 +974,7 @@
                     <td class="num r ${O.cls(realized)}">${O.money(realized)}</td>
                     <td class="num r">${accountPctText(acct)}</td>
                     <td class="num r ${O.cls(realized)}">${cost > 0 ? O.pct(realized / cost * 100) : '—'}</td>
-                    <td class="num r up">${O.pct(maxPnl)}</td><td></td>
+                    <td class="num r ${O.cls(maxPnl)}">${O.pct(maxPnl)}</td><td></td>
                 </tr>`;
             }
             if (tab === 'trade') {
@@ -1001,7 +1001,7 @@
                     <td class="num r">${last.equity == null ? '—' : O.money(last.equity)}</td>
                     <td class="num r ${O.cls(avgDaily)}">${O.pct(avgDaily)}</td>
                     <td class="num r">${last.cumReturnPct == null ? '—' : O.pct(last.cumReturnPct)}</td>
-                    <td class="num r" style="color:var(--up)">${minDd.toFixed(2)}%</td>
+                    <td class="num r ${O.cls(minDd)}">${minDd.toFixed(2)}%</td>
                     <td class="num r">${last.cash == null ? '—' : O.money(last.cash)}</td>
                     <td class="num r">${last.marketValue == null ? '—' : O.money(last.marketValue)}</td>
                     <td class="num r">${avgPos.toFixed(2)}%</td><td></td>
@@ -1171,7 +1171,7 @@
                 <td class="num r ${O.cls(p.realizedPnl)}">${O.num(p.realizedPnl)}</td>
                 <td class="num r" title="卖出金额 / 平仓日账户总资产">${accountPctText(p.__accountPct)}</td>
                 <td class="num r ${O.cls(p.pnlPct)}">${O.pct(p.pnlPct)}</td>
-                <td class="num r up">${O.pct(p.maxPnlPct)}</td><td><span class="tag">${esc(p.closeReasonDesc || p.closeReason)}</span></td>
+                <td class="num r ${O.cls(p.maxPnlPct)}">${O.pct(p.maxPnlPct)}</td><td><span class="tag">${esc(p.closeReasonDesc || p.closeReason)}</span></td>
             </tr>`).join('');
         }
 
@@ -1201,7 +1201,7 @@
             $('#equityBody').innerHTML = summary + list.map(p => `<tr>
                 <td class="num" style="color:var(--text)">${esc(p.tradeDate)}</td><td class="num r">${Number(p.nav).toFixed(4)}</td>
                 <td class="num r">${O.num(p.equity)}</td><td class="num r ${O.cls(p.dailyReturnPct)}">${O.pct(p.dailyReturnPct)}</td>
-                <td class="num r ${O.cls(p.cumReturnPct)}">${O.pct(p.cumReturnPct)}</td><td class="num r" style="color:var(--up)">${Number(p.drawdownPct).toFixed(2)}%</td>
+                <td class="num r ${O.cls(p.cumReturnPct)}">${O.pct(p.cumReturnPct)}</td><td class="num r ${O.cls(p.drawdownPct)}">${Number(p.drawdownPct).toFixed(2)}%</td>
                 <td class="num r">${O.num(p.cash)}</td><td class="num r">${O.num(p.marketValue)}</td><td class="num r">${Number(p.positionPct).toFixed(1)}%</td>
                 <td><span class="tag">${esc(p.signalStatus || '—')}</span></td><td class="num r">${p.positionCount}</td>
             </tr>`).join('');

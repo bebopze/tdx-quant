@@ -2607,3 +2607,16 @@ html[data-theme="b"] tbody tr.sum-row td {
 html[data-theme="b"] tbody tr.sum-row td.sum-label {
     color: #1d4ed8 !important;
 }
+
+/* 收益/回撤数值统一：正红、负绿；风险指标行需要高于 .risk-row .v 的 specificity */
+.risk-row .v.up {
+    color: var(--up);
+}
+
+.risk-row .v.down {
+    color: var(--down);
+}
+
+.risk-row .v.flat {
+    color: var(--text-2);
+}
