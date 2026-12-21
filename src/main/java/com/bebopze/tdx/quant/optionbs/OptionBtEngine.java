@@ -632,8 +632,8 @@ public class OptionBtEngine {
     // ---------------------------------------------------------------------------------------------------------------
 
 
-    private void sell(Position x, int qty, LocalDate date, String code, String desc, Double trigger) {
-        if (qty <= 0 || x.qty <= 0) return;
+    private double sell(Position x, int qty, LocalDate date, String code, String desc, Double trigger) {
+        if (qty <= 0 || x.qty <= 0) return 0;
         qty = Math.min(qty, x.qty);
         double price = x.lastPrice;
         if (Double.isNaN(price) || price < 0) price = x.avgCost;
@@ -687,6 +687,7 @@ public class OptionBtEngine {
             r.closeRecords.add(cr);
             positions.remove(x.contract.code);
         }
+        return amount;
     }
 
 
@@ -723,7 +724,7 @@ public class OptionBtEngine {
 
             Contract target = findRollTarget(old.contract, date);
             // 先卖出旧合约（按当日收盘；即使找不到目标也必须平掉，绝不持有到到期）
-            sell(old, qty, date, "ROLL_SELL", "换月平仓（到期<" + p.getRollDteDays() + "天）", (double) dte);
+            double sellAmount = sell(old, qty, date, "ROLL_SELL", "换月平仓（到期<" + p.getRollDteDays() + "天）", (double) dte);
             if (target == null) {
                 log.info("OptionBsEngine - {} 换月无可用远月，已平仓 {} {}", date, old.contract.code, old.contract.name);
                 continue;
@@ -733,7 +734,11 @@ public class OptionBtEngine {
                 log.info("OptionBsEngine - {} 换月目标无有效价格，已平仓 {} -> {}", date, old.contract.code, target.code);
                 continue;
             }
-            int buyQty = qty;
+            int buyQty = rollBuyQty(p.getRollMode(), qty, sellAmount, price, target.multiplier);
+            if (buyQty <= 0) {
+                log.info("OptionBsEngine - {} 换月目标金额不足 1 张，已平仓 {} -> {}", date, old.contract.code, target.code);
+                continue;
+            }
             double fee = buyQty * p.getCommissionPerContract();
             double cost = buyQty * price * target.multiplier;
             if (cost + fee > cash) {
@@ -786,6 +791,18 @@ public class OptionBtEngine {
             log.info("OptionBsEngine - {} 换月 {} -> {} (DTE {} -> {})", date,
                      old.contract.name, target.name, dte, ChronoUnit.DAYS.between(date, target.expiryDate));
         }
+    }
+
+    /**
+     * 移仓买入数量：
+     * EQUAL_QTY    -> 与卖出数量相同（旧逻辑）；
+     * EQUAL_AMOUNT -> 以卖出成交金额为目标，按目标合约名义价值向下取整（默认）。
+     */
+    static int rollBuyQty(String rollMode, int sellQty, double sellAmount,
+                          double targetPrice, double targetMultiplier) {
+        if ("EQUAL_QTY".equalsIgnoreCase(rollMode) || "2".equals(rollMode)) return sellQty;
+        if (targetPrice <= 0 || targetMultiplier <= 0 || sellAmount <= 0) return 0;
+        return (int) Math.floor(sellAmount / (targetPrice * targetMultiplier));
     }
 
     /**

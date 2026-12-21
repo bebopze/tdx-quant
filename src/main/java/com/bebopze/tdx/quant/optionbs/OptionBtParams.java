@@ -69,6 +69,10 @@ public class OptionBtParams {
      * 严禁持有到期：距到期 < N 个自然日时自动换月（默认 15）
      */
     private int rollDteDays = 15;
+    /**
+     * 移仓换月方式：1-等额（EQUAL_AMOUNT，按卖出成交金额买入，默认）；2-等量（EQUAL_QTY，按卖出数量买入）
+     */
+    private String rollMode = "EQUAL_AMOUNT";
 
     // ---------------- 建仓 ----------------
     /**

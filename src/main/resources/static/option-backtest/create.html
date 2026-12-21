@@ -153,7 +153,7 @@
                                     <div class="err">本金至少 10,000</div>
                                 </div>
                             </div>
-                            <div class="grid-2" style="margin-top:12px">
+                            <div class="grid-3" style="margin-top:12px">
                                 <div class="field"><label>资金基数</label><select id="capitalBase">
                                     <option value="EQUITY" selected>当前总资金（推荐）</option>
                                     <option value="INITIAL">初始本金</option>
@@ -275,6 +275,13 @@
                                     <div class="unit"><input id="rollDte" type="number" value="15" min="1"
                                                              max="60"><i>天</i></div>
                                     <div class="help">持仓 DTE 少于该值时自动切换次月/当季/次季，默认 15 天</div>
+                                </div>
+                                <div class="field"><label>移仓换月方式</label>
+                                    <select id="rollMode">
+                                        <option value="EQUAL_AMOUNT" selected>1 · 等额（按卖出金额买入，推荐）</option>
+                                        <option value="EQUAL_QTY">2 · 等量（按卖出数量买入）</option>
+                                    </select>
+                                    <div class="help">等额：卖出后买入相同金额；等量：卖出后买入相同数量。默认等额。</div>
                                 </div>
                             </div>
                         </div>
@@ -760,6 +767,7 @@
                 atmMode: $('#atmMode').value,
                 minBuyDteDays: +$('#minBuyDte').value,
                 rollDteDays: +$('#rollDte').value,
+                rollMode: $('#rollMode').value,
                 expiryMode: $('#expiryMode').value,
                 commissionPerContract: +$('#commission').value,
                 slippageBps: +$('#slippage').value,

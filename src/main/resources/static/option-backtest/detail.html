@@ -779,6 +779,9 @@
                 ['左侧卖2', p.left2SellPct != null ? '-' + (p.left2SellPct * 100).toFixed(0) + '%' : '—'],
                 ['买入最低 DTE', p.minBuyDteDays != null ? '≥' + p.minBuyDteDays + ' 天' : '≥30 天'],
                 ['自动换月', p.rollDteDays != null ? '<' + p.rollDteDays + ' 天' : '<15 天'],
+                ['移仓换月方式', p.rollMode === 'EQUAL_QTY' ? '等量（相同数量）'
+                    : (p.rollMode === 'EQUAL_AMOUNT' ? '等额（相同金额）'
+                        : (p.rollMode ? String(p.rollMode) : '等量（历史任务）'))],
                 ['佣金', p.commissionPerContract != null ? p.commissionPerContract + ' 元/张/边' : '—'],
                 ['滑点', p.slippageBps != null ? p.slippageBps + ' bps' : '—'],
                 ['引擎', task.engineVersion || '—'],

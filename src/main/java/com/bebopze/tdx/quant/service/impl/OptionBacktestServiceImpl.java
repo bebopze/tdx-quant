@@ -305,6 +305,14 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
                 && !p.isEnableSignalSell() && !p.isEnableAccountTp() && !p.isEnableSingleTp()) {
             throw new IllegalArgumentException("至少启用 1 条卖出规则");
         }
+        String rollMode = p.getRollMode() == null ? "" : p.getRollMode().trim();
+        if (rollMode.isEmpty() || "1".equals(rollMode) || "EQUAL_AMOUNT".equalsIgnoreCase(rollMode)) {
+            p.setRollMode("EQUAL_AMOUNT");
+        } else if ("2".equals(rollMode) || "EQUAL_QTY".equalsIgnoreCase(rollMode)) {
+            p.setRollMode("EQUAL_QTY");
+        } else {
+            throw new IllegalArgumentException("移仓换月方式非法，仅支持 EQUAL_AMOUNT(1-等额) / EQUAL_QTY(2-等量)");
+        }
         if (p.getDailyBuyPct() <= 0 || p.getDailyBuyPct() > 1) throw new IllegalArgumentException("每日建仓比例非法");
         if (p.getMaxPositionPct() <= 0 || p.getMaxPositionPct() > 1) throw new IllegalArgumentException("仓位上限非法");
         p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes()));
