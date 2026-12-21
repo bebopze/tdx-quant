@@ -306,15 +306,26 @@
         const years = Array.from(new Set(Object.keys(monthly || {}).map(k => k.slice(0, 4)))).sort();
         const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
         const data = [];
-        let min = 0, max = 0;
+        const rawValues = [];
         years.forEach((y, yi) => months.forEach((m, mi) => {
             const v = monthly[y + '-' + m];
             if (v !== undefined) {
-                data.push([mi, yi, Number(v).toFixed(2)]);
-                min = Math.min(min, Number(v));
-                max = Math.max(max, Number(v));
+                const n = Number(v);
+                data.push([mi, yi, n.toFixed(2)]);
+                rawValues.push(n);
             }
         }));
+        // 正负收益的取值范围不同：负收益最小约 -100%，正收益理论上无上限。
+        // 因此不能共用一个线性色阶：正侧按 P95 封顶（超过取最深红），负侧按实际最低负值归一（最深绿）。
+        const positive = rawValues.filter(v => v > 0).sort((a, b) => a - b);
+        const negativeAbs = rawValues.filter(v => v < 0).map(v => -v);
+        const positiveCap = Math.max(positive.length ? positive[Math.ceil(positive.length * 0.95) - 1] : 1, 1e-9);
+        const negativeCap = Math.max(negativeAbs.length ? Math.max(...negativeAbs) : 1, 1e-9);
+        // 第 4 维是带符号的归一值 [-1,1]：仅用于色阶，显示/ tooltip 仍使用原始收益率。
+        data.forEach(d => {
+            const v = Number(d[2]);
+            d.push(Math.max(-1, Math.min(1, v < 0 ? v / negativeCap : v / positiveCap)));
+        });
         c.setOption({
             animationDuration: 500,
             grid: {left: 44, right: 16, top: 8, bottom: 48},
@@ -322,9 +333,13 @@
             xAxis: {type: 'category', data: months, axisLabel: {color: t.axis, fontSize: 9}, axisLine: {show: false}},
             yAxis: {type: 'category', data: years, axisLabel: {color: t.axis, fontSize: 9}, axisLine: {show: false}},
             visualMap: {
-                min: Math.floor(min), max: Math.ceil(max), orient: 'horizontal', left: 'center', bottom: 2,
-                itemWidth: 10, itemHeight: 60, precision: 0, textStyle: {color: t.axis, fontSize: 9},
-                inRange: {color: t.heat}
+                min: -1, max: 1, dimension: 3, orient: 'horizontal', left: 'center', bottom: 2,
+                itemWidth: 10, itemHeight: 60, textStyle: {color: t.axis, fontSize: 9},
+                inRange: {color: t.heat},
+                formatter: v => {
+                    const pct = v < 0 ? v * negativeCap : v * positiveCap;
+                    return (pct > 0 ? '+' : '') + pct.toFixed(1) + '%';
+                }
             },
             series: [{
                 type: 'heatmap', data,

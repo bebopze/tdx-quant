@@ -271,7 +271,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261207a"></script>
+<script src="assets/common.js?v=20261222-9a8be375"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -309,7 +309,7 @@
                 $('#tbody').innerHTML = rows.map(t => {
                     const unds = String(t.underlyingCodes || '').split(',').filter(Boolean).slice(0, 3)
                         .map(c => `<span class="und">${O.undName(c)}</span>`).join('');
-                    return `<tr onclick="location.href='detail.html?id=${t.id}'">
+                    return `<tr onclick="window.open('detail.html?id=${t.id}', '_blank', 'noopener')">
                         <td class="num" style="color:var(--muted);font-family:var(--mono)">#${t.id}</td>
                         <td><span class="fav ${t.favoriteFlag == 1 ? 'on' : ''}" onclick="event.stopPropagation();fav(${t.id},${t.favoriteFlag == 1 ? 0 : 1})">${t.favoriteFlag == 1 ? '★' : '☆'}</span></td>
                         <td><div class="task-cell"><span class="task-name">${esc(t.taskName)}</span><span class="task-id">${esc(t.taskNo)} · ${esc(t.signalMode || '')} · ${esc(t.monthMode || '')}</span></div></td>
@@ -326,7 +326,7 @@
                         <td>${O.statusHtml(t.status)}</td>
                         <td class="num" style="font-size:10px;color:var(--dim)">${String(t.gmtCreate || '').slice(5, 16)}</td>
                         <td><div class="field-actions" onclick="event.stopPropagation()">
-                            <button class="icon-btn" title="详情" onclick="location.href='detail.html?id=${t.id}'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+                            <button class="icon-btn" title="详情" onclick="window.open('detail.html?id=${t.id}', '_blank', 'noopener')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
                             <a class="icon-btn" title="导出" href="${O.apiUrl(`/api/option/backtest/${t.id}/export?type=task`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></a>
                         </div></td>
                     </tr>`;
