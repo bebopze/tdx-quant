@@ -121,8 +121,8 @@ echo "🖥️  系统类型: $([ "$IS_MAC" = true ] && echo "Mac" || echo "Linux
 echo "📊 总内存: ${TOTAL_MEM}GB"
 
 
-# 基础内存计算 (90% 总内存)
-MAX_HEAP=$(( TOTAL_MEM * 90/100 ))
+# 基础内存计算 (65% 总内存)
+MAX_HEAP=$(( TOTAL_MEM * 65/100 ))
 
 
 # 应用边界限制
@@ -145,7 +145,7 @@ fi
 # Mac系统特殊处理：增加20%内存分配
 if [ "$IS_MAC" = true ]; then
     # 使用bc进行浮点数计算，然后取整
-    MAC_HEAP=$(echo "scale=0; $MAX_HEAP * 0.90 / 1" | bc)
+    MAC_HEAP=$(echo "scale=0; $MAX_HEAP * 0.65 / 1" | bc)
 
     # 重新应用边界限制 (Mac处理后可能超过50GB)
     if [ "$MAC_HEAP" -gt 50 ]; then
@@ -153,7 +153,7 @@ if [ "$IS_MAC" = true ]; then
         echo "⚠️  Mac内存调整后超过50GB，限制为50GB"
     fi
 
-    echo "🍎 Mac系统特殊处理: 基础内存 ${MAX_HEAP}GB * 0.90 = ${MAC_HEAP}GB"
+    echo "🍎 Mac系统特殊处理: 基础内存 ${MAX_HEAP}GB * 0.65 = ${MAC_HEAP}GB"
     MAX_HEAP=$MAC_HEAP
 fi
 
@@ -161,12 +161,21 @@ fi
 echo "✅ 最终MAX_HEAP配置: ${MAX_HEAP}GB"
 
 
+
+# 计算软上限（78% 的 Xmx，向下取整，最小 1g）
+SOFT_MAX_HEAP=$(( MAX_HEAP * 78 / 100 ))
+[ "$SOFT_MAX_HEAP" -lt 1 ] && SOFT_MAX_HEAP=1
+
+echo "✅ SoftMaxHeapSize: ${SOFT_MAX_HEAP}GB"
+
+
+
 # 验证计算结果
 echo "----------------------------------------"
 echo "内存计算详情:"
 echo "  系统总内存: ${TOTAL_MEM}GB"
-echo "  90% 基础值: $(( TOTAL_MEM * 90 / 100 ))GB"
-echo "  Mac调整: $([ "$IS_MAC" = true ] && echo "✅ 启用 (×0.90)" || echo "❌ 未启用")"
+echo "  65% 基础值: $(( TOTAL_MEM * 65 / 100 ))GB"
+echo "  Mac调整: $([ "$IS_MAC" = true ] && echo "✅ 启用 (×0.65)" || echo "❌ 未启用")"
 echo "  边界限制: 1GB ≤ HEAP ≤ 50GB"
 echo "  最终分配: ${MAX_HEAP}GB"
 echo "  G1 Region: ${G1_REGION_SIZE}"
@@ -234,10 +243,10 @@ JAVA_OPTS=(
 
     # ========== ZGC 配置 ==========
     -XX:+UseZGC
-    -XX:SoftMaxHeapSize=14g
+    -XX:SoftMaxHeapSize=${SOFT_MAX_HEAP}g
     -XX:ConcGCThreads=4
     -XX:+UseStringDeduplication
-    -XX:+UseCompressedOops
+    # -XX:+UseCompressedOops
 
     # ========== OOM 处理 ==========
     -XX:+HeapDumpOnOutOfMemoryError
@@ -248,7 +257,6 @@ JAVA_OPTS=(
     # ========== 性能分析 ==========
     -XX:+UnlockDiagnosticVMOptions
     -XX:+DebugNonSafepoints
-    -XX:+FlightRecorder
 
     # ========== Java 25 兼容 ==========
     --enable-native-access=ALL-UNNAMED
