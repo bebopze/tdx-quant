@@ -15,7 +15,7 @@
         })();
     </script>
     <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
-    <link rel="stylesheet" href="assets/contract-bs.css?v=449cc6fa3d3e">
+    <link rel="stylesheet" href="assets/contract-bs.css?v=af85e1c776c6">
     <script src="../js/vendor/echarts/5.4.0/echarts.min.js"></script>
     <script src="../js/config.js"></script>
 </head>
@@ -55,11 +55,14 @@
             <section class="cbr-center">
                 <div class="cbr-center-top"><span class="title">复盘视图</span>
                     <div class="cb-legend"><span><i class="cb-dot b">B</i>买入</span><span><i class="cb-dot s">S</i>卖出</span><span><i
-                            class="cb-bar"></i>成交量</span></div>
+                            class="cb-bar"></i>成交量</span><span><i class="cb-ma-line ma5"></i>MA5</span><span><i
+                            class="cb-ma-line ma10"></i>MA10</span><span><i
+                            class="cb-ma-line ma20"></i>MA20</span><span><i class="cb-ma-line ma50"></i>MA50</span>
+                    </div>
                     <div class="cb-tag-row" style="margin-left:auto">
                         <button type="button" class="cb-chip on" data-cr-days="0">全部</button>
+                        <button type="button" class="cb-chip" data-cr-days="50">近50日</button>
                         <button type="button" class="cb-chip" data-cr-days="20">近20日</button>
-                        <button type="button" class="cb-chip" data-cr-days="10">近10日</button>
                     </div>
                 </div>
                 <div class="cbr-summary" id="crSummary"></div>
@@ -75,7 +78,7 @@
     </main>
 </div>
 <script src="assets/common.js?v=20261222-1074d3df10c7"></script>
-<script src="assets/contract-bs.js?v=f56eac21fa0f"></script>
+<script src="assets/contract-bs.js?v=5d435c16f114"></script>
 <script>
     if (window.ContractBs) ContractBs.initReview();
 </script>

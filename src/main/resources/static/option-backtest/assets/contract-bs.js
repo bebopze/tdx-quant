@@ -8,6 +8,7 @@
     if (!O) return;
 
     var RED = '#d92b2b', GREEN = '#0f9e4f', BLUE = '#2f6feb';
+    var MA_COLORS = {ma5: '#ffffff', ma10: '#eab308', ma20: '#ec4899', ma50: '#22c55e'};
 
     function esc(v) {
         return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
@@ -15,38 +16,69 @@
         });
     }
 
-    function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
+    function num(v) {
+        var n = Number(v);
+        return isFinite(n) ? n : null;
+    }
 
-    function fmtPrice(v) { v = num(v); return v == null ? '—' : v.toFixed(4); }
+    function fmtPrice(v) {
+        v = num(v);
+        return v == null ? '—' : v.toFixed(4);
+    }
 
-    function isIndexUnderlying(code) { return /^(IH|IF|IM)/i.test(String(code || '')); }
+    function isIndexUnderlying(code) {
+        return /^(IH|IF|IM)/i.test(String(code || ''));
+    }
 
     function fmtStrike(v, underlyingCode) {
-        v = num(v); if (v == null) return '—';
+        v = num(v);
+        if (v == null) return '—';
         var d = isIndexUnderlying(underlyingCode) ? 0 : 4;
         return v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
     }
 
-    function fmtQty(v) { v = num(v); return v == null ? '—' : Math.round(v).toLocaleString('en-US'); }
+    function fmtQty(v) {
+        v = num(v);
+        return v == null ? '—' : Math.round(v).toLocaleString('en-US');
+    }
 
     function fmtMoney(v, sign) {
-        v = num(v); if (v == null) return '—';
+        v = num(v);
+        if (v == null) return '—';
         var a = Math.abs(v), body;
-        if (a >= 100000000) body = (a / 100000000).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '亿';
-        else if (a >= 10000) body = (a / 10000).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '万';
+        if (a >= 100000000) body = (a / 100000000).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + '亿';
+        else if (a >= 10000) body = (a / 10000).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + '万';
         else body = a.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
         return (sign ? (v > 0 ? '+' : v < 0 ? '-' : '') : (v < 0 ? '-' : '')) + '¥' + body;
     }
 
-    function fmtPct(v, plus) { v = num(v); return v == null ? '—' : (plus && v > 0 ? '+' : '') + v.toFixed(2) + '%'; }
+    function fmtPct(v, plus) {
+        v = num(v);
+        return v == null ? '—' : (plus && v > 0 ? '+' : '') + v.toFixed(2) + '%';
+    }
 
-    function tone(v) { v = num(v); return v == null ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat'; }
+    function tone(v) {
+        v = num(v);
+        return v == null ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+    }
 
-    function shortDate(v) { return String(v || '').slice(5); }
+    function shortDate(v) {
+        return String(v || '').slice(5);
+    }
 
-    function clsForDir(dir) { return dir === 'B' ? 'b' : 's'; }
+    function clsForDir(dir) {
+        return dir === 'B' ? 'b' : 's';
+    }
 
-    function dirName(t) { return Number(t.tradeType) === 2 ? '卖出' : '买入'; }
+    function dirName(t) {
+        return Number(t.tradeType) === 2 ? '卖出' : '买入';
+    }
 
     function badgeHtml(e, solid) {
         return '<span class="cb-badge ' + (e.dir === 'B' ? (solid ? 'b-solid' : 'b') : (solid ? 's-solid' : 's')) + '">' + e.dir + '</span>';
@@ -101,7 +133,9 @@
     /** 买入日以当日收盘标记浮动收益率；卖出事件使用本笔实现收益率。 */
     function attachMarkPct(events, bars) {
         var map = {};
-        (bars || []).forEach(function (b) { map[b.date] = b; });
+        (bars || []).forEach(function (b) {
+            map[b.date] = b;
+        });
         (events || []).forEach(function (e) {
             var b = map[e.tradeDate];
             e.markPct = b && e.qtyAfterCalc > 0 && e.avgAfter > 0
@@ -110,7 +144,9 @@
         return events;
     }
 
-    function eventReturn(e) { return e.dir === 'B' ? e.markPct : e.pnlPct; }
+    function eventReturn(e) {
+        return e.dir === 'B' ? e.markPct : e.pnlPct;
+    }
 
     function eventReturnHtml(e) {
         var r = eventReturn(e);
@@ -120,13 +156,23 @@
     function summarize(events) {
         var ls = events || [];
         var last = ls.length ? ls[ls.length - 1] : null;
-        var buy = ls.filter(function (e) { return e.dir === 'B'; });
-        var sell = ls.filter(function (e) { return e.dir === 'S'; });
+        var buy = ls.filter(function (e) {
+            return e.dir === 'B';
+        });
+        var sell = ls.filter(function (e) {
+            return e.dir === 'S';
+        });
         return {
             buyCount: buy.length, sellCount: sell.length,
-            buyAmount: buy.reduce(function (s, e) { return s + Number(e.amount || 0); }, 0),
-            sellAmount: sell.reduce(function (s, e) { return s + Number(e.amount || 0); }, 0),
-            fee: ls.reduce(function (s, e) { return s + Number(e.fee || 0); }, 0),
+            buyAmount: buy.reduce(function (s, e) {
+                return s + Number(e.amount || 0);
+            }, 0),
+            sellAmount: sell.reduce(function (s, e) {
+                return s + Number(e.amount || 0);
+            }, 0),
+            fee: ls.reduce(function (s, e) {
+                return s + Number(e.fee || 0);
+            }, 0),
             realized: last ? last.realizedAfter : 0,
             finalQty: last ? last.qtyAfterCalc : 0
         };
@@ -152,11 +198,39 @@
 
     function groupByDate(events) {
         var map = {};
-        (events || []).forEach(function (e) { (map[e.tradeDate] || (map[e.tradeDate] = [])).push(e); });
-        return Object.keys(map).sort().map(function (d) { return {date: d, list: map[d]}; });
+        (events || []).forEach(function (e) {
+            (map[e.tradeDate] || (map[e.tradeDate] = [])).push(e);
+        });
+        return Object.keys(map).sort().map(function (d) {
+            return {date: d, list: map[d]};
+        });
     }
 
-    function safeEcharts() { return window.echarts || null; }
+    function safeEcharts() {
+        return window.echarts || null;
+    }
+
+    function maSeries(bars, t) {
+        return [5, 10, 20, 50].map(function (n) {
+            var key = 'ma' + n;
+            var c = MA_COLORS[key];
+            var style = {color: c, width: 1.3};
+            if (n === 5) {
+                // MA5 is white as requested; on the light B theme add a dark halo so it stays visible.
+                var light = (document.documentElement.getAttribute('data-theme') || 'a') === 'b';
+                style.shadowColor = light ? 'rgba(15,23,42,.68)' : 'rgba(0,0,0,.35)';
+                style.shadowBlur = light ? 2.4 : 1.5;
+            }
+            return {
+                id: 'cb' + key.toUpperCase(), name: 'MA' + n, type: 'line', xAxisIndex: 0, yAxisIndex: 0, z: 4,
+                showSymbol: false, connectNulls: false, smooth: false, silent: true,
+                data: bars.map(function (b) {
+                    return b[key] == null ? null : Number(b[key]);
+                }),
+                lineStyle: style, itemStyle: {color: c}, emphasis: {disabled: true}
+            };
+        });
+    }
 
     /**
      * @param el product container
@@ -165,7 +239,10 @@
     function createKline(el, opts) {
         opts = opts || {};
         var ec = safeEcharts();
-        if (!ec) { el.innerHTML = '<div class="cb-empty-state">ECharts 未加载</div>'; return noopChart(); }
+        if (!ec) {
+            el.innerHTML = '<div class="cb-empty-state">ECharts 未加载</div>';
+            return noopChart();
+        }
         var chart = ec.init(el);
         var state = {events: opts.events || [], bars: opts.bars || [], selectedId: opts.selectedId || null};
         var barMap = {}, ro = null;
@@ -174,41 +251,124 @@
             var t = chartTheme();
             var bars = state.bars || [], events = state.events || [];
             barMap = {};
-            bars.forEach(function (b) { barMap[b.date] = b; });
-            var dates = bars.map(function (b) { return b.date; });
-            var buyData = groupByDate(events.filter(function (e) { return e.dir === 'B'; })).map(function (g) {
-                var b = barMap[g.date]; if (!b) return null;
-                return {value: [g.date, Number(b.low) * 0.955], eventIds: g.list.map(function (e) { return e.id; }), count: g.list.length};
-            }).filter(Boolean);
-            var sellData = groupByDate(events.filter(function (e) { return e.dir === 'S'; })).map(function (g) {
-                var b = barMap[g.date]; if (!b) return null;
-                return {value: [g.date, Number(b.high) * 1.045], eventIds: g.list.map(function (e) { return e.id; }), count: g.list.length};
-            }).filter(Boolean);
-            var selected = state.selectedId != null ? events.filter(function (e) { return String(e.id) === String(state.selectedId); })[0] : null;
-            var markLine = selected && barMap[selected.tradeDate] ? [{xAxis: selected.tradeDate}] : [];
-            var candles = bars.map(function (b) { return [Number(b.open), Number(b.close), Number(b.low), Number(b.high)]; });
-            var volumes = bars.map(function (b) {
-                return {value: Number(b.vol), itemStyle: {color: Number(b.close) >= Number(b.open) ? withAlpha(t.up, .46) : withAlpha(t.down, .46)}};
+            bars.forEach(function (b) {
+                barMap[b.date] = b;
             });
+            var dates = bars.map(function (b) {
+                return b.date;
+            });
+            var buyData = groupByDate(events.filter(function (e) {
+                return e.dir === 'B';
+            })).map(function (g) {
+                var b = barMap[g.date];
+                if (!b) return null;
+                return {
+                    value: [g.date, Number(b.low) * 0.955], eventIds: g.list.map(function (e) {
+                        return e.id;
+                    }), count: g.list.length
+                };
+            }).filter(Boolean);
+            var sellData = groupByDate(events.filter(function (e) {
+                return e.dir === 'S';
+            })).map(function (g) {
+                var b = barMap[g.date];
+                if (!b) return null;
+                return {
+                    value: [g.date, Number(b.high) * 1.045], eventIds: g.list.map(function (e) {
+                        return e.id;
+                    }), count: g.list.length
+                };
+            }).filter(Boolean);
+            var selected = state.selectedId != null ? events.filter(function (e) {
+                return String(e.id) === String(state.selectedId);
+            })[0] : null;
+            var markLine = selected && barMap[selected.tradeDate] ? [{xAxis: selected.tradeDate}] : [];
+            var candles = bars.map(function (b) {
+                return [Number(b.open), Number(b.close), Number(b.low), Number(b.high)];
+            });
+            var volumes = bars.map(function (b) {
+                return {
+                    value: Number(b.vol),
+                    itemStyle: {color: Number(b.close) >= Number(b.open) ? withAlpha(t.up, .46) : withAlpha(t.down, .46)}
+                };
+            });
+            // Dense histories (e.g. 80+ bars) need smaller markers; sparse histories keep larger readable markers.
+            var denseMarkers = bars.length >= 70;
+            var markerSize = denseMarkers ? 13 : 18;
+            var markerFont = denseMarkers ? 8.5 : 10;
 
             chart.setOption({
                 animation: false,
                 backgroundColor: 'transparent',
-                textStyle: {fontFamily: '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif', color: t.muted},
+                textStyle: {
+                    fontFamily: '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif',
+                    color: t.muted
+                },
                 grid: [{left: 51, right: 16, top: 18, height: '58%'}, {left: 51, right: 16, top: '72%', height: '16%'}],
                 xAxis: [
-                    {type: 'category', data: dates, gridIndex: 0, boundaryGap: true, axisLine: {lineStyle: {color: t.grid}}, axisTick: {show: false}, axisLabel: {show: false}},
-                    {type: 'category', data: dates, gridIndex: 1, boundaryGap: true, axisLine: {lineStyle: {color: t.grid}}, axisTick: {show: false}, axisLabel: {color: t.axis, fontSize: 9, margin: 8, formatter: function (v) { return shortDate(v); }}}
+                    {
+                        type: 'category',
+                        data: dates,
+                        gridIndex: 0,
+                        boundaryGap: true,
+                        axisLine: {lineStyle: {color: t.grid}},
+                        axisTick: {show: false},
+                        axisLabel: {show: false}
+                    },
+                    {
+                        type: 'category',
+                        data: dates,
+                        gridIndex: 1,
+                        boundaryGap: true,
+                        axisLine: {lineStyle: {color: t.grid}},
+                        axisTick: {show: false},
+                        axisLabel: {
+                            color: t.axis, fontSize: 9, margin: 8, formatter: function (v) {
+                                return shortDate(v);
+                            }
+                        }
+                    }
                 ],
                 yAxis: [
-                    {scale: true, gridIndex: 0, splitNumber: 4, axisLabel: {color: t.axis, fontSize: 9, margin: 8, formatter: function (v) { return Number(v) >= 1 ? Number(v).toFixed(2) : Number(v).toFixed(4); }}, splitLine: {lineStyle: {color: t.grid}}, axisLine: {show: false}},
-                    {scale: true, gridIndex: 1, splitNumber: 2, axisLabel: {color: t.axis, fontSize: 8, formatter: function (v) { return Number(v) >= 10000 ? (Number(v) / 10000).toFixed(0) + '万' : String(v); }}, splitLine: {show: false}, axisLine: {show: false}}
+                    {
+                        scale: true,
+                        gridIndex: 0,
+                        splitNumber: 4,
+                        axisLabel: {
+                            color: t.axis, fontSize: 9, margin: 8, formatter: function (v) {
+                                return Number(v) >= 1 ? Number(v).toFixed(2) : Number(v).toFixed(4);
+                            }
+                        },
+                        splitLine: {lineStyle: {color: t.grid}},
+                        axisLine: {show: false}
+                    },
+                    {
+                        scale: true,
+                        gridIndex: 1,
+                        splitNumber: 2,
+                        axisLabel: {
+                            color: t.axis, fontSize: 8, formatter: function (v) {
+                                return Number(v) >= 10000 ? (Number(v) / 10000).toFixed(0) + '万' : String(v);
+                            }
+                        },
+                        splitLine: {show: false},
+                        axisLine: {show: false}
+                    }
                 ],
                 dataZoom: [{type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100}],
                 tooltip: {
-                    trigger: 'axis', confine: true, backgroundColor: t.tooltipBg, borderColor: t.tooltipBorder, borderWidth: 1,
-                    padding: [9, 11], textStyle: {color: t.tooltipText, fontSize: 11},
-                    axisPointer: {type: 'cross', crossStyle: {color: t.axis, type: 'dashed'}, lineStyle: {color: t.axis, type: 'dashed'}},
+                    trigger: 'axis',
+                    confine: true,
+                    backgroundColor: t.tooltipBg,
+                    borderColor: t.tooltipBorder,
+                    borderWidth: 1,
+                    padding: [9, 11],
+                    textStyle: {color: t.tooltipText, fontSize: 11},
+                    axisPointer: {
+                        type: 'cross',
+                        crossStyle: {color: t.axis, type: 'dashed'},
+                        lineStyle: {color: t.axis, type: 'dashed'}
+                    },
                     extraCssText: 'border-radius:8px;box-shadow:0 9px 28px rgba(0,0,0,.22);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;',
                     formatter: function (params) {
                         var date = params && params.length ? params[0].axisValue : null;
@@ -216,7 +376,17 @@
                         if (!b) return '';
                         var h = '<div style="font-weight:700;font-family:ui-monospace,monospace;margin-bottom:4px">' + esc(date) + '</div>';
                         h += '<div style="font-size:10px;line-height:1.7;opacity:.82">开 ' + fmtPrice(b.open) + '　高 ' + fmtPrice(b.high) + '<br>低 ' + fmtPrice(b.low) + '　收 <b>' + fmtPrice(b.close) + '</b>　量 ' + fmtQty(b.vol) + '</div>';
-                        var list = groupByDate(events).filter(function (g) { return g.date === date; })[0];
+                        var maHtml = '';
+                        [5, 10, 20, 50].forEach(function (n) {
+                            var v = b['ma' + n];
+                            if (v == null) return;
+                            var c = MA_COLORS['ma' + n];
+                            maHtml += '<span style="color:' + c + ';margin-right:7px">MA' + n + ' ' + Number(v).toFixed(4) + '</span>';
+                        });
+                        if (maHtml) h += '<div style="font-size:10px;line-height:1.7">' + maHtml + '</div>';
+                        var list = groupByDate(events).filter(function (g) {
+                            return g.date === date;
+                        })[0];
                         if (list) {
                             h += '<div style="height:1px;opacity:.25;background:currentColor;margin:6px 0 5px"></div>';
                             list.list.forEach(function (e) {
@@ -227,16 +397,90 @@
                     }
                 },
                 series: [
-                    {id: 'cbKline', name: 'K线', type: 'candlestick', data: candles, xAxisIndex: 0, yAxisIndex: 0, barMaxWidth: 9,
+                    {
+                        id: 'cbKline',
+                        name: 'K线',
+                        type: 'candlestick',
+                        data: candles,
+                        xAxisIndex: 0,
+                        yAxisIndex: 0,
+                        barMaxWidth: 9,
                         itemStyle: {color: t.up, color0: t.down, borderColor: t.up, borderColor0: t.down},
-                        markLine: {symbol: ['none', 'none'], silent: true, animation: false, label: {show: false}, lineStyle: {color: BLUE, type: 'dashed', width: 1.5}, data: markLine}},
-                    {id: 'cbVolume', name: '成交量', type: 'bar', data: volumes, xAxisIndex: 1, yAxisIndex: 1, barMaxWidth: 10},
-                    {id: 'cbBuy', name: 'B 买入', type: 'scatter', data: buyData, xAxisIndex: 0, yAxisIndex: 0, z: 10, symbol: 'circle', symbolSize: 23,
-                        itemStyle: {color: t.up, borderColor: t.tooltipBg, borderWidth: 1.5, shadowBlur: 5, shadowColor: withAlpha(t.up, .25)},
-                        label: {show: true, color: '#fff', fontSize: 11, fontWeight: 800, fontFamily: 'ui-monospace,monospace', formatter: function (p) { return 'B' + (p.data.count > 1 ? p.data.count : ''); }}},
-                    {id: 'cbSell', name: 'S 卖出', type: 'scatter', data: sellData, xAxisIndex: 0, yAxisIndex: 0, z: 10, symbol: 'circle', symbolSize: 23,
-                        itemStyle: {color: t.down, borderColor: t.tooltipBg, borderWidth: 1.5, shadowBlur: 5, shadowColor: withAlpha(t.down, .25)},
-                        label: {show: true, color: '#fff', fontSize: 11, fontWeight: 800, fontFamily: 'ui-monospace,monospace', formatter: function (p) { return 'S' + (p.data.count > 1 ? p.data.count : ''); }}}
+                        markLine: {
+                            symbol: ['none', 'none'],
+                            silent: true,
+                            animation: false,
+                            label: {show: false},
+                            lineStyle: {color: BLUE, type: 'dashed', width: 1.5},
+                            data: markLine
+                        }
+                    },
+                    {
+                        id: 'cbVolume',
+                        name: '成交量',
+                        type: 'bar',
+                        data: volumes,
+                        xAxisIndex: 1,
+                        yAxisIndex: 1,
+                        barMaxWidth: 10
+                    },
+                    ...maSeries(bars, t),
+                    {
+                        id: 'cbBuy',
+                        name: 'B 买入',
+                        type: 'scatter',
+                        data: buyData,
+                        xAxisIndex: 0,
+                        yAxisIndex: 0,
+                        z: 10,
+                        symbol: 'circle',
+                        symbolSize: markerSize,
+                        itemStyle: {
+                            color: t.up,
+                            borderColor: t.tooltipBg,
+                            borderWidth: 1.1,
+                            shadowBlur: denseMarkers ? 2.5 : 4,
+                            shadowColor: withAlpha(t.up, .25)
+                        },
+                        label: {
+                            show: true,
+                            color: '#fff',
+                            fontSize: markerFont,
+                            fontWeight: 800,
+                            fontFamily: 'ui-monospace,monospace',
+                            formatter: function (p) {
+                                return 'B' + (p.data.count > 1 ? p.data.count : '');
+                            }
+                        }
+                    },
+                    {
+                        id: 'cbSell',
+                        name: 'S 卖出',
+                        type: 'scatter',
+                        data: sellData,
+                        xAxisIndex: 0,
+                        yAxisIndex: 0,
+                        z: 10,
+                        symbol: 'circle',
+                        symbolSize: markerSize,
+                        itemStyle: {
+                            color: t.down,
+                            borderColor: t.tooltipBg,
+                            borderWidth: 1.1,
+                            shadowBlur: denseMarkers ? 2.5 : 4,
+                            shadowColor: withAlpha(t.down, .25)
+                        },
+                        label: {
+                            show: true,
+                            color: '#fff',
+                            fontSize: markerFont,
+                            fontWeight: 800,
+                            fontFamily: 'ui-monospace,monospace',
+                            formatter: function (p) {
+                                return 'S' + (p.data.count > 1 ? p.data.count : '');
+                            }
+                        }
+                    }
                 ]
             }, true);
         }
@@ -249,13 +493,29 @@
         chart.on('click', 'series', function (p) {
             if (p && p.componentType === 'series' && p.seriesType === 'candlestick' && opts.onDateSelect) opts.onDateSelect(p.name);
         });
-        window.addEventListener('resize', function () { clearTimeout(ro); ro = setTimeout(function () { chart.resize(); }, 120); });
+        window.addEventListener('resize', function () {
+            clearTimeout(ro);
+            ro = setTimeout(function () {
+                chart.resize();
+            }, 120);
+        });
         if (window.ResizeObserver) {
-            var roObs = new ResizeObserver(function () { try { chart.resize(); } catch (e) {} });
+            var roObs = new ResizeObserver(function () {
+                try {
+                    chart.resize();
+                } catch (e) {
+                }
+            });
             roObs.observe(el);
         }
         var disposed = false;
-        function onTheme() { if (disposed) return; paint(); chart.resize(); }
+
+        function onTheme() {
+            if (disposed) return;
+            paint();
+            chart.resize();
+        }
+
         window.addEventListener('obt-theme', onTheme);
         paint();
         return {
@@ -266,9 +526,24 @@
                 state.selectedId = selectedId === undefined ? state.selectedId : selectedId;
                 paint();
             },
-            select: function (id) { state.selectedId = id; paint(); },
-            resize: function () { try { chart.resize(); } catch (e) {} },
-            dispose: function () { disposed = true; window.removeEventListener('obt-theme', onTheme); try { chart.dispose(); } catch (e) {} }
+            select: function (id) {
+                state.selectedId = id;
+                paint();
+            },
+            resize: function () {
+                try {
+                    chart.resize();
+                } catch (e) {
+                }
+            },
+            dispose: function () {
+                disposed = true;
+                window.removeEventListener('obt-theme', onTheme);
+                try {
+                    chart.dispose();
+                } catch (e) {
+                }
+            }
         };
     }
 
@@ -276,9 +551,9 @@
         hex = String(hex || '').trim();
         if (hex.charAt(0) === '#') {
             var h = hex.slice(1);
-            if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+            if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
             if (h.length === 6) {
-                var r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+                var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
                 return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
             }
         }
@@ -286,7 +561,13 @@
     }
 
     function noopChart() {
-        return {chart: null, update: function () {}, select: function () {}, resize: function () {}, dispose: function () {}};
+        return {
+            chart: null, update: function () {
+            }, select: function () {
+            }, resize: function () {
+            }, dispose: function () {
+            }
+        };
     }
 
     /* ---------------------------------------------------------------------------------------------
@@ -310,9 +591,27 @@
         return (kline && kline.klineList ? kline.klineList : []).map(function (b) {
             return Object.assign({}, b, {
                 date: String(b.date || '').slice(0, 10),
-                open: Number(b.open), high: Number(b.high), low: Number(b.low), close: Number(b.close), vol: Number(b.vol)
+                open: Number(b.open),
+                high: Number(b.high),
+                low: Number(b.low),
+                close: Number(b.close),
+                vol: Number(b.vol)
             });
-        }).filter(function (b) { return b.date && isFinite(b.close); });
+        }).filter(function (b) {
+            return b.date && isFinite(b.close);
+        });
+    }
+
+    function attachMovingAverages(bars) {
+        [5, 10, 20, 50].forEach(function (n) {
+            var sum = 0;
+            for (var i = 0; i < bars.length; i++) {
+                sum += Number(bars[i].close);
+                if (i >= n) sum -= Number(bars[i - n].close);
+                bars[i]['ma' + n] = i >= n - 1 ? sum / n : null;
+            }
+        });
+        return bars;
     }
 
     async function loadContract(taskId, optionCode) {
@@ -323,7 +622,7 @@
             O.api('/api/option/backtest/' + taskId)
         ]);
         var kline = results[0] || {};
-        var bars = normalizeBars(kline);
+        var bars = attachMovingAverages(normalizeBars(kline));
         var events = attachMarkPct(buildEvents(results[1].list || [], kline.multiplier), bars);
         return {
             task: results[2] || {},
@@ -358,7 +657,8 @@
 
     function reviewUrl(taskId, code, eventId) {
         var p = new URLSearchParams();
-        p.set('taskId', taskId); p.set('code', code);
+        p.set('taskId', taskId);
+        p.set('code', code);
         if (eventId != null && eventId !== '') p.set('event', eventId);
         p.set('theme', themeParam());
         return 'contract-review.html?' + p.toString();
@@ -387,7 +687,7 @@
         <div id="cbChartBlock">
           <div class="cb-summary" id="cbSummary"></div>
           <div class="cb-chart-toolbar">
-            <div class="cb-legend"><span><i class="cb-dot b">B</i>买入</span><span><i class="cb-dot s">S</i>卖出</span><span><i class="cb-bar"></i>成交量</span></div>
+            <div class="cb-legend"><span><i class="cb-dot b">B</i>买入</span><span><i class="cb-dot s">S</i>卖出</span><span><i class="cb-bar"></i>成交量</span><span><i class="cb-ma-line ma5"></i>MA5</span><span><i class="cb-ma-line ma10"></i>MA10</span><span><i class="cb-ma-line ma20"></i>MA20</span><span><i class="cb-ma-line ma50"></i>MA50</span></div>
             <div class="cb-tag-row"><button type="button" class="cb-chip on" data-cb-days="0">全部</button><button type="button" class="cb-chip" data-cb-days="50">近50日</button><button type="button" class="cb-chip" data-cb-days="20">近20日</button></div>
           </div>
           <div id="cbChart" class="cb-chart"></div>
@@ -421,15 +721,23 @@
         };
         root.addEventListener('click', onDetailRootClick);
         document.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape' && root.classList.contains('open')) { closeDetailDrawer(); return; }
+            if (ev.key === 'Escape' && root.classList.contains('open')) {
+                closeDetailDrawer();
+                return;
+            }
             if (!root.classList.contains('open')) return;
             if (document.getElementById('cbReviewRoot').contains(ev.target) && ev.key === 'Tab') {
                 // small focus trap: keep keyboard focus inside drawer
                 var focusables = root.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])');
                 if (!focusables.length) return;
                 var first = focusables[0], last = focusables[focusables.length - 1];
-                if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
-                else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+                if (ev.shiftKey && document.activeElement === first) {
+                    ev.preventDefault();
+                    last.focus();
+                } else if (!ev.shiftKey && document.activeElement === last) {
+                    ev.preventDefault();
+                    first.focus();
+                }
             }
         });
         return drawerCtx;
@@ -481,9 +789,9 @@
 
     function detailSummaryHtml(s) {
         return '<div class="cb-mini"><span>已实现盈亏</span><b class="' + tone(s.realized) + '">' + fmtMoney(s.realized, true) + '</b></div>'
-             + '<div class="cb-mini"><span>买入总额</span><b>' + fmtMoney(s.buyAmount) + '</b></div>'
-             + '<div class="cb-mini"><span>卖出总额</span><b>' + fmtMoney(s.sellAmount) + '</b></div>'
-             + '<div class="cb-mini"><span>交易费用</span><b>' + fmtMoney(s.fee) + '</b></div>';
+            + '<div class="cb-mini"><span>买入总额</span><b>' + fmtMoney(s.buyAmount) + '</b></div>'
+            + '<div class="cb-mini"><span>卖出总额</span><b>' + fmtMoney(s.sellAmount) + '</b></div>'
+            + '<div class="cb-mini"><span>交易费用</span><b>' + fmtMoney(s.fee) + '</b></div>';
     }
 
     function detailRowsHtml(list, selectedId) {
@@ -501,16 +809,26 @@
 
     function detailTableEvents(state) {
         var ls = state.events.slice().reverse();
-        if (state.filter !== 'ALL') ls = ls.filter(function (e) { return e.dir === state.filter; });
+        if (state.filter !== 'ALL') ls = ls.filter(function (e) {
+            return e.dir === state.filter;
+        });
         return ls;
     }
 
-    function detailBars(state) { return state.days ? state.bars.slice(-state.days) : state.bars; }
+    function detailBars(state) {
+        return state.days ? state.bars.slice(-state.days) : state.bars;
+    }
 
     function detailChartEvents(state) {
-        var dates = detailBars(state).map(function (b) { return b.date; });
-        var ls = state.events.filter(function (e) { return dates.indexOf(e.tradeDate) >= 0; });
-        if (state.filter !== 'ALL') ls = ls.filter(function (e) { return e.dir === state.filter; });
+        var dates = detailBars(state).map(function (b) {
+            return b.date;
+        });
+        var ls = state.events.filter(function (e) {
+            return dates.indexOf(e.tradeDate) >= 0;
+        });
+        if (state.filter !== 'ALL') ls = ls.filter(function (e) {
+            return e.dir === state.filter;
+        });
         return ls;
     }
 
@@ -518,7 +836,9 @@
         if (!drawerCtx || !drawerCtx.state) return;
         var st = drawerCtx.state;
         var ls = detailTableEvents(st);
-        if (!ls.some(function (e) { return String(e.id) === String(st.selectedId); })) {
+        if (!ls.some(function (e) {
+            return String(e.id) === String(st.selectedId);
+        })) {
             st.selectedId = ls.length ? String(ls[0].id) : null;
         }
         drawerCtx.body.innerHTML = detailRowsHtml(ls, st.selectedId);
@@ -532,7 +852,9 @@
             if (b.getAttribute('data-cb-filter') === 'B') b.textContent = '买入 ' + s.buyCount;
             if (b.getAttribute('data-cb-filter') === 'S') b.textContent = '卖出 ' + s.sellCount;
         });
-        document.querySelectorAll('#cbReviewRoot [data-cb-days]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-cb-days')) === Number(st.days)); });
+        document.querySelectorAll('#cbReviewRoot [data-cb-days]').forEach(function (b) {
+            b.classList.toggle('on', Number(b.getAttribute('data-cb-days')) === Number(st.days));
+        });
         var deep = document.getElementById('cbDeepLink');
         if (deep) deep.href = reviewUrl(st.task.id, st.optionCode, st.selectedId);
         if (drawerCtx.chart) drawerCtx.chart.update(detailChartEvents(st), detailBars(st), st.selectedId);
@@ -572,16 +894,22 @@
             if (!ctx.chart) {
                 ctx.chart = createKline(document.getElementById('cbChart'), {
                     events: detailChartEvents(st), bars: detailBars(st), selectedId: st.selectedId,
-                    onSelect: function (id) { selectDetailEvent(id); },
+                    onSelect: function (id) {
+                        selectDetailEvent(id);
+                    },
                     onDateSelect: function (date) {
-                        var found = st.events.filter(function (e) { return e.tradeDate === date; })[0];
+                        var found = st.events.filter(function (e) {
+                            return e.tradeDate === date;
+                        })[0];
                         if (found) selectDetailEvent(found.id);
                     }
                 });
             }
             ctx.root.classList.toggle('cb-ledger-mode', false);
             paintDetail();
-            setTimeout(function () { ctx.chart && ctx.chart.resize(); }, 60);
+            setTimeout(function () {
+                ctx.chart && ctx.chart.resize();
+            }, 60);
         } catch (e) {
             if (seq !== ctx.seq) return;
             showDetailState('error', e && e.message ? e.message : String(e));
@@ -595,13 +923,20 @@
         drawerCtx.root.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('cb-no-scroll');
         var lf = drawerCtx.lastFocus;
-        if (lf && typeof lf.focus === 'function') { try { lf.focus(); } catch (e) {} }
+        if (lf && typeof lf.focus === 'function') {
+            try {
+                lf.focus();
+            } catch (e) {
+            }
+        }
     }
 
     function selectDetailEvent(id) {
         if (!drawerCtx || !drawerCtx.state) return;
         var st = drawerCtx.state;
-        var ev = st.events.filter(function (e) { return String(e.id) === String(id); })[0];
+        var ev = st.events.filter(function (e) {
+            return String(e.id) === String(id);
+        })[0];
         if (!ev) return;
         st.selectedId = String(ev.id);
         if (st.filter !== 'ALL' && ev.dir !== st.filter) st.filter = 'ALL';
@@ -610,7 +945,10 @@
 
     function onDetailRootClick(ev) {
         if (!drawerCtx) return;
-        if (ev.target.closest('[data-cb-close]')) { closeDetailDrawer(); return; }
+        if (ev.target.closest('[data-cb-close]')) {
+            closeDetailDrawer();
+            return;
+        }
         if (ev.target.closest('[data-cb-retry]')) {
             if (!drawerCtx.lastTaskId || !drawerCtx.lastOptionCode) return;
             openDetailDrawer(drawerCtx.lastTaskId, drawerCtx.lastOptionCode, drawerCtx.lastFocus);
@@ -620,21 +958,34 @@
         if (tab && drawerCtx.state) {
             drawerCtx.state.tab = tab.getAttribute('data-cb-tab');
             drawerCtx.root.classList.toggle('cb-ledger-mode', drawerCtx.state.tab === 'ledger');
-            document.querySelectorAll('#cbReviewRoot [data-cb-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cb-tab') === drawerCtx.state.tab); });
-            if (drawerCtx.state.tab === 'chart') setTimeout(function () { drawerCtx.chart && drawerCtx.chart.resize(); }, 40);
+            document.querySelectorAll('#cbReviewRoot [data-cb-tab]').forEach(function (b) {
+                b.classList.toggle('on', b.getAttribute('data-cb-tab') === drawerCtx.state.tab);
+            });
+            if (drawerCtx.state.tab === 'chart') setTimeout(function () {
+                drawerCtx.chart && drawerCtx.chart.resize();
+            }, 40);
             return;
         }
         var flt = ev.target.closest('[data-cb-filter]');
         if (flt && drawerCtx.state) {
-            drawerCtx.state.filter = flt.getAttribute('data-cb-filter'); paintDetail(); return;
+            drawerCtx.state.filter = flt.getAttribute('data-cb-filter');
+            paintDetail();
+            return;
         }
         var days = ev.target.closest('[data-cb-days]');
         if (days && drawerCtx.state) {
-            drawerCtx.state.days = Number(days.getAttribute('data-cb-days')); paintDetail();
-            setTimeout(function () { drawerCtx.chart && drawerCtx.chart.resize(); }, 30); return;
+            drawerCtx.state.days = Number(days.getAttribute('data-cb-days'));
+            paintDetail();
+            setTimeout(function () {
+                drawerCtx.chart && drawerCtx.chart.resize();
+            }, 30);
+            return;
         }
         var row = ev.target.closest('#cbBody tr[data-event-id]');
-        if (row && drawerCtx.state) { selectDetailEvent(row.getAttribute('data-event-id')); return; }
+        if (row && drawerCtx.state) {
+            selectDetailEvent(row.getAttribute('data-event-id'));
+            return;
+        }
     }
 
     /* ---------------------------------------------------------------------------------------------
@@ -689,7 +1040,9 @@
         var error = document.getElementById('crError');
         var workspace = document.getElementById('crWorkspace');
         if (!taskId || !optionCode) {
-            loading.hidden = true; workspace.hidden = true; error.hidden = false;
+            loading.hidden = true;
+            workspace.hidden = true;
+            error.hidden = false;
             error.innerHTML = '<div class="cb-empty-state"><b>缺少复盘参数</b><span>请从回测详情的「深度复盘」入口打开。</span><a class="cb-btn" href="/option-backtest/list.html">返回任务列表</a></div>';
             return;
         }
@@ -699,20 +1052,28 @@
             if (back) back.href = detailUrl(taskId);
             document.getElementById('crTaskNo').textContent = task.taskNo || ('#' + taskId);
             document.getElementById('crBack').href = detailUrl(taskId);
-        }).catch(function () {});
+        }).catch(function () {
+        });
 
         function showError(msg) {
-            loading.hidden = true; workspace.hidden = true; error.hidden = false;
+            loading.hidden = true;
+            workspace.hidden = true;
+            error.hidden = false;
             error.innerHTML = '<div class="cb-empty-state"><b>无法加载合约复盘</b><span>' + esc(msg || '请稍后重试') + '</span><a class="cb-btn cb-btn-primary" href="' + detailUrl(taskId) + '">返回回测详情</a></div>';
         }
 
         loadContract(taskId, optionCode).then(function (ctx) {
-            if (!ctx.bars.length) { showError('未获取到该合约的 K 线数据'); return; }
+            if (!ctx.bars.length) {
+                showError('未获取到该合约的 K 线数据');
+                return;
+            }
             var st = {
                 task: ctx.task, kline: ctx.kline, optionCode: optionCode, bars: ctx.bars, events: ctx.events,
                 summary: ctx.summary, filter: 'ALL', days: 0, selectedId: null
             };
-            var match = initialEvent ? ctx.events.filter(function (e) { return String(e.id) === String(initialEvent); })[0] : null;
+            var match = initialEvent ? ctx.events.filter(function (e) {
+                return String(e.id) === String(initialEvent);
+            })[0] : null;
             st.selectedId = String(match ? match.id : (ctx.events.length ? ctx.events[ctx.events.length - 1].id : ''));
 
             var k = ctx.kline;
@@ -730,9 +1091,13 @@
 
             var chart = createKline(document.getElementById('crChart'), {
                 events: reviewChartEvents(st), bars: reviewBars(st), selectedId: st.selectedId,
-                onSelect: function (id) { selectReviewEvent(id); },
+                onSelect: function (id) {
+                    selectReviewEvent(id);
+                },
                 onDateSelect: function (date) {
-                    var ev = st.events.filter(function (e) { return e.tradeDate === date; })[0];
+                    var ev = st.events.filter(function (e) {
+                        return e.tradeDate === date;
+                    })[0];
                     if (ev) selectReviewEvent(ev.id);
                 }
             });
@@ -740,75 +1105,115 @@
 
             function leftList() {
                 var ls = st.events.slice().reverse();
-                if (st.filter !== 'ALL') ls = ls.filter(function (e) { return e.dir === st.filter; });
+                if (st.filter !== 'ALL') ls = ls.filter(function (e) {
+                    return e.dir === st.filter;
+                });
                 return ls;
             }
+
             function paint() {
                 var ls = leftList();
-                if (!ls.some(function (e) { return String(e.id) === String(st.selectedId); })) {
+                if (!ls.some(function (e) {
+                    return String(e.id) === String(st.selectedId);
+                })) {
                     st.selectedId = ls.length ? String(ls[0].id) : '';
                 }
                 document.getElementById('crCount').textContent = ls.length + ' 笔';
-                document.getElementById('crEvents').innerHTML = ls.length ? ls.map(function (e) { return reviewRowHtml(e, st.selectedId); }).join('')
+                document.getElementById('crEvents').innerHTML = ls.length ? ls.map(function (e) {
+                        return reviewRowHtml(e, st.selectedId);
+                    }).join('')
                     : '<div class="cb-empty-state">当前筛选无 B/S 事件</div>';
-                var sel = st.events.filter(function (e) { return String(e.id) === String(st.selectedId); })[0] || null;
+                var sel = st.events.filter(function (e) {
+                    return String(e.id) === String(st.selectedId);
+                })[0] || null;
                 document.getElementById('crRight').innerHTML = reviewDetailHtml(sel);
                 document.getElementById('crSummary').innerHTML = reviewSummaryHtml(st.summary);
                 document.getElementById('crFilters').innerHTML =
                     '<button type="button" class="cb-chip ' + (st.filter === 'ALL' ? 'on' : '') + '" data-cr-filter="ALL">全部 ' + st.events.length + '</button>' +
                     '<button type="button" class="cb-chip ' + (st.filter === 'B' ? 'on' : '') + '" data-cr-filter="B">买入 ' + st.summary.buyCount + '</button>' +
                     '<button type="button" class="cb-chip ' + (st.filter === 'S' ? 'on' : '') + '" data-cr-filter="S">卖出 ' + st.summary.sellCount + '</button>';
-                document.querySelectorAll('[data-cr-days]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-cr-days')) === Number(st.days)); });
+                document.querySelectorAll('[data-cr-days]').forEach(function (b) {
+                    b.classList.toggle('on', Number(b.getAttribute('data-cr-days')) === Number(st.days));
+                });
                 chart.update(reviewChartEvents(st), reviewBars(st), st.selectedId);
                 var u = new URL(location.href);
                 if (st.selectedId) u.searchParams.set('event', st.selectedId); else u.searchParams.delete('event');
-                try { history.replaceState(null, '', u); } catch (e) {}
+                try {
+                    history.replaceState(null, '', u);
+                } catch (e) {
+                }
             }
+
             window.__reviewPaint = paint;
             window.__reviewState = st;
 
-            loading.hidden = true; error.hidden = true; workspace.hidden = false;
+            loading.hidden = true;
+            error.hidden = true;
+            workspace.hidden = false;
             paint();
 
             document.getElementById('crEvents').addEventListener('click', function (ev) {
-                var row = ev.target.closest('.cb-event-row'); if (row) selectReviewEvent(row.getAttribute('data-event-id'));
+                var row = ev.target.closest('.cb-event-row');
+                if (row) selectReviewEvent(row.getAttribute('data-event-id'));
             });
             document.getElementById('crFilters').addEventListener('click', function (ev) {
-                var b = ev.target.closest('[data-cr-filter]'); if (!b) return;
-                st.filter = b.getAttribute('data-cr-filter'); paint();
+                var b = ev.target.closest('[data-cr-filter]');
+                if (!b) return;
+                st.filter = b.getAttribute('data-cr-filter');
+                paint();
             });
             document.querySelectorAll('[data-cr-days]').forEach(function (b) {
                 b.addEventListener('click', function () {
-                    st.days = Number(b.getAttribute('data-cr-days')); paint();
-                    setTimeout(function () { chart.resize(); }, 25);
+                    st.days = Number(b.getAttribute('data-cr-days'));
+                    paint();
+                    setTimeout(function () {
+                        chart.resize();
+                    }, 25);
                 });
             });
             document.addEventListener('keydown', function (ev) {
                 if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
                 if (ev.target && /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
-                var ls = leftList(); if (!ls.length) return;
-                var idx = ls.findIndex(function (e) { return String(e.id) === String(st.selectedId); });
+                var ls = leftList();
+                if (!ls.length) return;
+                var idx = ls.findIndex(function (e) {
+                    return String(e.id) === String(st.selectedId);
+                });
                 if (idx < 0) idx = 0;
                 idx = Math.max(0, Math.min(ls.length - 1, idx + (ev.key === 'ArrowDown' ? 1 : -1)));
-                ev.preventDefault(); selectReviewEvent(ls[idx].id);
+                ev.preventDefault();
+                selectReviewEvent(ls[idx].id);
             });
+
             function selectReviewEvent(id) {
-                var ev = st.events.filter(function (e) { return String(e.id) === String(id); })[0];
+                var ev = st.events.filter(function (e) {
+                    return String(e.id) === String(id);
+                })[0];
                 if (!ev) return;
                 st.selectedId = String(ev.id);
                 if (st.filter !== 'ALL' && ev.dir !== st.filter) st.filter = 'ALL';
                 paint();
             }
+
             // Expose selection helper for chart callbacks, which are defined before this function declaration.
         }).catch(function (e) {
             showError(e && e.message ? e.message : String(e));
         });
 
-        function reviewBars(state) { return state.days ? state.bars.slice(-state.days) : state.bars; }
+        function reviewBars(state) {
+            return state.days ? state.bars.slice(-state.days) : state.bars;
+        }
+
         function reviewChartEvents(state) {
-            var dates = reviewBars(state).map(function (b) { return b.date; });
-            var ls = state.events.filter(function (e) { return dates.indexOf(e.tradeDate) >= 0; });
-            if (state.filter !== 'ALL') ls = ls.filter(function (e) { return e.dir === state.filter; });
+            var dates = reviewBars(state).map(function (b) {
+                return b.date;
+            });
+            var ls = state.events.filter(function (e) {
+                return dates.indexOf(e.tradeDate) >= 0;
+            });
+            if (state.filter !== 'ALL') ls = ls.filter(function (e) {
+                return e.dir === state.filter;
+            });
             return ls;
         }
     }

@@ -1217,3 +1217,30 @@ body.cb-review-page {
 .strike-link, .strike-link:hover {
     border-bottom: 0;
 }
+
+/* moving-average legend */
+.cb-legend .cb-ma-line {
+    display: inline-block;
+    width: 15px;
+    height: 0;
+    margin-right: 4px;
+    vertical-align: middle;
+    border-top: 2px solid currentColor;
+}
+
+.cb-legend .cb-ma-line.ma5 {
+    color: #ffffff;
+    filter: drop-shadow(0 0 1px rgba(15, 23, 42, .75));
+}
+
+.cb-legend .cb-ma-line.ma10 {
+    color: #eab308;
+}
+
+.cb-legend .cb-ma-line.ma20 {
+    color: #ec4899;
+}
+
+.cb-legend .cb-ma-line.ma50 {
+    color: #22c55e;
+}
