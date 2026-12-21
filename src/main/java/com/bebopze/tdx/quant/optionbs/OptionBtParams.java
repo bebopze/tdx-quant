@@ -43,7 +43,8 @@ public class OptionBtParams {
      */
     private String monthMode = "NEAREST";
     /**
-     * ITM1,ATM,OTM1,OTM2,OTM3
+     * 可选：ITM5,ITM4,ITM3,ITM2,ITM1,ATM,OTM1,OTM2,OTM3,OTM4,OTM5
+     * 默认勾选：ITM1,ATM,OTM1,OTM2,OTM3
      */
     private List<String> strikes = new ArrayList<>(List.of("ITM1", "ATM", "OTM1", "OTM2", "OTM3"));
     /**

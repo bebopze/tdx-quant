@@ -957,14 +957,7 @@ public class OptionBtEngine {
                 if (strikes.isEmpty()) continue;
                 int atm = atmIndex(strikes, spot);
                 for (String tag : p.getStrikes()) {
-                    int off = switch (tag) {
-                        case "ITM1" -> -1;
-                        case "ATM" -> 0;
-                        case "OTM1" -> 1;
-                        case "OTM2" -> 2;
-                        case "OTM3" -> 3;
-                        default -> 0;
-                    };
+                    int off = strikeOffset(tag);
                     int idx = "C".equals(side) ? atm + off : atm - off;
                     if (idx < 0 || idx >= strikes.size()) continue;
                     double k = strikes.get(idx);
@@ -996,6 +989,27 @@ public class OptionBtEngine {
             }
         }
         return chosen;
+    }
+
+    /**
+     * 行权价档位相对 ATM 的档位偏移：
+     * 实值1~5 -> -1~-5，平值 -> 0，虚值1~5 -> 1~5
+     */
+    static int strikeOffset(String tag) {
+        return switch (tag) {
+            case "ITM5" -> -5;
+            case "ITM4" -> -4;
+            case "ITM3" -> -3;
+            case "ITM2" -> -2;
+            case "ITM1" -> -1;
+            case "ATM" -> 0;
+            case "OTM1" -> 1;
+            case "OTM2" -> 2;
+            case "OTM3" -> 3;
+            case "OTM4" -> 4;
+            case "OTM5" -> 5;
+            default -> 0;
+        };
     }
 
     private int atmIndex(List<Double> strikes, double spot) {

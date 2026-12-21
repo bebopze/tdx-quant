@@ -94,7 +94,7 @@
             <div class="page-head">
                 <div>
                     <h1>新建 <em>期权 BS 回测</em></h1>
-                    <div class="sub">大盘中期顶底信号 → ETF / 指数期权 · 五档行权价 × 三档月份 · 默认本金
+                    <div class="sub">大盘中期顶底信号 → ETF / 指数期权 · 11 档行权价（默认勾选 5 档） × 三档月份 · 默认本金
                         <b>¥1,000,000</b></div>
                 </div>
                 <div class="head-actions">
@@ -129,11 +129,11 @@
 
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">02</span>
-                            <h3>回测区间与本金</h3><span class="hint">默认 2017-01-01 至今</span></div>
+                            <h3>回测区间与本金</h3><span class="hint">默认 2019-12-23 至今</span></div>
                         <div class="sec-body">
                             <div class="grid-3">
                                 <div class="field"><label>开始日期 <span class="req">*</span></label><input
-                                        id="startDate" type="date" value="2017-01-01">
+                                        id="startDate" type="date" value="2019-12-23">
                                     <div class="err">开始日期不能晚于结束日期</div>
                                 </div>
                                 <div class="field"><label>结束日期 <span class="req">*</span></label><input id="endDate"
@@ -224,8 +224,16 @@
                                     <div class="help">按实际挂牌顺序取前 3 个，缺失自动顺延。</div>
                                 </div>
                             </div>
-                            <div class="field" style="margin-top:12px"><label>行权价档位（5 档）</label>
+                            <div class="field" style="margin-top:12px"><label>行权价档位（11 档）</label>
                                 <div class="strikes" id="strikes">
+                                    <span class="stk" data-k="ITM5"><span
+                                            class="box"></span>实值5 <em>ITM5</em></span>
+                                    <span class="stk" data-k="ITM4"><span
+                                            class="box"></span>实值4 <em>ITM4</em></span>
+                                    <span class="stk" data-k="ITM3"><span
+                                            class="box"></span>实值3 <em>ITM3</em></span>
+                                    <span class="stk" data-k="ITM2"><span
+                                            class="box"></span>实值2 <em>ITM2</em></span>
                                     <span class="stk on" data-k="ITM1"><span
                                             class="box">✓</span>实值1 <em>ITM1</em></span>
                                     <span class="stk on" data-k="ATM"><span class="box">✓</span>平值 <em>ATM</em></span>
@@ -235,6 +243,10 @@
                                             class="box">✓</span>虚值2 <em>OTM2</em></span>
                                     <span class="stk on" data-k="OTM3"><span
                                             class="box">✓</span>虚值3 <em>OTM3</em></span>
+                                    <span class="stk" data-k="OTM4"><span
+                                            class="box"></span>虚值4 <em>OTM4</em></span>
+                                    <span class="stk" data-k="OTM5"><span
+                                            class="box"></span>虚值5 <em>OTM5</em></span>
                                 </div>
                                 <div class="help">以信号日标的收盘价定档；档位不足在同月内等比再分配。</div>
                             </div>
