@@ -469,7 +469,7 @@ CREATE TABLE `obt_task`
     `underlying_codes`   varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '期权标的代码（逗号分隔）',
     `signal_mode`        varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci  NOT NULL DEFAULT 'BOTH' COMMENT '信号模式：BOTTOM-底部；TOP-顶部；BOTH-底部+顶部',
     `month_mode`         varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci  NOT NULL DEFAULT 'NEAREST' COMMENT '合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月',
-    `strike_mode`        varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci  NOT NULL DEFAULT 'ITM1_ATM_OTM3' COMMENT '行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3',
+    `strike_mode`        varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'ITM1,ATM,OTM1,OTM2,OTM3' COMMENT '行权价选择模式：逗号分隔的档位代码（ITM1..ITM5、ATM、OTM1..OTM5）',
     `params_json`        json                                                                   DEFAULT NULL COMMENT '全部回测参数快照（JSON）',
     `engine_version`     varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci  NOT NULL COMMENT '回测引擎版本',
     `data_version`       varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci           DEFAULT NULL COMMENT '数据快照日期/批次',

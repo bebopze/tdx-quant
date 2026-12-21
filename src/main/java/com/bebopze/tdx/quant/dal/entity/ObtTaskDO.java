@@ -117,9 +117,9 @@ public class ObtTaskDO implements Serializable {
     private String monthMode;
 
     /**
-     * 行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3
+     * 行权价选择模式：逗号分隔的档位代码（ITM1..ITM5、ATM、OTM1..OTM5）
      */
-    @Schema(description = "行权价选择模式：ITM1_ATM_OTM3-实值1/平值/虚值3")
+    @Schema(description = "行权价选择模式：逗号分隔的档位代码（ITM1..ITM5、ATM、OTM1..OTM5）")
     @TableField("strike_mode")
     private String strikeMode;
 
