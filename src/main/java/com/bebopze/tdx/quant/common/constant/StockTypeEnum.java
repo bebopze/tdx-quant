@@ -235,6 +235,10 @@ public enum StockTypeEnum {
 
     public static boolean isAStock_ETF_block(String stockCode) {
         StockTypeEnum stockTypeEnum = getByStockCode(stockCode);
+        return isAStock_ETF_block(stockTypeEnum);
+    }
+
+    public static boolean isAStock_ETF_block(StockTypeEnum stockTypeEnum) {
         return A_STOCK.equals(stockTypeEnum) || ETF.equals(stockTypeEnum) || TDX_BLOCK.equals(stockTypeEnum);
     }
 
@@ -327,5 +331,6 @@ public enum StockTypeEnum {
     public static void main(String[] args) {
         System.out.println(getByStockCode("MO2701-C-7800"));
     }
+
 
 }

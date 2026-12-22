@@ -29,26 +29,21 @@ public enum StockMarketEnum {
     // 个股 - 00xxxx
     // 个股 - 30xxxx
 
-    // ETF - 15xxxx
-    // ETF - 16xxxx
-    // ETF - 18xxxx
-    SZ("深交所", 0, "sz", "SA", "SZ", "SZ", Set.of("00", "30", "15", "16", "18")),
+    // ETF - 1xxxxx
+    SZ("深交所", 0, "sz", "SA", "SZ", "SZ", Set.of("0", "3", "1")),
 
 
     // 个股 - 60xxxx
     // 个股 - 68xxxx
 
-    // ETF - 51xxxx
-    // ETF - 52xxxx
-    // ETF - 56xxxx
-    // ETF - 58xxxx
+    // ETF - 5xxxxx
 
     // 板块 - 88xxxx
-    SH("上交所", 1, "sh", "HA", "SH", "SH", Set.of("60", "68", "51", "52", "56", "58", "88")),
+    SH("上交所", 1, "sh", "HA", "SH", "SH", Set.of("6", "5", "8")),
 
 
     // 个股 - 92xxxx
-    BJ("北交所", 2, "bj", "B", "BJ", "BJ", Set.of("92")),
+    BJ("北交所", 2, "bj", "B", "BJ", "BJ", Set.of("9")),
 
 
     // ------------------- 港股
@@ -134,20 +129,33 @@ public enum StockMarketEnum {
     // -----------------------------------------------------------------------------------------------------------------
 
 
-    private static final List<StockMarketEnum> A_enums = Lists.newArrayList(SZ, SH, BJ);
+    /**
+     * A股 + ETF + TDX_BLOCK
+     */
+    private static final List<StockMarketEnum> A_ETF_TDX_BLOCK__enums = Lists.newArrayList(SZ, SH, BJ);
+    /**
+     * 港股
+     */
     private static final List<StockMarketEnum> HK_enums = Lists.newArrayList(HK_ZB, HK_CYB);
+
+
+    // -----------------------------------------------------------------------------------------------------------------
+
 
     public static StockMarketEnum getByStockCode(String stockCode) {
 
 
-        // ---------- A股
+        StockTypeEnum stockTypeEnum = StockTypeEnum.getByStockCode(stockCode);
 
 
-        if (StockTypeEnum.isAStock_ETF_block(stockCode)) {
-            // A股（前2位）
-            String codePrefix = stockCode.trim().substring(0, 2);
+        // ---------- A股/ETF
 
-            for (StockMarketEnum value : A_enums) {
+
+        if (StockTypeEnum.isAStock_ETF_block(stockTypeEnum)) {
+            // A股（前1位）
+            String codePrefix = stockCode.trim().substring(0, 1);
+
+            for (StockMarketEnum value : A_ETF_TDX_BLOCK__enums) {
                 if (value.stockCodePrefixSet.contains(codePrefix)) {
                     return value;
                 }
@@ -156,9 +164,6 @@ public enum StockMarketEnum {
 
 
         // ---------- 港美股
-
-
-        StockTypeEnum stockTypeEnum = StockTypeEnum.getByStockCode(stockCode);
 
 
         // 港股
