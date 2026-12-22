@@ -5,6 +5,65 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 新建任务</title>
     <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
+    <style>
+        .config-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 14px 10px 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            border-radius: 8px;
+            background: var(--accent-soft);
+            color: var(--text-2);
+            font-size: 10.5px;
+            line-height: 1.6;
+        }
+
+        .config-banner .cb-tag {
+            color: var(--accent);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .config-banner .cb-meta {
+            color: var(--text-2);
+        }
+
+        .config-banner .cb-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .config-banner .cb-actions .btn {
+            height: 27px;
+            padding: 0 10px;
+            font-size: 10.5px;
+        }
+
+        body.config-view .form-col input:disabled,
+        body.config-view .form-col select:disabled,
+        body.config-view .form-col textarea:disabled {
+            opacity: 1;
+            color: var(--text-2);
+            -webkit-text-fill-color: var(--text-2);
+            background: var(--input-bg);
+            cursor: default;
+        }
+
+        body.config-view .form-col .stk,
+        body.config-view .form-col .switch {
+            pointer-events: none;
+        }
+
+        body.config-view .sum-actions {
+            display: none;
+        }
+    </style>
     <script>
         (function () {
             var t = 'a';
@@ -82,7 +141,7 @@
     </aside>
     <main class="main">
         <div class="topbar">
-            <div class="crumb"><a href="list.html">期权 BS 回测</a> <i>/</i> <b>新建任务</b></div>
+            <div class="crumb"><a href="list.html">期权 BS 回测</a> <i>/</i> <b id="crumbMode">新建任务</b></div>
             <div class="top-right">
                 <button class="theme-btn" id="themeBtn"><span class="sw"></span><span id="themeLabel">A 终端</span>
                 </button>
@@ -93,8 +152,9 @@
         <div class="page">
             <div class="page-head">
                 <div>
-                    <h1>新建 <em>期权 BS 回测</em></h1>
-                    <div class="sub">大盘中期顶底信号 → ETF / 指数期权 · 11 档行权价（默认勾选 5 档） × 三档月份 · 默认本金
+                    <h1 id="pageTitle">新建 <em>期权 BS 回测</em></h1>
+                    <div class="sub" id="pageSub">大盘中期顶底信号 → ETF / 指数期权 · 11 档行权价（默认勾选 5 档） × 三档月份
+                        · 默认本金
                         <b>¥1,000,000</b></div>
                 </div>
                 <div class="head-actions">
@@ -105,8 +165,12 @@
                     </select>
                     <button class="btn" id="btnReset">重置</button>
                     <button class="btn primary" id="btnCreateTop">创建并开始</button>
+                    <a class="btn ghost hidden" id="btnBackDetail" href="#">← 返回任务详情</a>
+                    <button class="btn primary hidden" id="btnUseConfig" type="button">基于此配置新建</button>
                 </div>
             </div>
+
+            <div id="configBanner" class="config-banner hidden"></div>
 
             <div class="create-grid">
                 <div class="form-col">
@@ -381,7 +445,8 @@
                                 </div>
                             </div>
                             <div class="grid-3" style="margin-top:12px">
-                                <div class="field"><label>引擎版本</label><input value="OptionBsBacktest v1.0.0"
+                                <div class="field"><label>引擎版本</label><input id="engineVersion"
+                                                                                 value="OptionBsBacktest v1.0.0"
                                                                                  disabled></div>
                                 <div class="field"><label>数据版本</label><input id="dataVersion" value="base_option"
                                                                                  disabled></div>
@@ -394,7 +459,7 @@
                     </section>
 
                     <div class="footer-bar">
-                        <span class="hint">参数将写入 <b style="color:var(--text-2)">obt_task.params_json</b>；创建后可在详情页重跑或导出。</span>
+                        <span class="hint" id="footerHint">参数将写入 <b style="color:var(--text-2)">obt_task.params_json</b>；创建后可在详情页重跑或导出。</span>
                         <div class="right">
                             <button class="btn" id="btnSave">保存草稿</button>
                             <button class="btn primary" id="btnCreate">创建并开始回测</button>
@@ -463,6 +528,10 @@
         const $ = s => document.querySelector(s);
         const $$ = s => Array.from(document.querySelectorAll(s));
         const CODES = ['159915', '588000', '510500', '510300', 'IM1000'];
+        const SOURCE_ID = O.qs('from', '');
+        const viewMode = !!SOURCE_ID && O.qs('mode', '') === 'view';
+        let bootLoading = !!SOURCE_ID;
+        let sourceTask = null;
         const state = {
             underlyings: CODES.slice(),
             strikes: ['ITM1', 'ATM', 'OTM1', 'OTM2', 'OTM3'],
@@ -476,6 +545,12 @@
             '510300': {name: '沪深300ETF华泰柏瑞', market: '上交所', start: '2019-12-23', contracts: 2860},
             'IM1000': {name: '中证1000', market: '中金所', start: '2022-07-22', contracts: 3366}
         };
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+            }[c]));
+        }
 
         const RULE_META = {
             common: {label: '通用建仓规则', cls: '', desc: '牛熊通用 · 多空通用'},
@@ -718,9 +793,10 @@
             const v = $('#validOk');
             v.className = 'check-box ' + (ok ? 'ok' : 'bad');
             v.textContent = ok ? '✓ 参数校验通过，可以创建' : '! 存在必填项/参数错误，请检查标红字段';
-            $('#btnCreate').disabled = !ok;
-            $('#btnCreate2').disabled = !ok;
-            $('#btnCreateTop').disabled = !ok;
+            const blocked = !ok || bootLoading;
+            $('#btnCreate').disabled = blocked;
+            $('#btnCreate2').disabled = blocked;
+            $('#btnCreateTop').disabled = blocked;
         }
 
         function collect() {
@@ -796,6 +872,12 @@
             p.singleTpReducePct = rulePct.single;
             p.singleTpStepPct = 1.0;
             p.accountTpStepPct = 0.5;
+            if (sourceTask && sourceTask.params) {
+                if (sourceTask.params.singleTpStepPct != null) p.singleTpStepPct = sourceTask.params.singleTpStepPct;
+                if (sourceTask.params.accountTpStepPct != null) p.accountTpStepPct = sourceTask.params.accountTpStepPct;
+                if (sourceTask.params.engineVersion != null) p.engineVersion = sourceTask.params.engineVersion;
+                if (sourceTask.params.dataVersion != null) p.dataVersion = sourceTask.params.dataVersion;
+            }
             return p;
         }
 
@@ -928,6 +1010,169 @@
             if (confirm('确认重置所有参数？')) location.reload();
         });
 
+        function setControlValue(id, value) {
+            if (value === undefined || value === null) return;
+            const el = $('#' + id);
+            if (!el) return;
+            const v = String(value);
+            if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === v)) {
+                el.add(new Option(v, v));
+            }
+            el.value = v;
+        }
+
+        function pctValue(v) {
+            return v == null ? '' : String(+(Number(v) * 100).toFixed(6));
+        }
+
+        function hydrateRuleValues(p) {
+            Object.keys(ruleValues).forEach(key => {
+                const r = ruleValues[key];
+                const cap = x => key ? key + x[0].toUpperCase() + x.slice(1) : x;
+                const read = x => p[cap(x)];
+                if (read('dailyBuyPct') != null) r.daily = +(Number(read('dailyBuyPct')) * 100).toFixed(6);
+                if (read('addBuyPct') != null) r.add = +(Number(read('addBuyPct')) * 100).toFixed(6);
+                if (read('addStepPct') != null) r.step = +(Number(read('addStepPct')) * 100).toFixed(6);
+                if (read('maxPositionPct') != null) r.max = +(Number(read('maxPositionPct')) * 100).toFixed(6);
+                if (read('cashReservePct') != null) r.cash = +(Number(read('cashReservePct')) * 100).toFixed(6);
+                if (read('addScope') != null) r.scope = String(read('addScope'));
+                if (read('reenterOnNewCycle') != null) r.reenter = !!read('reenterOnNewCycle');
+            });
+        }
+
+        function hydrateFromTask(task) {
+            const p = task.params || {};
+            setControlValue('taskName', p.taskName != null ? p.taskName : task.taskName);
+            setControlValue('tags', Array.isArray(p.tags) ? p.tags.join(', ') : '');
+            setControlValue('remark', p.remark || '');
+            setControlValue('startDate', p.startDate);
+            setControlValue('endDate', p.endDate);
+            setControlValue('capital', p.initialCapital);
+            setControlValue('capitalBase', p.capitalBase);
+            setControlValue('regimeMode', p.marketRegimeMode);
+            setControlValue('directionMode', p.directionMode);
+            setControlValue('monthMode', p.monthMode);
+            setControlValue('fixedContracts', p.fixedContracts == null ? null : String(!!p.fixedContracts));
+            setControlValue('atmMode', p.atmMode);
+            setControlValue('expiryMode', p.expiryMode);
+            setControlValue('minBuyDte', p.minBuyDteDays);
+            setControlValue('rollDte', p.rollDteDays);
+            setControlValue('rollMode', p.rollMode);
+            setControlValue('commission', p.commissionPerContract);
+            setControlValue('slippage', p.slippageBps);
+            setControlValue('rf', pctValue(p.rf));
+            setControlValue('annualize', p.annualize365 == null ? null : String(!!p.annualize365));
+            if (p.benchmarkCode != null) setControlValue('benchmark', p.benchmarkCode);
+            if (p.dataVersion != null) setControlValue('dataVersion', p.dataVersion);
+            if (p.engineVersion != null) setControlValue('engineVersion', p.engineVersion);
+
+            if (Array.isArray(p.underlyingCodes)) {
+                state.underlyings = p.underlyingCodes.map(String).filter(c => CODES.includes(c));
+            }
+            if (Array.isArray(p.strikes)) state.strikes = p.strikes.slice();
+            state.endDateTouched = true;
+            if (p.signalMode != null) {
+                $$('#signalSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === p.signalMode));
+            }
+
+            hydrateRuleValues(p);
+
+            const enableFields = {
+                right: 'enableRight', left2: 'enableLeft2', left1: 'enableLeft1', strong: 'enableStrong',
+                signal: 'enableSignalSell', account: 'enableAccountTp', single: 'enableSingleTp'
+            };
+            const pctFields = {
+                left2: 'left2SellPct', left1: 'left1SellPct', strong: 'strongSellPct',
+                signal: 'signalSellDailyPct', account: 'accountTpReducePct', single: 'singleTpReducePct'
+            };
+            $$('#rules .rule').forEach(rule => {
+                const sw = rule.querySelector('.switch');
+                const key = sw.dataset.rule;
+                if (enableFields[key] && p[enableFields[key]] != null) {
+                    const on = !!p[enableFields[key]];
+                    sw.classList.toggle('on', on);
+                    rule.classList.toggle('off', !on);
+                }
+                if (pctFields[key] && p[pctFields[key]] != null) {
+                    const input = rule.querySelector('.param input');
+                    if (input) input.value = pctValue(p[pctFields[key]]);
+                }
+            });
+            const accountRule = document.querySelector('#rules .switch[data-rule="account"]');
+            if (accountRule && p.accountTpStepPct != null) {
+                accountRule.closest('.rule').querySelector('.co').textContent =
+                    '账户每盈利 ' + pctValue(p.accountTpStepPct) + '%，全部期权等比减仓';
+            }
+            const singleRule = document.querySelector('#rules .switch[data-rule="single"]');
+            if (singleRule && p.singleTpStepPct != null) {
+                singleRule.closest('.rule').querySelector('.co').textContent =
+                    '单合约每盈利 ' + pctValue(p.singleTpStepPct) + '%，该合约减仓';
+            }
+
+            renderUnds();
+            setStrikes(state.strikes);
+            renderBuildRules();
+            update();
+        }
+
+        function applySourceChrome(task) {
+            const banner = $('#configBanner');
+            const back = $('#btnBackDetail');
+            back.href = 'detail.html?id=' + encodeURIComponent(SOURCE_ID);
+            back.classList.remove('hidden');
+            banner.classList.remove('hidden');
+            banner.innerHTML = `<span class="cb-tag">${viewMode ? '只读配置' : '源配置已回填'}</span>` +
+                `<span class="cb-meta">来源任务 <b>#${esc(task.id)}</b> · ${esc(task.taskNo || '')} · 创建人 ${esc(task.creator || '—')} · 创建时间 ${esc(task.gmtCreate || '—')}</span>` +
+                `<span class="hint">${viewMode ? '此页面仅回显任务创建时保存的原始参数，不会修改源任务。' : '当前为可编辑副本；创建后会生成新任务，不会修改源任务。'}</span>`;
+            $('#btnUseConfig').onclick = () => {
+                location.href = 'create.html?from=' + encodeURIComponent(SOURCE_ID);
+            };
+            if (viewMode) {
+                document.body.classList.add('config-view');
+                document.title = '查看配置 · 期权 BS 回测';
+                $('#crumbMode').textContent = '查看配置';
+                $('#pageTitle').innerHTML = '查看配置 <em>期权 BS 回测</em>';
+                $('#pageSub').textContent = '任务 #' + task.id + ' · ' + (task.taskNo || '') + ' · 创建人 ' + (task.creator || '—') + ' · 创建时间 ' + (task.gmtCreate || '—');
+                ['preset', 'btnReset', 'btnCreateTop'].forEach(id => $('#' + id).classList.add('hidden'));
+                $('#btnUseConfig').classList.remove('hidden');
+                ['btnSave', 'btnCreate'].forEach(id => $('#' + id).classList.add('hidden'));
+                $('#footerHint').textContent = '当前为只读配置回显；如需修改，请点击顶部「基于此配置新建」。';
+                $('#validOk').textContent = '✓ 只读回显：源任务原始配置已完整加载';
+            } else {
+                $('#preset').classList.add('hidden');
+                $('#btnReset').textContent = '恢复源配置';
+            }
+        }
+
+        function freezeForm() {
+            document.querySelectorAll('.form-col input, .form-col select, .form-col textarea, .form-col button')
+                .forEach(el => {
+                    el.disabled = true;
+                });
+        }
+
+        async function loadSourceTask() {
+            if (!SOURCE_ID) return;
+            try {
+                const t = await O.api('/api/option/backtest/' + encodeURIComponent(SOURCE_ID));
+                if (!t || !t.params) throw new Error('原任务没有保存配置参数');
+                sourceTask = t;
+                hydrateFromTask(t);
+                bootLoading = false;
+                update();
+                applySourceChrome(t);
+                if (viewMode) freezeForm();
+            } catch (e) {
+                bootLoading = false;
+                update();
+                const banner = $('#configBanner');
+                banner.classList.remove('hidden');
+                banner.innerHTML = '<span class="cb-tag">配置加载失败</span><span class="cb-meta">' +
+                    esc(e.message || e) + '</span><span class="hint">请返回任务列表重新打开。</span>';
+                O.toast('加载配置失败：' + (e.message || e));
+            }
+        }
+
         function preferRecommended() {
             // 所有带「（推荐）」的选项统一排到第一位，并作为默认选项
             document.querySelectorAll('select').forEach(sel => {
@@ -942,9 +1187,12 @@
         if (O.qs('regime', '') === 'SEPARATE') $('#regimeMode').value = 'SEPARATE';
         if (O.qs('direction', '') === 'SEPARATE') $('#directionMode').value = 'SEPARATE';
         renderUnds();
-        loadMeta();
         renderBuildRules();
         update();
+        (async function initPage() {
+            await loadMeta();
+            if (SOURCE_ID) await loadSourceTask();
+        })();
     })();
 </script>
 </body>

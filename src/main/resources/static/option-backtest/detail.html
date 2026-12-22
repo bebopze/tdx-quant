@@ -101,7 +101,9 @@
                     <a class="btn ghost" id="exportTask" href="#">导出任务</a>
                     <a class="btn ghost" id="exportPdf" href="#">导出 PDF</a>
                     <a class="btn ghost" id="exportXlsx" href="#">导出持仓</a>
-                    <button class="btn primary" onclick="location.href='create.html'">重新运行</button>
+                    <a class="btn ghost" id="btnViewConfig" href="#"
+                       title="查看该任务创建时的完整原始配置（只读）">查看配置</a>
+                    <a class="btn primary" id="btnRerun" href="create.html">重新运行</a>
                 </div>
             </div>
 
@@ -399,6 +401,8 @@
                     O.toast('任务不存在');
                     return;
                 }
+                $('#btnViewConfig').href = 'create.html?from=' + encodeURIComponent(id) + '&mode=view';
+                $('#btnRerun').href = 'create.html?from=' + encodeURIComponent(id);
                 renderHead();
                 renderKpi();
                 if (Number(task.status) < 2) {
