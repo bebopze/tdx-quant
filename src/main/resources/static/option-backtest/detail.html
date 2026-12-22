@@ -188,6 +188,10 @@
                         <select class="filter-select hidden" id="filterMonth" title="月份">
                             <option value="">全部月份</option>
                         </select>
+                        <select class="filter-select hidden" id="filterReason" title="按原因筛选"
+                                style="max-width:170px">
+                            <option value="">全部原因</option>
+                        </select>
                         <input class="search" id="tableSearch" placeholder="筛选当前表…">
                         <button class="mini-btn" id="btnTableExport">导出当前</button>
                     </div>
@@ -902,11 +906,25 @@
             });
         }
 
+        function reasonFilterName(tab) {
+            return tab === 'pos' ? '建仓来源' : tab === 'closed' ? '平仓原因' : '触发原因';
+        }
+
+        function tableReasonOf(r, tab) {
+            if (tab === 'pos') return r.openReason || '';
+            if (tab === 'closed') return r.closeReasonDesc || r.closeReason || '';
+            if (tab === 'trade') return r.reasonDesc || r.reasonCode || '';
+            return '';
+        }
+
         function updateFilterVisibility(tab) {
             $('#filterType').classList.toggle('hidden', tab !== 'pos');
             $('#filterDirection').classList.toggle('hidden', tab !== 'trade');
             $('#filterUnderlying').classList.toggle('hidden', !['pos', 'closed', 'trade'].includes(tab));
             $('#filterMonth').classList.toggle('hidden', !['pos', 'trade'].includes(tab));
+            const reasonSel = $('#filterReason');
+            reasonSel.classList.toggle('hidden', !['pos', 'closed', 'trade'].includes(tab));
+            if (['pos', 'closed', 'trade'].includes(tab)) reasonSel.title = '按' + reasonFilterName(tab) + '筛选';
         }
 
         function refreshFilterOptions(rows, tab) {
@@ -917,6 +935,19 @@
                 .sort((a, b) => Number(a) - Number(b));
             sel.innerHTML = '<option value="">全部月份</option>' + months.map(m => `<option value="${m}">${month(m)}</option>`).join('');
             sel.value = months.some(m => String(m) === prev) ? prev : '';
+
+            const reasonSel = $('#filterReason');
+            const prevReason = reasonSel.value;
+            const counts = new Map();
+            (rows || []).forEach(r => {
+                const text = tableReasonOf(r, tab);
+                if (text) counts.set(text, (counts.get(text) || 0) + 1);
+            });
+            const reasons = Array.from(counts.entries())
+                .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'zh-CN'));
+            reasonSel.innerHTML = '<option value="">全部原因</option>' +
+                reasons.map(([text, n]) => `<option value="${esc(text)}">${esc(text)}（${n}）</option>`).join('');
+            reasonSel.value = reasons.some(([text]) => text === prevReason) ? prevReason : '';
         }
 
         function applyTableFilters(rows, tab) {
@@ -924,11 +955,13 @@
             const dir = $('#filterDirection').value;
             const und = $('#filterUnderlying').value;
             const mon = $('#filterMonth').value;
+            const reason = $('#filterReason').value;
             return (rows || []).filter(r => {
                 if (tab === 'pos' && type && r.callPutType !== type) return false;
                 if (tab === 'trade' && dir && String(r.tradeType) !== dir) return false;
                 if (['pos', 'closed', 'trade'].includes(tab) && und && r.underlyingCode !== und) return false;
                 if (['pos', 'trade'].includes(tab) && mon && String(r.contractMonth) !== String(mon)) return false;
+                if (['pos', 'closed', 'trade'].includes(tab) && reason && tableReasonOf(r, tab) !== reason) return false;
                 return true;
             });
         }
@@ -1353,7 +1386,7 @@
 
         $('#filterUnderlying').innerHTML = '<option value="">全部标的</option>' +
             ['159915', '588000', '510500', '510300', 'IM1000'].map(c => `<option value="${c}">${O.undName(c)}</option>`).join('');
-        ['filterType', 'filterDirection', 'filterUnderlying', 'filterMonth'].forEach(id => {
+        ['filterType', 'filterDirection', 'filterUnderlying', 'filterMonth', 'filterReason'].forEach(id => {
             $('#' + id).addEventListener('change', () => {
                 posPage = closedPage = tradePage = equityPage = signalPage = 1;
                 renderActiveTable();
