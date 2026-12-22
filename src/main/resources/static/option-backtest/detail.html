@@ -799,9 +799,15 @@
 
         function fillParam() {
             const p = task.params || {};
+            const underlyingCodes = String(task.underlyingCodes || (p.underlyingCodes || []).join(','))
+                .split(',').map(x => x.trim()).filter(Boolean);
+            const underlyingText = underlyingCodes.length
+                ? underlyingCodes.map(code => O.undName(code) + '（' + code + '）').join('、')
+                : '—';
             const rows = [
                 ['区间', (task.startDate || '') + ' → ' + (task.endDate || '')],
                 ['本金', O.money(task.initialCapital)],
+                ['交易标的', underlyingText],
                 ['资金基数', (p.capitalBase || 'EQUITY') === 'INITIAL' ? '初始本金' : '当前总资金'],
                 ['牛熊配置', (p.marketRegimeMode || 'COMMON') === 'SEPARATE' ? '牛熊分开' : '牛熊通用'],
                 ['多空配置', (p.directionMode || 'COMMON') === 'SEPARATE' ? '多空分开' : '多空通用'],
