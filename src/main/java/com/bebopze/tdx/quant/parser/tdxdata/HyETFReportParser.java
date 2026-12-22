@@ -52,40 +52,6 @@ public class HyETFReportParser {
     private static final String basePath = TDX_PATH + "/T0002/export";
     private static final String ETF_fileName = "沪深京基金";
 
-    private static final String hkStock_fileName = "港股";
-    private static final String usStock_fileName = "美股";
-
-
-    // -----------------------------------------------------------------------------------------------------------------
-
-
-    public static List<TdxETFDTO> parseHkStock() {
-
-        // 通达信 - 港股文件（行情报价 面板列表导出txt）
-        File file_ETF = SimpleFileMatcher.getLastETFFile(basePath, hkStock_fileName);
-
-
-        // 解析（全量港股   =>   系统板块[港股]）
-        List<TdxETFDTO> tdx_hkStock__rowList = parseByFilePath(file_ETF);
-
-
-        return tdx_hkStock__rowList;
-    }
-
-
-    public static List<TdxETFDTO> parseUsStock() {
-
-        // 通达信 - 美股文件（行情报价 面板列表导出txt）
-        File file_usStock = SimpleFileMatcher.getLastETFFile(basePath, usStock_fileName);
-
-
-        // 解析（全量美股   =>   系统板块[美股]）
-        List<TdxETFDTO> tdx_usStock__rowList = parseByFilePath(file_usStock);
-
-
-        return tdx_usStock__rowList;
-    }
-
 
     // -----------------------------------------------------------------------------------------------------------------
 
@@ -109,6 +75,9 @@ public class HyETFReportParser {
 
         return exportTxtDTOList;
     }
+
+
+    // -----------------------------------------------------------------------------------------------------------------
 
 
     /**
@@ -283,7 +252,7 @@ public class HyETFReportParser {
             String title = lines.get(0);
             String[] titleArr = title.trim().replaceAll(" ", "").split("\t");
 
-            int length = titleArr.length;
+            int titleLength = titleArr.length;
 
 
             for (int i = 1; i < lines.size(); i++) {
@@ -294,10 +263,10 @@ public class HyETFReportParser {
                 if (StringUtils.isNoneBlank(line)) {
 
 
-                    String[] strArr = line.trim().split("\t");
+                    String[] lineArr = line.trim().split("\t");
 
                     // 一二级行业、细分行业   可能为空
-                    if (strArr.length < length - 2) {
+                    if (lineArr.length != titleLength) {
                         log.warn("line : {}", line);
                         continue;
                     }
@@ -307,30 +276,20 @@ public class HyETFReportParser {
 
 
                     JSONObject row = new JSONObject();
-                    // 完整 行数据
-                    boolean fullData = true;
 
 
-                    for (int j = 0; j < strArr.length; j++) {
+                    for (int j = 0; j < lineArr.length; j++) {
                         String k = titleArr[j];
-                        String v = strArr[j];
-
-
-//                        if (StringUtils.isBlank(v)) {
-//                            fullData = false;
-//                            break;
-//                        }
+                        String v = lineArr[j];
 
                         row.put(k, v);
                     }
 
 
-                    if (fullData) {
-                        TdxETFDTO dto = convert2DTO(row);
-                        dtoList.add(dto);
+                    TdxETFDTO dto = convert2DTO(row);
+                    dtoList.add(dto);
 
-                        code = dto.getCode();
-                    }
+                    code = dto.getCode();
                 }
             }
 
@@ -376,7 +335,7 @@ public class HyETFReportParser {
         dto.setN20日涨幅(convertDoubleVal(row, "20日涨幅%"));
         dto.setN60日涨幅(convertDoubleVal(row, "60日涨幅%"));
         dto.set年初至今(convertDoubleVal(row, "年初至今%"));
-        // dto.set连涨天((int) convertDoubleVal(row, "连涨天"));
+        dto.set连涨天((int) convertDoubleVal(row, "连涨天"));
 
 
         return dto;
@@ -460,9 +419,7 @@ public class HyETFReportParser {
     public static void main(String[] args) {
 
         // 通达信 - ETF [细分行业]
-//        List<TdxETFDTO> tdx__rowList = parseAndDistinct();
-        List<TdxETFDTO> tdx__rowList = parseHkStock();
-//        List<TdxETFDTO> tdx__rowList = parseUsStock();
+        List<TdxETFDTO> tdx__rowList = parseAndDistinct();
 
 
         System.out.println("\nsize : " + tdx__rowList.size() + "\n");
