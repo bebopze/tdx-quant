@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.optionbs;
 
 import com.alibaba.fastjson2.JSON;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.bebopze.tdx.quant.dal.entity.*;
 import com.bebopze.tdx.quant.dal.mapper.*;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
@@ -110,8 +111,35 @@ public class OptionBtRepository {
         taskMapper.updateFavorite(id, flag);
     }
 
-    public void logicDelete(long id) {
-        taskMapper.logicDelete(id);
+    /**
+     * 彻底删除单个回测：先删全部关联表，再删主任务；同一事务内完成。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteCascade(long id) {
+        return deleteCascadeBatch(List.of(id));
+    }
+
+    /**
+     * 彻底删除回测：obt_close_record / obt_daily_equity / obt_daily_position /
+     * obt_signal_event / obt_trade / obt_task_log 全部关联记录 + obt_task 主记录。
+     * 全部在一个事务内执行，失败回滚。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteCascadeBatch(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return 0;
+        List<Long> taskIds = ids.stream().filter(id -> id != null && id > 0).distinct().limit(501).toList();
+        if (taskIds.size() > 500) throw new IllegalArgumentException("单次最多删除500个回测任务");
+        if (taskIds.isEmpty()) return 0;
+
+        // 子表全部通过 IN 一次删除；MyBatis-Plus 生成 DELETE ... WHERE task_id IN (...)
+        closeMapper.delete(new QueryWrapper<ObtCloseRecordDO>().in("task_id", taskIds));
+        equityMapper.delete(new QueryWrapper<ObtDailyEquityDO>().in("task_id", taskIds));
+        positionMapper.delete(new QueryWrapper<ObtDailyPositionDO>().in("task_id", taskIds));
+        signalMapper.delete(new QueryWrapper<ObtSignalEventDO>().in("task_id", taskIds));
+        tradeMapper.delete(new QueryWrapper<ObtTradeDO>().in("task_id", taskIds));
+        logMapper.delete(new QueryWrapper<ObtTaskLogDO>().in("task_id", taskIds));
+
+        return taskMapper.deleteByIds(taskIds);
     }
 
     public void log(long taskId, String level, String message) {

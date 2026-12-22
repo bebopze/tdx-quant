@@ -37,6 +37,8 @@ public interface ObtTaskMapper extends BaseMapper<ObtTaskDO> {
 
     int logicDelete(@Param("id") Long id);
 
+    int logicDeleteBatch(@Param("ids") List<Long> ids);
+
 
     long countPage(@Param("keyword") String keyword,
                    @Param("status") Integer status,

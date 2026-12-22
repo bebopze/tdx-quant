@@ -5,6 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>期权 BS 回测 · 任务列表</title>
     <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
+    <style>
+        .sel-col {
+            width: 32px;
+            padding-left: 6px !important;
+            padding-right: 4px !important;
+            text-align: center;
+        }
+
+        .bulk-select {
+            width: 14px;
+            height: 14px;
+            vertical-align: middle;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+
+        .mini-btn.danger {
+            color: var(--up);
+            border-color: var(--up);
+        }
+
+        .mini-btn.danger:hover {
+            color: var(--up);
+            border-color: var(--up);
+        }
+
+        .mini-btn.danger:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+            color: var(--muted);
+            border-color: var(--border);
+        }
+    </style>
     <script>
         (function () {
             var t = 'a';
@@ -227,6 +260,9 @@
                 <div class="panel-head">
                     <h3>回测记录</h3><span class="hint" id="count">—</span>
                     <div class="right">
+                        <button class="mini-btn danger" id="btnBatchDelete" type="button" disabled
+                                title="请先勾选要删除的任务">批量删除
+                        </button>
                         <button class="mini-btn" id="btnExport2">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2">
@@ -241,6 +277,8 @@
                     <table>
                         <thead>
                         <tr>
+                            <th class="sel-col"><input type="checkbox" class="bulk-select" id="selectAll"
+                                                       title="全选当前页" aria-label="全选当前页" disabled></th>
                             <th class="sortable" data-k="id" style="width:64px">ID <span class="arrow">▼</span></th>
                             <th style="width:26px"></th>
                             <th>任务</th>
@@ -261,7 +299,7 @@
                         </thead>
                         <tbody id="tbody">
                         <tr>
-                            <td colspan="16" class="loading"><span class="spinner"></span>加载中…</td>
+                            <td colspan="17" class="loading"><span class="spinner"></span>加载中…</td>
                         </tr>
                         </tbody>
                     </table>
@@ -277,26 +315,34 @@
         const O = window.Obt;
         let page = 1, size = 100, sortBy = 'totalReturn', sortDir = 'desc';
         let rows = [], total = 0;
+        const selectedIds = new Set();
 
         const $ = s => document.querySelector(s);
 
         async function load() {
-            $('#tbody').innerHTML = '<tr><td colspan="16" class="loading"><span class="spinner"></span>加载中…</td></tr>';
+            selectedIds.clear();
+            $('#tbody').innerHTML = '<tr><td colspan="17" class="loading"><span class="spinner"></span>加载中…</td></tr>';
             try {
                 const params = new URLSearchParams({page, size, sortBy, sortDir});
                 ['kw', 'status', 'signalMode', 'underlying', 'startDate', 'endDate'].forEach(id => {
                     const v = $('#' + id).value.trim();
                     if (v) {
-                        const key = id === 'underlying' ? 'underlyingCode' : id;
+                        const key = id === 'underlying' ? 'underlyingCode' : id === 'kw' ? 'keyword' : id;
                         params.set(key, v);
                     }
                 });
                 const data = await O.api('/api/option/backtest/page?' + params.toString());
                 rows = data.list || [];
                 total = data.total || 0;
+                if (!rows.length && total > 0 && page > 1) {
+                    page = Math.max(1, Math.ceil(total / size));
+                    return load();
+                }
                 render();
             } catch (e) {
-                $('#tbody').innerHTML = '<tr><td colspan="16" class="empty">加载失败：' + e.message + '<br><span class="muted">请确认服务已重启并已创建 obt_* 表</span></td></tr>';
+                rows = [];
+                updateBulkUi();
+                $('#tbody').innerHTML = '<tr><td colspan="17" class="empty">加载失败：' + e.message + '<br><span class="muted">请确认服务已重启并已创建 obt_* 表</span></td></tr>';
             }
         }
 
@@ -304,12 +350,13 @@
             $('#count').textContent = total + ' 条';
             const start = (page - 1) * size;
             if (!rows.length) {
-                $('#tbody').innerHTML = '<tr><td colspan="16" class="empty">暂无回测记录，点击右上角「新建回测」开始</td></tr>';
+                $('#tbody').innerHTML = '<tr><td colspan="17" class="empty">暂无回测记录，点击右上角「新建回测」开始</td></tr>';
             } else {
                 $('#tbody').innerHTML = rows.map(t => {
                     const unds = String(t.underlyingCodes || '').split(',').filter(Boolean).slice(0, 3)
                         .map(c => `<span class="und">${O.undName(c)}</span>`).join('');
                     return `<tr onclick="window.open('detail.html?id=${t.id}', '_blank', 'noopener')">
+                        <td class="sel-col"><input type="checkbox" class="bulk-select row-check" data-id="${t.id}" title="选择任务 #${t.id}" aria-label="选择任务 #${t.id}" onclick="event.stopPropagation()"${selectedIds.has(t.id) ? ' checked' : ''}></td>
                         <td class="num" style="color:var(--muted);font-family:var(--mono)">#${t.id}</td>
                         <td><span class="fav ${t.favoriteFlag == 1 ? 'on' : ''}" onclick="event.stopPropagation();fav(${t.id},${t.favoriteFlag == 1 ? 0 : 1})">${t.favoriteFlag == 1 ? '★' : '☆'}</span></td>
                         <td><div class="task-cell"><span class="task-name">${esc(t.taskName)}</span><span class="task-id">${esc(t.taskNo)} · ${esc(t.signalMode || '')} · ${esc(t.monthMode || '')}</span></div></td>
@@ -353,6 +400,22 @@
                 if (arrow) arrow.textContent = on ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
             });
             renderKpi();
+            updateBulkUi();
+        }
+
+        function updateBulkUi() {
+            const n = rows.reduce((c, t) => c + (selectedIds.has(t.id) ? 1 : 0), 0);
+            const btn = $('#btnBatchDelete');
+            const selAll = $('#selectAll');
+            if (btn) {
+                btn.disabled = n === 0;
+                btn.textContent = n ? '批量删除（' + n + '）' : '批量删除';
+            }
+            if (selAll) {
+                selAll.disabled = rows.length === 0;
+                selAll.checked = rows.length > 0 && n === rows.length;
+                selAll.indeterminate = n > 0 && n < rows.length;
+            }
         }
 
         function renderKpi() {
@@ -388,6 +451,48 @@
             page = 1;
             load();
         }));
+
+        $('#selectAll').addEventListener('change', e => {
+            const on = e.target.checked;
+            rows.forEach(t => {
+                if (on) selectedIds.add(t.id); else selectedIds.delete(t.id);
+            });
+            document.querySelectorAll('#tbody .row-check').forEach(cb => {
+                cb.checked = on;
+            });
+            updateBulkUi();
+        });
+
+        $('#tbody').addEventListener('change', e => {
+            const cb = e.target.closest('.row-check');
+            if (!cb) return;
+            const id = Number(cb.dataset.id);
+            if (cb.checked) selectedIds.add(id); else selectedIds.delete(id);
+            updateBulkUi();
+        });
+
+        $('#btnBatchDelete').addEventListener('click', async () => {
+            const picked = rows.filter(t => selectedIds.has(t.id));
+            if (!picked.length) return;
+            const ids = picked.map(t => t.id);
+            const preview = picked.slice(0, 5).map(t => `#${t.id} ${t.taskName || ''}`).join('\n');
+            const message = `确认删除选中的 ${ids.length} 个回测任务？\n\n${preview}${ids.length > 5 ? '\n…' : ''}\n\n将永久删除该任务及其全部关联记录（净值、持仓、成交、清仓、信号、日志），不可恢复。`;
+            if (!window.confirm(message)) return;
+            const btn = $('#btnBatchDelete');
+            btn.disabled = true;
+            btn.textContent = '删除中…';
+            try {
+                const n = await O.api('/api/option/backtest/batch-delete', {
+                    method: 'POST', body: JSON.stringify({ids})
+                });
+                selectedIds.clear();
+                O.toast('已删除 ' + (n == null ? ids.length : n) + ' 个回测任务');
+                await load();
+            } catch (e) {
+                O.toast('批量删除失败：' + (e.message || e));
+                updateBulkUi();
+            }
+        });
 
         $('#btnSearch').addEventListener('click', () => {
             page = 1;

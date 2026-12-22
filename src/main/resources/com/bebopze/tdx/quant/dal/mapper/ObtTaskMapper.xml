@@ -60,6 +60,18 @@
         WHERE id = #{id}
     </update>
 
+    <update id="logicDeleteBatch">
+        UPDATE obt_task
+
+        SET deleted_flag = 1
+
+        WHERE deleted_flag = 0
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
 
     <sql id="pageWhere">
         WHERE deleted_flag = 0

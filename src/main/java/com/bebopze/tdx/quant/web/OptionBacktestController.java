@@ -11,6 +11,7 @@ import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsStatsDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSubmitDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBatchDeleteDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskDetailDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 import com.bebopze.tdx.quant.service.OptionBacktestService;
@@ -172,11 +173,23 @@ public class OptionBacktestController {
         return Result.SUC("OK");
     }
 
-    @Operation(summary = "逻辑删除")
+    @Operation(summary = "彻底删除（含全部关联表记录）")
     @DeleteMapping("/{id}")
     public Result<String> delete(@PathVariable long id) {
-        repo.logicDelete(id);
+        repo.deleteCascade(id);
         return Result.SUC("OK");
+    }
+
+    @Operation(summary = "批量彻底删除（含全部关联表记录）", description = "ids 为任务 ID 列表，单次最多 500 个；重复 ID 自动去重；同一事务内删除子表与主表")
+    @PostMapping("/batch-delete")
+    public Result<Integer> batchDelete(@RequestBody OptionBsBatchDeleteDTO req) {
+        if (req == null || req.getIds() == null || req.getIds().isEmpty()) {
+            throw new IllegalArgumentException("请选择要删除的回测任务");
+        }
+        List<Long> ids = req.getIds().stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (ids.isEmpty()) throw new IllegalArgumentException("请选择要删除的回测任务");
+        if (ids.size() > 500) throw new IllegalArgumentException("单次最多删除500个回测任务");
+        return Result.SUC(repo.deleteCascadeBatch(ids));
     }
 
     @Operation(summary = "导出 CSV")
