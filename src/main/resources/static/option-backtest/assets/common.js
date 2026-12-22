@@ -277,13 +277,21 @@
 
     function renderDaily(el, rows) {
         const c = chart(el), t = chartTheme();
-        const data = (rows || []).slice(-260);
+        // 日收益必须覆盖完整回测区间；历史区间较长时通过 dataZoom 缩放查看，不能截断最近 260 个交易日
+        const data = rows || [];
         c.setOption({
             animationDuration: 500,
-            grid: {left: 52, right: 20, top: 22, bottom: 30},
+            grid: {left: 52, right: 20, top: 22, bottom: 48},
             tooltip: tooltip(t, {trigger: 'axis', valueFormatter: v => Number(v).toFixed(2) + '%'}),
             xAxis: axis(t, {type: 'category', boundaryGap: false, data: data.map(x => x.tradeDate)}),
             yAxis: axis(t, {type: 'value', axisLabel: {color: t.axis, fontSize: 10, formatter: '{value}%'}}),
+            dataZoom: [{type: 'inside'}, {
+                type: 'slider',
+                height: 14,
+                bottom: 8,
+                borderColor: 'transparent',
+                textStyle: {color: t.axis, fontSize: 9}
+            }],
             series: [{
                 type: 'bar', data: data.map(x => ({
                     value: Number(x.dailyReturnPct),
