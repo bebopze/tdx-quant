@@ -245,10 +245,11 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         rets.sort(Double::compare);
         double var95 = rets.isEmpty() ? 0 : rets.get(Math.max(0, (int) Math.floor(rets.size() * 0.05))) * 100;
 
+        double rf = task != null && task.getParams() != null ? task.getParams().getRf() : 0.02;
         OptionBsRiskMetricsDTO risk = new OptionBsRiskMetricsDTO();
         risk.setVolatilityPct(std * Math.sqrt(252) * 100);
-        risk.setSharpe(std == 0 ? 0 : (mean - 0.02 / 252) / std * Math.sqrt(252));
-        risk.setSortino(down == 0 ? 0 : (mean - 0.02 / 252) / Math.sqrt(down / Math.max(1, rets.size())) * Math.sqrt(252));
+        risk.setSharpe(std == 0 ? 0 : (mean - rf / 252) / std * Math.sqrt(252));
+        risk.setSortino(down == 0 ? 0 : (mean - rf / 252) / Math.sqrt(down / Math.max(1, rets.size())) * Math.sqrt(252));
         risk.setMaxDrawdownPct(maxDd);
         risk.setMaxDrawdownPeakDate(maxDdPeakDate);
         risk.setMaxDrawdownTroughDate(maxDdTroughDate);

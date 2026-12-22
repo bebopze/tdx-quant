@@ -251,6 +251,8 @@ public class OptionBtEngine {
     }
 
     private void sellSide(String side, LocalDate date) {
+        RuleView rv = rule(side, date);
+        double stepPct = rv.step();   // 与当日该方向生效的建仓规则共用「触发步长」
         for (String code : p.getUnderlyingCodes()) {
             Underlying u = data.underlyings.get(code);
             if (u == null) continue;
@@ -284,12 +286,12 @@ public class OptionBtEngine {
                 Double ref = (isCall ? callSellRef : putSellRef).get(code);
                 if (ref != null && ref > 0) {
                     double chg = close / ref - 1;
-                    int step = isCall ? (int) Math.floor(-chg / p.getAddStepPct())
-                            : (int) Math.floor(chg / p.getAddStepPct());
+                    int step = isCall ? (int) Math.floor(-chg / stepPct)
+                            : (int) Math.floor(chg / stepPct);
                     Map<String, Integer> map = isCall ? callLeftStep : putLeftStep;
                     int last = map.getOrDefault(code, 0);
                     while (step > last) {
-                        reduce(list, p.getLeft1SellPct(), date, "LEFT1", "左侧卖1（±5%）",
+                        reduce(list, p.getLeft1SellPct(), date, "LEFT1", "左侧卖1（±" + pctText(stepPct) + "）",
                                -chg * 100);
                         last++;
                     }
@@ -302,12 +304,12 @@ public class OptionBtEngine {
                 Double ref = (isCall ? callSellRef : putSellRef).get(code);
                 if (ref != null && ref > 0) {
                     double chg = close / ref - 1;
-                    int step = isCall ? (int) Math.floor(chg / p.getAddStepPct())
-                            : (int) Math.floor(-chg / p.getAddStepPct());
+                    int step = isCall ? (int) Math.floor(chg / stepPct)
+                            : (int) Math.floor(-chg / stepPct);
                     Map<String, Integer> map = isCall ? callStrongStep : putStrongStep;
                     int last = map.getOrDefault(code, 0);
                     while (step > last) {
-                        reduce(list, p.getStrongSellPct(), date, "STRONG_SELL", "强势卖出（±5%）",
+                        reduce(list, p.getStrongSellPct(), date, "STRONG_SELL", "强势卖出（±" + pctText(stepPct) + "）",
                                chg * 100);
                         last++;
                     }
@@ -366,7 +368,7 @@ public class OptionBtEngine {
             for (Position x : new ArrayList<>(positions.values())) {
                 if (x.qty <= 0) continue;
                 int q = Math.max(1, (int) Math.floor(x.qty * p.getAccountTpReducePct()));
-                sell(x, Math.min(q, x.qty), date, "ACCOUNT_TP", "账户止盈（每 +50%）", step * 100);
+                sell(x, Math.min(q, x.qty), date, "ACCOUNT_TP", "账户止盈（每 +" + pctText(step) + "）", step * 100);
             }
             equity = equityAt(date);
             accountTpBase = equity;
@@ -374,16 +376,19 @@ public class OptionBtEngine {
     }
 
     private void singleTakeProfit(LocalDate date) {
+        double step = p.getSingleTpStepPct();
         for (Position x : new ArrayList<>(positions.values())) {
             if (x.qty <= 0) continue;
             double price = x.lastPrice;
             if (Double.isNaN(price) || x.avgCost <= 0) continue;
             int guard = 0;
-            while (x.qty > 0 && price / x.avgCost >= x.nextSingleTp && guard++ < 20) {
+            double threshold = 1 + step * (x.nextSingleTp - 1);
+            while (x.qty > 0 && price / x.avgCost >= threshold && guard++ < 20) {
                 int q = Math.max(1, (int) Math.floor(x.qty * p.getSingleTpReducePct()));
-                sell(x, Math.min(q, x.qty), date, "SINGLE_TP", "单票止盈（每 +100%）",
-                     (x.nextSingleTp - 1) * 100D);
+                sell(x, Math.min(q, x.qty), date, "SINGLE_TP",
+                     "单票止盈（每 +" + pctText(step) + "）", (threshold - 1) * 100D);
                 x.nextSingleTp++;
+                threshold = 1 + step * (x.nextSingleTp - 1);
             }
         }
     }
@@ -395,6 +400,12 @@ public class OptionBtEngine {
 
 
     private void processBuys(LocalDate date) {
+        // 合约集合=每日按最新价重选：每个交易日、每次每日建仓/逆势加仓之前，都必须按当日标的收盘价重建可选合约池。
+        // 固定合约模式才沿用信号日/换月时维护的 callContracts / putContracts。
+        if (!p.isFixedContracts()) {
+            callContracts = selectContracts("C", date);
+            putContracts = selectContracts("P", date);
+        }
         if (callBuyActive) {
             double amount = capitalBase() * rule("C", date).daily();
             buySide("C", date, amount, "BUY_DAILY", "中期底-逐日建仓", null, null);
@@ -468,8 +479,9 @@ public class OptionBtEngine {
             List<Contract> cs = e.getValue();
             double perC = perU / cs.size();
             for (Contract c : cs) {
-                double price = c.closeOn(date);
-                if (Double.isNaN(price) || price <= 0.001D) continue;
+                double closePrice = c.closeOn(date);
+                if (Double.isNaN(closePrice) || closePrice <= 0.001D) continue;
+                double price = buyExecutionPrice(closePrice);
                 double remain = maxBudget - (("C".equals(side) ? callBought : putBought).getOrDefault(side, 0D));
                 double alloc = Math.min(perC, remain);
                 if (alloc <= 0) break;
@@ -484,7 +496,7 @@ public class OptionBtEngine {
                     fee = qty * p.getCommissionPerContract();
                 }
                 cash -= cost + fee;
-                dayFee += fee;
+                dayFee += fee + (price - closePrice) * qty * c.multiplier;
                 usedTotal += cost;
 
                 Position pos = positions.get(c.code);
@@ -497,7 +509,7 @@ public class OptionBtEngine {
                     pos.cycleId = cycleId;
                     pos.openReason = reasonDesc;
                     pos.initialQty = qty;
-                    pos.lastPrice = price;
+                    pos.lastPrice = closePrice;
                     positions.put(c.code, pos);
                 } else {
                     double totalCost = pos.avgCost * pos.qty + price * qty;
@@ -508,11 +520,11 @@ public class OptionBtEngine {
                 if ("C".equals(side)) {
                     callBought.merge(side, cost, Double::sum);
                     callBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
-                            ? price : data.underlyings.get(c.underlyingCode).close(date));
+                            ? closePrice : data.underlyings.get(c.underlyingCode).close(date));
                 } else {
                     putBought.merge(side, cost, Double::sum);
                     putBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
-                            ? price : data.underlyings.get(c.underlyingCode).close(date));
+                            ? closePrice : data.underlyings.get(c.underlyingCode).close(date));
                 }
 
                 Trade t = new Trade();
@@ -541,6 +553,26 @@ public class OptionBtEngine {
 
     private double capitalBase() {
         return "INITIAL".equalsIgnoreCase(p.getCapitalBase()) ? p.getInitialCapital() : currentEquity();
+    }
+
+    /**
+     * 买入成交价：收盘价 + 滑点（bps）。
+     */
+    private double buyExecutionPrice(double closePrice) {
+        return closePrice * (1 + p.getSlippageBps() / 10000.0);
+    }
+
+    /**
+     * 卖出成交价：收盘价 - 滑点（bps）。
+     */
+    private double sellExecutionPrice(double closePrice) {
+        return closePrice * (1 - p.getSlippageBps() / 10000.0);
+    }
+
+    private String pctText(double ratio) {
+        double pct = ratio * 100;
+        if (Math.abs(pct - Math.rint(pct)) < 1e-9) return String.format("%.0f%%", pct);
+        return String.format("%.2f%%", pct);
     }
 
     /**
@@ -635,12 +667,13 @@ public class OptionBtEngine {
     private double sell(Position x, int qty, LocalDate date, String code, String desc, Double trigger) {
         if (qty <= 0 || x.qty <= 0) return 0;
         qty = Math.min(qty, x.qty);
-        double price = x.lastPrice;
-        if (Double.isNaN(price) || price < 0) price = x.avgCost;
+        double closePrice = x.lastPrice;
+        if (Double.isNaN(closePrice) || closePrice < 0) closePrice = x.avgCost;
+        double price = sellExecutionPrice(closePrice);
         double amount = price * qty * x.contract.multiplier;
         double fee = qty * p.getCommissionPerContract();
         cash += amount - fee;
-        dayFee += fee;
+        dayFee += fee + (closePrice - price) * qty * x.contract.multiplier;
 
         x.qty -= qty;
         x.soldQty += qty;
@@ -729,11 +762,12 @@ public class OptionBtEngine {
                 log.info("OptionBsEngine - {} 换月无可用远月，已平仓 {} {}", date, old.contract.code, old.contract.name);
                 continue;
             }
-            double price = target.closeOn(date);
-            if (Double.isNaN(price) || price <= 0.0005) {
+            double closePrice = target.closeOn(date);
+            if (Double.isNaN(closePrice) || closePrice <= 0.0005) {
                 log.info("OptionBsEngine - {} 换月目标无有效价格，已平仓 {} -> {}", date, old.contract.code, target.code);
                 continue;
             }
+            double price = buyExecutionPrice(closePrice);
             int buyQty = rollBuyQty(p.getRollMode(), qty, sellAmount, price, target.multiplier);
             if (buyQty <= 0) {
                 log.info("OptionBsEngine - {} 换月目标金额不足 1 张，已平仓 {} -> {}", date, old.contract.code, target.code);
@@ -748,7 +782,7 @@ public class OptionBtEngine {
                 fee = buyQty * p.getCommissionPerContract();
             }
             cash -= cost + fee;
-            dayFee += fee;
+            dayFee += fee + (price - closePrice) * buyQty * target.multiplier;
 
             Position np = positions.get(target.code);
             if (np == null) {
@@ -760,13 +794,13 @@ public class OptionBtEngine {
                 np.cycleId = old.cycleId;
                 np.openReason = "换月建仓（次月/当季/次季）";
                 np.initialQty = buyQty;
-                np.lastPrice = price;
+                np.lastPrice = closePrice;
                 positions.put(target.code, np);
             } else {
                 double total = np.avgCost * np.qty + price * buyQty;
                 np.qty += buyQty;
                 np.avgCost = total / np.qty;
-                np.lastPrice = price;
+                np.lastPrice = closePrice;
             }
 
             Trade t = new Trade();
@@ -1087,7 +1121,12 @@ public class OptionBtEngine {
         Equity last = r.equities.get(r.equities.size() - 1);
         r.finalEquity = last.equity;
         r.totalReturnPct = (last.equity / p.getInitialCapital() - 1) * 100;
-        double years = Math.max(0.01, ChronoUnit.DAYS.between(r.actualStartDate, r.actualEndDate) / 365.25);
+        long tradingDays = r.equities.stream()
+                                     .filter(e -> e.date != null && r.actualStartDate != null && !e.date.isBefore(r.actualStartDate))
+                                     .count();
+        double years = p.isAnnualize365()
+                ? Math.max(0.01, ChronoUnit.DAYS.between(r.actualStartDate, r.actualEndDate) / 365.0)
+                : Math.max(0.01, tradingDays / 252.0);
         r.annualReturnPct = (Math.pow(last.equity / p.getInitialCapital(), 1 / years) - 1) * 100;
 
         double peak = -1e18;
