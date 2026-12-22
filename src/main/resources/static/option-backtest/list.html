@@ -247,7 +247,7 @@
                         <select id="sortBy">
                             <option value="totalReturn">总收益率</option>
                             <option value="annualReturn">年化收益</option>
-                            <option value="maxDD">最大回撤</option>
+                            <option value="maxDD">最大回撤（峰→谷）</option>
                             <option value="sharpe">夏普</option>
                             <option value="createdAt">创建时间</option>
                         </select>
@@ -288,7 +288,7 @@
                             <th class="sortable r" data-k="finalEquity">期末权益 <span class="arrow">▼</span></th>
                             <th class="sortable sorted r" data-k="totalReturn">总收益 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="annualReturn">年化 <span class="arrow">▼</span></th>
-                            <th class="sortable r" data-k="maxDD">最大回撤 <span class="arrow">▼</span></th>
+                            <th class="sortable r" data-k="maxDD">最大回撤（峰→谷） <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="sharpe">夏普 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="winRate">胜率 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="totalTrades">笔数 <span class="arrow">▼</span></th>
@@ -508,7 +508,7 @@
         $('#btnExport2').addEventListener('click', exportCsv);
 
         function exportCsv() {
-            const head = ['ID', '任务号', '任务名称', '区间', '标的', '本金', '期末权益', '总收益%', '年化%', '最大回撤%', '夏普', '胜率%', '交易笔数', '状态', '创建时间'];
+            const head = ['ID', '任务号', '任务名称', '区间', '标的', '本金', '期末权益', '总收益%', '年化%', '最大回撤（峰→谷）%', '夏普', '胜率%', '交易笔数', '状态', '创建时间'];
             const lines = [head.join(',')];
             rows.forEach(t => lines.push([t.id, t.taskNo, t.taskName, (t.startDate || '') + '~' + (t.endDate || ''),
                 String(t.underlyingCodes || '').split(',').map(O.undName).join('|'), t.initialCapital, t.finalEquity,

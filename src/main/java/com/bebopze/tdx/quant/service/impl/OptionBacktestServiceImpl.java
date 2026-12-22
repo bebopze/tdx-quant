@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -185,12 +186,24 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         String curMonth = null;
         double monthStartNav = 1.0, prevNav = 1.0, peak = 0;
         double maxDd = 0, var = 0, mean = 0, down = 0;
+        double startNav = 0, minNav = 0;
         int n = 0, downN = 0, winDays = 0;
+        LocalDate peakDate = null, maxDdPeakDate = null, maxDdTroughDate = null;
+        LocalDate startDate = null, minNavDate = null;
         List<Double> rets = new ArrayList<>();
         for (ObtDailyEquityDO e : equity) {
             String d = String.valueOf(e.getTradeDate());
             String mk = d.length() >= 7 ? d.substring(0, 7) : d;
             double nav = e.getNav() == null ? 0 : e.getNav().doubleValue();
+            if (n == 0) {
+                startNav = nav;
+                minNav = nav;
+                startDate = e.getTradeDate();
+                minNavDate = startDate;
+            } else if (nav < minNav) {
+                minNav = nav;
+                minNavDate = e.getTradeDate();
+            }
             if (!mk.equals(curMonth)) {
                 curMonth = mk;
                 // 过滤区间可能从月中开始：第一行没有“上一行 prevNav”，必须用自身 nav 作基准。
@@ -213,8 +226,16 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
                 } else if (r > 0) winDays++;
             }
             prevNav = nav;
-            peak = Math.max(peak, nav);
-            maxDd = Math.min(maxDd, (nav / Math.max(peak, 1e-9) - 1) * 100);
+            if (nav > peak) {
+                peak = nav;
+                peakDate = e.getTradeDate();
+            }
+            double dd = (nav / Math.max(peak, 1e-9) - 1) * 100;
+            if (dd < maxDd) {
+                maxDd = dd;
+                maxDdPeakDate = peakDate;
+                maxDdTroughDate = e.getTradeDate();
+            }
             n++;
         }
         mean = rets.isEmpty() ? 0 : mean / rets.size();
@@ -229,6 +250,13 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         risk.setSharpe(std == 0 ? 0 : (mean - 0.02 / 252) / std * Math.sqrt(252));
         risk.setSortino(down == 0 ? 0 : (mean - 0.02 / 252) / Math.sqrt(down / Math.max(1, rets.size())) * Math.sqrt(252));
         risk.setMaxDrawdownPct(maxDd);
+        risk.setMaxDrawdownPeakDate(maxDdPeakDate);
+        risk.setMaxDrawdownTroughDate(maxDdTroughDate);
+        if (n > 0) {
+            risk.setStartDrawdownPct(startNav > 0 ? (minNav / startNav - 1) * 100 : 0);
+            risk.setStartDrawdownStartDate(startDate);
+            risk.setStartDrawdownLowDate(minNavDate);
+        }
         risk.setVar95Pct(var95);
         risk.setWinRatePct(rets.isEmpty() ? 0 : winDays * 100.0 / rets.size());
         double avgPos = equity.isEmpty() ? 0 : equity.stream()
@@ -368,7 +396,7 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
     private String exportTask(long id) {
         OptionBsTaskDetailDTO t = repo.getTask(id);
         StringBuilder b = new StringBuilder("\ufeff");
-        b.append("任务号,任务名称,状态,区间,本金,期末权益,总收益%,年化%,最大回撤%,夏普,卡玛,胜率%,交易笔数,天数,创建时间\n");
+        b.append("任务号,任务名称,状态,区间,本金,期末权益,总收益%,年化%,最大回撤（峰→谷）%,夏普,卡玛,胜率%,交易笔数,天数,创建时间\n");
         if (t != null) {
             b.append(csv(t.getTaskNo())).append(',').append(csv(t.getTaskName())).append(',')
              .append(csv(t.getStatus())).append(',').append(csv(t.getStartDate())).append("~").append(csv(t.getEndDate())).append(',')

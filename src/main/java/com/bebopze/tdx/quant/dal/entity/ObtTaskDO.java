@@ -166,23 +166,23 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal annualReturnPct;
 
     /**
-     * 最大回撤（%）
+     * 最大回撤（峰→谷，%）
      */
-    @Schema(description = "最大回撤（%）")
+    @Schema(description = "最大回撤（峰→谷，%）：任一前高到其后低点的最大跌幅")
     @TableField("max_drawdown_pct")
     private BigDecimal maxDrawdownPct;
 
     /**
-     * 最大回撤开始日期
+     * 最大回撤的前高日期
      */
-    @Schema(description = "最大回撤开始日期")
+    @Schema(description = "最大回撤的前高日期（峰值日）")
     @TableField("max_drawdown_start")
     private LocalDate maxDrawdownStart;
 
     /**
-     * 最大回撤结束日期
+     * 最大回撤的后续低点日期
      */
-    @Schema(description = "最大回撤结束日期")
+    @Schema(description = "最大回撤的后续低点日期（谷值日）")
     @TableField("max_drawdown_end")
     private LocalDate maxDrawdownEnd;
 

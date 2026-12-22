@@ -3,6 +3,8 @@ package com.bebopze.tdx.quant.common.domain.dto.obt;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.time.LocalDate;
+
 
 /**
  * 期权 BS 回测 - 风险指标。
@@ -21,8 +23,23 @@ public class OptionBsRiskMetricsDTO {
     @Schema(description = "索提诺比率")
     private double sortino;
 
-    @Schema(description = "最大回撤（%）")
+    @Schema(description = "区间最大回撤（%，负数）：区间内任一前高到其后低点的最大跌幅；前高不一定是区间起点")
     private double maxDrawdownPct;
+
+    @Schema(description = "区间最大回撤的前高日期（峰值日）")
+    private LocalDate maxDrawdownPeakDate;
+
+    @Schema(description = "区间最大回撤的后续低点日期（谷值日）")
+    private LocalDate maxDrawdownTroughDate;
+
+    @Schema(description = "区间起点最大回撤（%，负数）：区间最低净值 / 区间起点净值 - 1，仅以区间起点为基准")
+    private double startDrawdownPct;
+
+    @Schema(description = "区间起点最大回撤：区间起点日期")
+    private LocalDate startDrawdownStartDate;
+
+    @Schema(description = "区间起点最大回撤：区间最低净值日期")
+    private LocalDate startDrawdownLowDate;
 
     @Schema(description = "95% VaR（%）")
     private double var95Pct;
