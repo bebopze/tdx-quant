@@ -49,7 +49,8 @@ public enum StockTypeEnum {
     // ----------------------------------------------------
 
 
-    SIF_STOCK(22, 2, "股指期货（中金所）", 2, Lists.newArrayList("IM", "IF", "IH")),
+    // 期权标的（中金所 股指期货）
+    SIF_OPTION_UNDERLYING(22, 2, "股指期货（中金所）", 2, Lists.newArrayList("IM", "IF", "IH")),
 
 
     // ----------------------------------------------------
@@ -59,7 +60,7 @@ public enum StockTypeEnum {
     ETF_OPTION(101, null, "ETF期权", 4, Lists.newArrayList("1", "9")),
 
     // 股指期权：MO/IO/HO
-    INDEX_OPTION(102, null, "股指期权", 1, Lists.newArrayList("MO", "IO", "HO")),
+    SIF_OPTION(102, null, "股指期权（中金所）", 1, Lists.newArrayList("MO", "IO", "HO")),
 
 
     // ----------------------------------------------------
@@ -148,8 +149,8 @@ public enum StockTypeEnum {
             // 前2位
             String codePrefix = stockCode.trim().substring(0, 2);
 
-            if (SIF_STOCK.stockCodePrefixList.contains(codePrefix)) {
-                return StockTypeEnum.SIF_STOCK;
+            if (SIF_OPTION_UNDERLYING.stockCodePrefixList.contains(codePrefix)) {
+                return StockTypeEnum.SIF_OPTION_UNDERLYING;
             }
         }
 
@@ -175,8 +176,8 @@ public enum StockTypeEnum {
             // 前2位
             String codePrefix = stockCode.trim().substring(0, 2);
 
-            if (INDEX_OPTION.stockCodePrefixList.contains(codePrefix)) {
-                return StockTypeEnum.INDEX_OPTION;
+            if (SIF_OPTION.stockCodePrefixList.contains(codePrefix)) {
+                return StockTypeEnum.SIF_OPTION;
             }
         }
 
@@ -263,7 +264,7 @@ public enum StockTypeEnum {
      */
     public static boolean isOption(String stockCode) {
         StockTypeEnum stockTypeEnum = getByStockCode(stockCode);
-        return ETF_OPTION.equals(stockTypeEnum) || INDEX_OPTION.equals(stockTypeEnum);
+        return ETF_OPTION.equals(stockTypeEnum) || SIF_OPTION.equals(stockTypeEnum);
     }
 
     /**
@@ -286,8 +287,8 @@ public enum StockTypeEnum {
     public static boolean isHkUsOpStock(String stockCode) {
         StockTypeEnum stockTypeEnum = getByStockCode(stockCode);
         return HK_STOCK.equals(stockTypeEnum) || US_STOCK.equals(stockTypeEnum)
-                || SIF_STOCK.equals(stockTypeEnum)
-                || ETF_OPTION.equals(stockTypeEnum) || INDEX_OPTION.equals(stockTypeEnum);
+                || SIF_OPTION_UNDERLYING.equals(stockTypeEnum)
+                || ETF_OPTION.equals(stockTypeEnum) || SIF_OPTION.equals(stockTypeEnum);
     }
 
 

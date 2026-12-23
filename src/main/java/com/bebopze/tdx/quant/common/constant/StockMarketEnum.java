@@ -137,6 +137,10 @@ public enum StockMarketEnum {
      * 港股
      */
     private static final List<StockMarketEnum> HK_enums = Lists.newArrayList(HK_ZB, HK_CYB);
+    /**
+     * 期权
+     */
+    private static final List<StockMarketEnum> OPTION_enums = Lists.newArrayList(SHO, SZO);
 
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -188,7 +192,7 @@ public enum StockMarketEnum {
 
         // ---------- 中金所期货
 
-        if (Objects.equals(stockTypeEnum, StockTypeEnum.SIF_STOCK)) {
+        if (Objects.equals(stockTypeEnum, StockTypeEnum.SIF_OPTION_UNDERLYING)) {
             // 期权（前2位）
             String codePrefix = stockCode.trim().substring(0, 2);
 
@@ -206,7 +210,7 @@ public enum StockMarketEnum {
             // 期权（前1位）
             String codePrefix = stockCode.trim().substring(0, 1);
 
-            for (StockMarketEnum value : StockMarketEnum.values()) {
+            for (StockMarketEnum value : OPTION_enums) {
                 if (value.stockCodePrefixSet.contains(codePrefix)) {
                     return value;
                 }
@@ -216,7 +220,7 @@ public enum StockMarketEnum {
 
         // ---------- 股指期权
 
-        if (Objects.equals(stockTypeEnum, StockTypeEnum.INDEX_OPTION)) {
+        if (Objects.equals(stockTypeEnum, StockTypeEnum.SIF_OPTION)) {
             // 期权（前2位）
             String codePrefix = stockCode.trim().substring(0, 2);
 

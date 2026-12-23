@@ -1615,7 +1615,7 @@ public class KlineServiceImpl implements KlineService {
     public static int getMultiplier(StockTypeEnum stockTypeEnum) {
         // 期权合约乘数（ETF期权：10000；指数期权：100；）
         return stockTypeEnum == StockTypeEnum.ETF_OPTION || stockTypeEnum == StockTypeEnum.ETF ? 1_0000 :
-                stockTypeEnum == StockTypeEnum.INDEX_OPTION || stockTypeEnum == StockTypeEnum.SIF_STOCK ? 1_00 : 1_0000;
+                stockTypeEnum == StockTypeEnum.SIF_OPTION || stockTypeEnum == StockTypeEnum.SIF_OPTION_UNDERLYING ? 1_00 : 1_0000;
     }
 
 
