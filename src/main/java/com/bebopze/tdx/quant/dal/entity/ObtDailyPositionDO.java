@@ -119,7 +119,7 @@ public class ObtDailyPositionDO implements Serializable {
      */
     @Schema(description = "持仓数量（张）")
     @TableField("qty")
-    private Integer qty;
+    private Long qty;
 
     /**
      * 持仓均价

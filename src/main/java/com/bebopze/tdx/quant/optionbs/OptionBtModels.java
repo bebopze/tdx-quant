@@ -168,13 +168,13 @@ public class OptionBtModels {
      */
     public static class Position {
         public Contract contract;
-        public int qty;
+        public long qty;
         public double avgCost;
         public LocalDate openDate;
         public int cycleId;
         public String openReason;
-        public int initialQty;
-        public int soldQty;
+        public long initialQty;
+        public long soldQty;
         public double sellAmount;
         public double realizedPnl;
         public double maxPnlPct = -1e9;
@@ -201,14 +201,14 @@ public class OptionBtModels {
         public int type;             // 1 买 2 卖
         public Contract contract;
         public double price;
-        public int qty;
+        public long qty;
         public double amount;
         public double fee;
         public String reasonCode;
         public String reasonDesc;
         public Double triggerValue;
         public double cashAfter;
-        public int qtyAfter;
+        public long qtyAfter;
         public int cycleId;
         public LocalDate signalDate;
     }
@@ -245,7 +245,7 @@ public class OptionBtModels {
         public Contract contract;
         public LocalDate openDate;
         public LocalDate closeDate;
-        public int qty;
+        public long qty;
         public double avgCost;
         public double avgSellPrice;
         public double realizedPnl;
@@ -263,7 +263,7 @@ public class OptionBtModels {
     public static class PositionRow {
         public LocalDate date;
         public Contract contract;
-        public int qty;
+        public long qty;
         public double avgCost;
         public double closePrice;
         public double costAmount;

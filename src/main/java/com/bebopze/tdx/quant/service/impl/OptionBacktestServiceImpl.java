@@ -50,6 +50,10 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
 
     private static final ConcurrentHashMap<Long, Boolean> cancelFlags = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Integer> progressMap = new ConcurrentHashMap<>();
+    /**
+     * 结果落库是多表 delete+批量 insert；并发提交时 InnoDB gap lock 可能互锁，串行化落库阶段。
+     */
+    private static final Object RESULT_SAVE_LOCK = new Object();
 
 
     @Autowired
@@ -381,7 +385,9 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             r.taskNo = taskNo;
             progressMap.put(id, 80);
             repo.updateProgress(id, 80);
-            repo.saveResult(id, r);
+            synchronized (RESULT_SAVE_LOCK) {
+                repo.saveResult(id, r);
+            }
             progressMap.put(id, 100);
             repo.log(id, "INFO", "回测完成 final=" + String.format("%.2f", r.finalEquity)
                     + " total=" + String.format("%.2f%%", r.totalReturnPct)

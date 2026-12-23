@@ -136,7 +136,7 @@ public class ObtTradeDO implements Serializable {
      */
     @Schema(description = "成交数量（张）")
     @TableField("qty")
-    private Integer qty;
+    private Long qty;
 
     /**
      * 合约乘数
@@ -192,7 +192,7 @@ public class ObtTradeDO implements Serializable {
      */
     @Schema(description = "成交后持仓数量（张）")
     @TableField("qty_after")
-    private Integer qtyAfter;
+    private Long qtyAfter;
 
     /**
      * 信号周期ID

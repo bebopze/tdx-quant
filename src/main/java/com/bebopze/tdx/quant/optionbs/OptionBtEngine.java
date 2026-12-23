@@ -352,7 +352,7 @@ public class OptionBtEngine {
     private void reduce(List<Position> list, double ratio, LocalDate date, String code, String desc, Double trigger) {
         for (Position x : list) {
             if (x.qty <= 0) continue;
-            int q = Math.max(1, (int) Math.floor(x.qty * ratio));
+            long q = Math.max(1L, (long) Math.floor(x.qty * ratio));
             q = Math.min(q, x.qty);
             sell(x, q, date, code, desc, trigger);
         }
@@ -367,7 +367,7 @@ public class OptionBtEngine {
         while (equity >= accountTpBase * (1 + step) && guard++ < 20) {
             for (Position x : new ArrayList<>(positions.values())) {
                 if (x.qty <= 0) continue;
-                int q = Math.max(1, (int) Math.floor(x.qty * p.getAccountTpReducePct()));
+                long q = Math.max(1L, (long) Math.floor(x.qty * p.getAccountTpReducePct()));
                 sell(x, Math.min(q, x.qty), date, "ACCOUNT_TP", "账户止盈（每 +" + pctText(step) + "）", step * 100);
             }
             equity = equityAt(date);
@@ -384,7 +384,7 @@ public class OptionBtEngine {
             int guard = 0;
             double threshold = 1 + step * (x.nextSingleTp - 1);
             while (x.qty > 0 && price / x.avgCost >= threshold && guard++ < 20) {
-                int q = Math.max(1, (int) Math.floor(x.qty * p.getSingleTpReducePct()));
+                long q = Math.max(1L, (long) Math.floor(x.qty * p.getSingleTpReducePct()));
                 sell(x, Math.min(q, x.qty), date, "SINGLE_TP",
                      "单票止盈（每 +" + pctText(step) + "）", (threshold - 1) * 100D);
                 x.nextSingleTp++;
@@ -485,12 +485,12 @@ public class OptionBtEngine {
                 double remain = maxBudget - (("C".equals(side) ? callBought : putBought).getOrDefault(side, 0D));
                 double alloc = Math.min(perC, remain);
                 if (alloc <= 0) break;
-                int qty = (int) Math.floor(alloc / (price * c.multiplier));
+                long qty = (long) Math.floor(alloc / (price * c.multiplier));
                 if (qty <= 0) continue;
                 double cost = qty * price * c.multiplier;
                 double fee = qty * p.getCommissionPerContract();
                 if (cost + fee > cash - reserve) {
-                    qty = (int) Math.floor((cash - reserve - fee) / (price * c.multiplier));
+                    qty = (long) Math.floor((cash - reserve - fee) / (price * c.multiplier));
                     if (qty <= 0) continue;
                     cost = qty * price * c.multiplier;
                     fee = qty * p.getCommissionPerContract();
@@ -664,7 +664,7 @@ public class OptionBtEngine {
     // ---------------------------------------------------------------------------------------------------------------
 
 
-    private double sell(Position x, int qty, LocalDate date, String code, String desc, Double trigger) {
+    private double sell(Position x, long qty, LocalDate date, String code, String desc, Double trigger) {
         if (qty <= 0 || x.qty <= 0) return 0;
         qty = Math.min(qty, x.qty);
         double closePrice = x.lastPrice;
@@ -752,7 +752,7 @@ public class OptionBtEngine {
             long dte = ChronoUnit.DAYS.between(date, exp);
             if (dte >= p.getRollDteDays()) continue;
 
-            int qty = old.qty;
+            long qty = old.qty;
             if (qty <= 0) continue;
 
             Contract target = findRollTarget(old.contract, date);
@@ -768,7 +768,7 @@ public class OptionBtEngine {
                 continue;
             }
             double price = buyExecutionPrice(closePrice);
-            int buyQty = rollBuyQty(p.getRollMode(), qty, sellAmount, price, target.multiplier);
+            long buyQty = rollBuyQty(p.getRollMode(), qty, sellAmount, price, target.multiplier);
             if (buyQty <= 0) {
                 log.info("OptionBsEngine - {} 换月目标金额不足 1 张，已平仓 {} -> {}", date, old.contract.code, target.code);
                 continue;
@@ -776,7 +776,7 @@ public class OptionBtEngine {
             double fee = buyQty * p.getCommissionPerContract();
             double cost = buyQty * price * target.multiplier;
             if (cost + fee > cash) {
-                buyQty = (int) Math.floor((cash - fee) / (price * target.multiplier));
+                buyQty = (long) Math.floor((cash - fee) / (price * target.multiplier));
                 if (buyQty <= 0) continue;
                 cost = buyQty * price * target.multiplier;
                 fee = buyQty * p.getCommissionPerContract();
@@ -832,11 +832,11 @@ public class OptionBtEngine {
      * EQUAL_QTY    -> 与卖出数量相同（旧逻辑）；
      * EQUAL_AMOUNT -> 以卖出成交金额为目标，按目标合约名义价值向下取整（默认）。
      */
-    static int rollBuyQty(String rollMode, int sellQty, double sellAmount,
-                          double targetPrice, double targetMultiplier) {
+    static long rollBuyQty(String rollMode, long sellQty, double sellAmount,
+                           double targetPrice, double targetMultiplier) {
         if ("EQUAL_QTY".equalsIgnoreCase(rollMode) || "2".equals(rollMode)) return sellQty;
         if (targetPrice <= 0 || targetMultiplier <= 0 || sellAmount <= 0) return 0;
-        return (int) Math.floor(sellAmount / (targetPrice * targetMultiplier));
+        return (long) Math.floor(sellAmount / (targetPrice * targetMultiplier));
     }
 
     /**

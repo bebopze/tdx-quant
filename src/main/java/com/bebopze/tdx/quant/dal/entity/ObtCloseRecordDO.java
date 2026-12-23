@@ -98,7 +98,7 @@ public class ObtCloseRecordDO implements Serializable {
      */
     @Schema(description = "平仓数量（张）")
     @TableField("qty")
-    private Integer qty;
+    private Long qty;
 
     /**
      * 开仓均价
