@@ -55,12 +55,13 @@ public class OptionBtDataLoader {
         // ---------------- 2、标的（ETF / 指数） ----------------
         // 统一使用 base_option_underlying 的代码：IF300/IH50/IM1000。
         p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes().stream()
-                                                 .map(UnderlyingCodeConst::toUnderlyingCode)
-                                                 .distinct().toList()));
+                                              .map(UnderlyingCodeConst::toUnderlyingCode)
+                                              .distinct().toList()));
         p.setBenchmarkCode(UnderlyingCodeConst.toUnderlyingCode(p.getBenchmarkCode()));
 
         Set<String> needCodes = new LinkedHashSet<>(p.getUnderlyingCodes());
-        needCodes.add(p.getBenchmarkCode()); // 基准
+        boolean equalBenchmark = "EQUAL".equalsIgnoreCase(p.getBenchmarkCode());
+        if (!equalBenchmark) needCodes.add(p.getBenchmarkCode()); // 固定基准
         for (String code : needCodes) {
             OptionBtModels.Underlying u = loadUnderlying(code, from, to);
             if (u != null) data.underlyings.put(code, u);
@@ -70,16 +71,22 @@ public class OptionBtDataLoader {
         p.getUnderlyingCodes().removeIf(c -> data.underlyings.get(c) == null || data.underlyings.get(c).closes == null
                 || data.underlyings.get(c).closes.length == 0);
 
+        // 固定基准（510300）直接使用该标的收盘价；EQUAL 在交易日历构建后按所选标的生成等权指数。
         data.benchmark = data.underlyings.get(p.getBenchmarkCode());
-        if (data.benchmark == null) {
-            data.benchmark = data.underlyings.values().stream().findFirst().orElse(null);
-        }
 
         // ---------------- 3、期权合约 ----------------
         loadContracts(data, p);
 
         // ---------------- 4、交易日历 ----------------
         buildCalendar(data, p);
+
+        // 基准为 EQUAL，或配置的固定基准缺失时，按所选标的生成等权日再平衡指数（回退口径）。
+        if (data.benchmark == null) {
+            data.benchmark = buildEqualWeightBenchmark(data, p);
+            if (data.benchmark != null) {
+                log.info("OptionBsDataLoader - 基准使用等权标的组合（{} 个标的）", p.getUnderlyingCodes().size());
+            }
+        }
 
         log.info("OptionBsDataLoader - 完成 underlyings={} contracts={} calendar={} signals={}",
                  data.underlyings.size(),
@@ -91,6 +98,46 @@ public class OptionBtDataLoader {
 
     // ---------------------------------------------------------------------------------------------------------------
 
+
+    /**
+     * 等权标的组合：以每个交易日为再平衡点，对所选标的的当日简单收益率取等权平均后逐日复利。
+     * R_t = average(P_i,t / P_i,t-1 - 1)，B_t = B_t-1 * (1 + R_t)，B_0 = 1。
+     * 仅纳入当日与前一日均有实际收盘价的标的；停牌/新上市首日不参与当日收益平均，后续自然纳入。
+     */
+    static OptionBtModels.Underlying buildEqualWeightBenchmark(OptionBtData data, OptionBtParams p) {
+        if (data.calendar == null || data.calendar.isEmpty() || p.getUnderlyingCodes() == null
+                || p.getUnderlyingCodes().isEmpty()) return null;
+
+        int n = data.calendar.size();
+        OptionBtModels.Underlying b = new OptionBtModels.Underlying();
+        b.code = "EQUAL";
+        b.name = "等权标的组合";
+        b.multiplier = 1;
+        b.dates = new LocalDate[n];
+        b.closes = new double[n];
+        double level = 1.0;
+        for (int i = 0; i < n; i++) {
+            LocalDate d = data.calendar.get(i);
+            b.dates[i] = d;
+            b.indexMap.put(d, i);
+            if (i > 0) {
+                LocalDate prev = data.calendar.get(i - 1);
+                double sum = 0;
+                int count = 0;
+                for (String code : p.getUnderlyingCodes()) {
+                    OptionBtModels.Underlying u = data.underlyings.get(code);
+                    if (u == null || !u.has(d) || !u.has(prev)) continue;
+                    double cur = u.close(d), before = u.close(prev);
+                    if (Double.isNaN(cur) || Double.isNaN(before) || before <= 0) continue;
+                    sum += cur / before - 1;
+                    count++;
+                }
+                if (count > 0) level *= 1 + sum / count;
+            }
+            b.closes[i] = level;
+        }
+        return b;
+    }
 
     private void loadSignals(OptionBtData data, OptionBtParams p) {
         List<QaMarketMidCycleDO> rows = signalMapper.listUpToDate(p.getEndDate());

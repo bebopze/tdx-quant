@@ -207,9 +207,10 @@
     }
 
 
-    function renderEquity(el, rows) {
+    function renderEquity(el, rows, opts) {
         const c = chart(el), t = chartTheme();
         const data = rows || [];
+        const benchmarkName = (opts && opts.benchmarkName) || '基准';
         c.setOption({
             animationDuration: 500,
             grid: {left: 56, right: 20, top: 34, bottom: 42},
@@ -247,7 +248,7 @@
                     }
                 },
                 {
-                    name: '沪深300 基准', type: 'line', data: data.map(x => x.benchmarkNav), showSymbol: false,
+                    name: benchmarkName, type: 'line', data: data.map(x => x.benchmarkNav), showSymbol: false,
                     lineStyle: {width: 1.2, color: t.bench, type: 'dashed'}
                 }
             ]

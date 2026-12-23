@@ -119,7 +119,7 @@
 
             <div class="detail-grid">
                 <div class="card">
-                    <div class="card-head"><h3>净值与回撤</h3><span class="hint">策略 vs 沪深300</span>
+                    <div class="card-head"><h3>净值与回撤</h3><span class="hint" id="chartHint">策略 vs 沪深300</span>
                         <div class="right">
                             <button class="tab active" data-chart="equity">净值</button>
                             <button class="tab" data-chart="drawdown"
@@ -347,7 +347,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261223-af36fe820da4"></script>
+<script src="assets/common.js?v=20261224-df799f148626"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -403,6 +403,8 @@
                 }
                 $('#btnViewConfig').href = 'create.html?from=' + encodeURIComponent(id) + '&mode=view';
                 $('#btnRerun').href = 'create.html?from=' + encodeURIComponent(id);
+                const equalBenchmark = !!(task.params && task.params.benchmarkCode === 'EQUAL');
+                $('#chartHint').textContent = '策略 vs ' + (equalBenchmark ? '等权标的组合' : '沪深300');
                 renderHead();
                 renderKpi();
                 if (Number(task.status) < 2) {
@@ -479,8 +481,10 @@
 
         async function loadChart() {
             if (!equity.length) return;
-            if (chartName === 'equity') O.renderEquity($('#mainChart'), equity);
-            else if (chartName === 'drawdown') O.renderDrawdown($('#mainChart'), equity);
+            if (chartName === 'equity') {
+                const equalBenchmark = !!(task.params && task.params.benchmarkCode === 'EQUAL');
+                O.renderEquity($('#mainChart'), equity, {benchmarkName: equalBenchmark ? '等权标的组合 基准' : '沪深300 基准'});
+            } else if (chartName === 'drawdown') O.renderDrawdown($('#mainChart'), equity);
             else O.renderDaily($('#mainChart'), equity);
             bindPhaseHover();
             if (activePhase) applyPhaseMark(activePhase);
@@ -854,6 +858,9 @@
                 ['移仓换月方式', p.rollMode === 'EQUAL_QTY' ? '等量（相同数量）'
                     : (p.rollMode === 'EQUAL_AMOUNT' ? '等额（相同金额）'
                         : (p.rollMode ? String(p.rollMode) : '等量（历史任务）'))],
+                ['基准', p.benchmarkCode === 'EQUAL' ? '等权标的组合' : (p.benchmarkCode === '510300' ? '沪深300ETF（510300）' : (p.benchmarkCode || '—'))],
+                ['无风险利率', p.rf != null ? (p.rf * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '—'],
+                ['年化口径', p.annualize365 === false ? '252 交易日' : '365 自然日'],
                 ['佣金', p.commissionPerContract != null ? p.commissionPerContract + ' 元/张/边' : '—'],
                 ['滑点', p.slippageBps != null ? p.slippageBps + ' bps' : '—'],
                 ['引擎', task.engineVersion || '—'],
