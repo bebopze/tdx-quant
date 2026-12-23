@@ -186,10 +186,10 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         String curMonth = null;
         double monthStartNav = 1.0, prevNav = 1.0, peak = 0;
         double maxDd = 0, var = 0, mean = 0, down = 0;
-        double startNav = 0, minNav = 0;
+        double startNav = 0, minNav = 0, maxNav = 0;
         int n = 0, downN = 0, winDays = 0;
         LocalDate peakDate = null, maxDdPeakDate = null, maxDdTroughDate = null;
-        LocalDate startDate = null, minNavDate = null;
+        LocalDate startDate = null, minNavDate = null, maxNavDate = null;
         List<Double> rets = new ArrayList<>();
         for (ObtDailyEquityDO e : equity) {
             String d = String.valueOf(e.getTradeDate());
@@ -198,11 +198,16 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             if (n == 0) {
                 startNav = nav;
                 minNav = nav;
+                maxNav = nav;
                 startDate = e.getTradeDate();
                 minNavDate = startDate;
+                maxNavDate = startDate;
             } else if (nav < minNav) {
                 minNav = nav;
                 minNavDate = e.getTradeDate();
+            } else if (nav > maxNav) {
+                maxNav = nav;
+                maxNavDate = e.getTradeDate();
             }
             if (!mk.equals(curMonth)) {
                 curMonth = mk;
@@ -257,6 +262,9 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             risk.setStartDrawdownPct(startNav > 0 ? (minNav / startNav - 1) * 100 : 0);
             risk.setStartDrawdownStartDate(startDate);
             risk.setStartDrawdownLowDate(minNavDate);
+            risk.setStartMaxReturnPct(startNav > 0 ? (maxNav / startNav - 1) * 100 : 0);
+            risk.setStartMaxReturnStartDate(startDate);
+            risk.setStartMaxReturnHighDate(maxNavDate);
         }
         risk.setVar95Pct(var95);
         risk.setWinRatePct(rets.isEmpty() ? 0 : winDays * 100.0 / rets.size());

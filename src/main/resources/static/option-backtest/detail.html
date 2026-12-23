@@ -586,6 +586,9 @@
             const startDdRaw = ps && ps.riskMetrics ? ps.riskMetrics.startDrawdownPct : null;
             const startDd = startDdRaw == null ? '—' : Number(startDdRaw).toFixed(2) + '%';
             const startDdCls = startDdRaw == null ? '' : O.cls(startDdRaw);
+            const startMaxRetRaw = ps && ps.riskMetrics ? ps.riskMetrics.startMaxReturnPct : null;
+            const startMaxRet = startMaxRetRaw == null ? '—' : Number(startMaxRetRaw).toFixed(2) + '%';
+            const startMaxRetCls = startMaxRetRaw == null ? '' : O.cls(startMaxRetRaw);
             const trades = ps ? ps.tradeCount : 0;
             const sigN = phaseSignals(phase, ps ? ps.signals : signals).length;
             const cls = O.cls(ret);
@@ -595,6 +598,7 @@
                 <b>${phase.start} ~ ${phase.end}</b>
                 <span class="ph-type">${phase.type === 1 ? '中期底 → 顶（认购）' : '中期顶 → 底（认沽）'}</span>
                 <span class="ph-item" title="阶段累计收益率 = 阶段末权益 / 阶段首个净值日权益 - 1">阶段收益 <strong class="${cls}">${O.pct(ret)}</strong></span>
+                <span class="ph-item" title="区间起点 → 区间最高点的涨幅；公式 = 区间最高净值 / 区间起点净值 - 1">最大收益（起点→最高） <strong class="${startMaxRetCls}">${startMaxRet}</strong></span>
                 <span class="ph-item" title="区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点">最大回撤（峰→谷） <strong class="${O.cls(dd)}">${dd.toFixed(2)}%</strong></span>
                 <span class="ph-item" title="区间起点 → 区间最低点的跌幅，仅以区间起点为基准">最大回撤（起点→谷） <strong class="${startDdCls}">${startDd}</strong></span>
                 <span class="ph-item" title="阶段区间内的成交流水笔数，买入和卖出分别计一笔">交易 <strong>${O.num(trades)}</strong></span>
@@ -734,6 +738,8 @@
                 const mdd = Number(r.maxDrawdownPct || 0);
                 const startDdRaw = r.startDrawdownPct;
                 const startDd = startDdRaw == null ? '—' : Number(startDdRaw).toFixed(2) + '%';
+                const startMaxRetRaw = r.startMaxReturnPct;
+                const startMaxRet = startMaxRetRaw == null ? '—' : Number(startMaxRetRaw).toFixed(2) + '%';
                 const calmar = Math.abs(mdd) > 0 ? ret / Math.abs(mdd) : 0;
                 const p = view.phase || {};
                 const rfPct = task.params && task.params.rf != null ? Number(task.params.rf) * 100 : 2;
@@ -743,6 +749,7 @@
                     ['阶段年化', O.pct(annual), annualSub, O.cls(annual), annualTip],
                     ['最大回撤（峰→谷）', mdd.toFixed(2) + '%', drawdownDates('前高→后低', r.maxDrawdownPeakDate, r.maxDrawdownTroughDate), O.cls(mdd), '区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点'],
                     ['最大回撤（起点→谷）', startDd, drawdownDates('起点→低点', r.startDrawdownStartDate, r.startDrawdownLowDate), startDdRaw == null ? '' : O.cls(startDdRaw), '区间起点 → 区间最低点的跌幅，仅以区间起点为基准'],
+                    ['最大收益（起点→最高）', startMaxRet, drawdownDates('起点→最高', r.startMaxReturnStartDate, r.startMaxReturnHighDate), startMaxRetRaw == null ? '' : O.cls(startMaxRetRaw), '区间起点 → 区间最高点的涨幅；公式 = 区间最高净值 / 区间起点净值 - 1'],
                     ['阶段夏普', Number(r.sharpe || 0).toFixed(2), 'rf ' + rfPct.toFixed(1) + '%', O.cls(r.sharpe), '以阶段日收益率为样本，按任务配置的无风险利率（日折算 /252）计算超额收益，再按 √252 年化夏普比率'],
                     ['阶段卡玛', Number(calmar).toFixed(2), '阶段收益 / 最大回撤（峰→谷）', O.cls(calmar), '阶段累计收益率 / |最大回撤（峰→谷）|；使用阶段累计收益，不是年化收益'],
                     ['阶段胜率', Number(r.winRatePct || 0).toFixed(1) + '%', '盈利交易日', '', '阶段内日收益率 > 0 的交易日占比；首个净值日无前收，不计入'],
@@ -755,6 +762,8 @@
                 const maxDd = maxDdRaw == null ? '—' : Number(maxDdRaw).toFixed(2) + '%';
                 const startDdRaw = r.startDrawdownPct;
                 const startDd = startDdRaw == null ? '—' : Number(startDdRaw).toFixed(2) + '%';
+                const startMaxRetRaw = r.startMaxReturnPct;
+                const startMaxRet = startMaxRetRaw == null ? '—' : Number(startMaxRetRaw).toFixed(2) + '%';
                 const peakDate = r.maxDrawdownPeakDate || t.maxDrawdownStart;
                 const troughDate = r.maxDrawdownTroughDate || t.maxDrawdownEnd;
                 const annualize365 = !!(t.params && t.params.annualize365 !== false);
@@ -768,6 +777,7 @@
                     ['年化收益率', O.pct(t.annualReturnPct), annualize365 ? 'CAGR · 自然日' : 'CAGR · 交易日', O.cls(t.annualReturnPct), annualTip],
                     ['最大回撤（峰→谷）', maxDd, drawdownDates('前高→后低', peakDate, troughDate), maxDdRaw == null ? '' : O.cls(maxDdRaw), '区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点'],
                     ['最大回撤（起点→谷）', startDd, drawdownDates('起点→低点', r.startDrawdownStartDate, r.startDrawdownLowDate), startDdRaw == null ? '' : O.cls(startDdRaw), '区间起点 → 区间最低点的跌幅，仅以区间起点为基准'],
+                    ['最大收益（起点→最高）', startMaxRet, drawdownDates('起点→最高', r.startMaxReturnStartDate, r.startMaxReturnHighDate), startMaxRetRaw == null ? '' : O.cls(startMaxRetRaw), '区间起点 → 区间最高点的涨幅；公式 = 区间最高净值 / 区间起点净值 - 1'],
                     ['夏普比率', t.sharpeRatio == null ? '—' : Number(t.sharpeRatio).toFixed(2), 'rf ' + rfPct.toFixed(1) + '%', O.cls(t.sharpeRatio), '以日收益率为样本，按年化无风险利率 2%（日折算 2%/252）计算超额收益，再按 √252 年化夏普比率。'],
                     ['卡玛比率', t.calmarRatio == null ? '—' : Number(t.calmarRatio).toFixed(2), '年化 / 最大回撤（峰→谷）', O.cls(t.calmarRatio), '年化收益率 / |最大回撤（峰→谷）|。'],
                     ['胜率', t.winRatePct == null ? '—' : Number(t.winRatePct).toFixed(1) + '%', '盈利交易日', '', '日收益率 > 0 的交易日占比：盈利交易日数 / 有日收益的交易日数。'],
@@ -775,7 +785,7 @@
                 ];
             }
             const kpiEl = $('#kpis');
-            kpiEl.className = 'kpis' + (items.length === 9 ? ' k9' : '');
+            kpiEl.className = 'kpis' + (items.length >= 9 ? ' k9' : '');
             kpiEl.innerHTML = items.map(([k, v, sub, c, tip]) => `<div class="kpi"${tip ? ` title="${esc(tip)}"` : ''}><div class="k-label">${k}</div><div class="k-val ${c}">${v}</div><div class="k-sub">${sub}</div></div>`).join('');
         }
 
@@ -792,6 +802,7 @@
                 ['卡玛', Number(calmar).toFixed(2), O.cls(calmar), phase ? '阶段累计收益率 / |最大回撤（峰→谷）|；未按年化收益计算。' : '年化收益率 / |最大回撤（峰→谷）|'],
                 ['最大回撤（峰→谷）', O.pct(r.maxDrawdownPct), O.cls(r.maxDrawdownPct), '区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点'],
                 ['最大回撤（起点→谷）', O.pct(r.startDrawdownPct), O.cls(r.startDrawdownPct), '区间起点 → 区间最低点 的跌幅；公式 = 区间最低净值 / 区间起点净值 - 1'],
+                ['最大收益（起点→最高）', O.pct(r.startMaxReturnPct), O.cls(r.startMaxReturnPct), '区间起点 → 区间最高点的涨幅；公式 = 区间最高净值 / 区间起点净值 - 1'],
                 ['最长回撤天数', O.num(phase ? view.maxDrawdownDays : task.maxDrawdownDays) + ' 天', '', phase ? '阶段内权益未创前期新高的最长连续交易日数（按交易日序号差）。' : '全区间最大回撤（峰→谷）从峰顶日到谷底日的持续交易日数'],
                 ['VaR 95%', O.pct(r.var95Pct), O.cls(r.var95Pct), '日收益率的 5% 分位值；约 95% 的单日收益高于该值，负值表示亏损阈值（不年化）'],
                 ['胜率（日）', O.pct(r.winRatePct), '', '日收益率 > 0 的交易日占比；首个净值日无前收，不计入'],
