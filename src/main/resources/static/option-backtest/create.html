@@ -1028,7 +1028,10 @@
         function hydrateRuleValues(p) {
             Object.keys(ruleValues).forEach(key => {
                 const r = ruleValues[key];
-                const cap = x => key ? key + x[0].toUpperCase() + x.slice(1) : x;
+                // common 规则在后端 params 里是顶层无前缀字段（dailyBuyPct/addBuyPct...），
+                // 只有 bull/bear/long/short/矩阵规则才带前缀。
+                const prefix = key === 'common' ? '' : key;
+                const cap = x => prefix ? prefix + x[0].toUpperCase() + x.slice(1) : x;
                 const read = x => p[cap(x)];
                 if (read('dailyBuyPct') != null) r.daily = +(Number(read('dailyBuyPct')) * 100).toFixed(6);
                 if (read('addBuyPct') != null) r.add = +(Number(read('addBuyPct')) * 100).toFixed(6);
