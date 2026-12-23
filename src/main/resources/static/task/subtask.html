@@ -288,6 +288,7 @@
             </button>
         </div>
 
+
         <!-- 分隔线 -->
         <div style="height: 1px; background-color: #eee; margin: 20px 0;"></div>
 
@@ -305,8 +306,9 @@
             </select>
         </div>
         <div style="margin: 10px 0;">
-            <button class="btn-success" onclick="fillBlockKline()">📊 指定板块行情更新</button>
+            <button class="btn-success" onclick="fillBlockKline()">📊 指定 板块 行情更新</button>
         </div>
+
 
         <!-- 分隔线 -->
         <div style="height: 1px; background-color: #eee; margin: 20px 0;"></div>
@@ -325,9 +327,38 @@
             </select>
         </div>
         <div style="margin: 10px 0;">
-            <button class="btn-success" onclick="fillStockKline()">📈 指定个股行情更新</button>
+            <button class="btn-success" onclick="fillStockKline()">📈 指定 个股 行情更新</button>
+        </div>
+
+
+        <!-- 分隔线 -->
+        <div style="height: 1px; background-color: #eee; margin: 20px 0;"></div>
+
+        <!-- 指定 期权标的 更新 -->
+        <h3>指定 期权标的</h3>
+        <div class="form-group">
+            <label>期权标的代码:</label>
+            <input type="text" id="optionUnderlyingCode" value="588000" placeholder="输入期权标的代码">
+        </div>
+        <div style="margin: 10px 0;">
+            <button class="btn-success" onclick="fillOptionUnderlyingKline()">📈 指定 期权标的 行情更新</button>
+        </div>
+
+
+        <!-- 分隔线 -->
+        <div style="height: 1px; background-color: #eee; margin: 20px 0;"></div>
+
+        <!-- 指定期权更新 -->
+        <h3>指定 期权</h3>
+        <div class="form-group">
+            <label>期权代码:</label>
+            <input type="text" id="optionCode" value="10011565" placeholder="输入期权代码">
+        </div>
+        <div style="margin: 10px 0;">
+            <button class="btn-success" onclick="fillOptionKline()">📈 指定 期权 行情更新</button>
         </div>
     </div>
+
 
     <!-- 扩展数据计算 -->
     <div class="task-section">
@@ -583,6 +614,30 @@
 
         callApi(`/api/parser/tdxdata/fill/blockKline?blockCode=${blockCode}&updateType=${updateType}`,
             `板块行情更新(${blockCode})`);
+    }
+
+    function fillOptionUnderlyingKline() {
+        const optionUnderlyingCode = document.getElementById('optionUnderlyingCode').value;
+
+        if (!optionUnderlyingCode) {
+            showResult('❌ 请输入 期权标的 代码', 'error');
+            return;
+        }
+
+        callApi(`/api/parser/tdxdata/fill/fillOptionUnderlyingKline?optionUnderlyingCode=${optionUnderlyingCode}`,
+            `期权标的行情更新(${optionUnderlyingCode})`);
+    }
+
+    function fillOptionKline() {
+        const optionCode = document.getElementById('optionCode').value;
+
+        if (!optionCode) {
+            showResult('❌ 请输入 期权代码', 'error');
+            return;
+        }
+
+        callApi(`/api/parser/tdxdata/fill/fillOptionKline?optionCode=${optionCode}`,
+            `期权行情更新(${optionCode})`);
     }
 
 
