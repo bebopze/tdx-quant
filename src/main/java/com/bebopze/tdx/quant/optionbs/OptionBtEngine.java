@@ -1,5 +1,8 @@
 package com.bebopze.tdx.quant.optionbs;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDate;
@@ -451,7 +454,9 @@ public class OptionBtEngine {
     }
 
     /**
-     * 买入：按「标的等权 → 月份/档位等权」分配，整手向下取整
+     * 买入：按「标的等权 → 月份/档位等权」分配，整手向下取整。
+     * 先按等权目标金额计算整手数量；因整手/最小权利金导致的未用预算，再按“与等权目标的缺口最大”
+     * 逐手补买，避免小额资金下 75 个候选合约各分不到 1 手而几乎空仓。
      */
     private double buySide(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
                            Double trigger, String onlyUnderlying) {
@@ -473,82 +478,122 @@ public class OptionBtEngine {
                                               .collect(Collectors.groupingBy(c -> c.underlyingCode, LinkedHashMap::new, Collectors.toList()));
         if (byU.isEmpty()) return 0;
 
-        double perU = amount / byU.size();
-        double usedTotal = 0;
+        // 1) 等权目标：标的等权 → 组内合约等权；先按目标金额向下取整
+        List<BuyPlan> plans = new ArrayList<>();
         for (Map.Entry<String, List<Contract>> e : byU.entrySet()) {
             List<Contract> cs = e.getValue();
-            double perC = perU / cs.size();
+            double perC = amount / byU.size() / cs.size();
             for (Contract c : cs) {
                 double closePrice = c.closeOn(date);
                 if (Double.isNaN(closePrice) || closePrice <= 0.001D) continue;
                 double price = buyExecutionPrice(closePrice);
-                double remain = maxBudget - (("C".equals(side) ? callBought : putBought).getOrDefault(side, 0D));
-                double alloc = Math.min(perC, remain);
-                if (alloc <= 0) break;
-                long qty = (long) Math.floor(alloc / (price * c.multiplier));
-                if (qty <= 0) continue;
-                double cost = qty * price * c.multiplier;
-                double fee = qty * p.getCommissionPerContract();
-                if (cost + fee > cash - reserve) {
-                    qty = (long) Math.floor((cash - reserve - fee) / (price * c.multiplier));
-                    if (qty <= 0) continue;
-                    cost = qty * price * c.multiplier;
-                    fee = qty * p.getCommissionPerContract();
-                }
-                cash -= cost + fee;
-                dayFee += fee + (price - closePrice) * qty * c.multiplier;
-                usedTotal += cost;
-
-                Position pos = positions.get(c.code);
-                if (pos == null) {
-                    pos = new Position();
-                    pos.contract = c;
-                    pos.qty = qty;
-                    pos.avgCost = price;
-                    pos.openDate = date;
-                    pos.cycleId = cycleId;
-                    pos.openReason = reasonDesc;
-                    pos.initialQty = qty;
-                    pos.lastPrice = closePrice;
-                    positions.put(c.code, pos);
-                } else {
-                    double totalCost = pos.avgCost * pos.qty + price * qty;
-                    pos.qty += qty;
-                    pos.avgCost = totalCost / pos.qty;
-                }
-
-                if ("C".equals(side)) {
-                    callBought.merge(side, cost, Double::sum);
-                    callBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
-                            ? closePrice : data.underlyings.get(c.underlyingCode).close(date));
-                } else {
-                    putBought.merge(side, cost, Double::sum);
-                    putBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
-                            ? closePrice : data.underlyings.get(c.underlyingCode).close(date));
-                }
-
-                Trade t = new Trade();
-                t.date = date;
-                t.time = LocalTime.of(15, 0);
-                t.seq = ++tradeSeq;
-                t.type = 1;
-                t.contract = c;
-                t.price = price;
-                t.qty = qty;
-                t.amount = cost;
-                t.fee = fee;
-                t.reasonCode = reasonCode;
-                t.reasonDesc = reasonDesc;
-                t.triggerValue = trigger;
-                t.cashAfter = cash;
-                t.qtyAfter = pos.qty;
-                t.cycleId = cycleId;
-                r.trades.add(t);
+                double unitCost = price * c.multiplier;
+                if (unitCost <= 0) continue;
+                long qty = (long) Math.floor(perC / unitCost);
+                plans.add(new BuyPlan(c, closePrice, price, unitCost, perC, qty));
             }
+        }
+        if (plans.isEmpty()) return 0;
+
+        // 2) 最大缺口法：把整手取整后剩下的预算继续分配；优先补最偏离等权目标的合约。
+        double plannedCost = 0;
+        for (BuyPlan pl : plans) plannedCost += pl.qty * pl.unitCost;
+        double leftover = amount - plannedCost;
+        int guard = 0;
+        while (leftover > 1e-9 && guard++ < 100000) {
+            BuyPlan best = null;
+            double bestGap = -Double.MAX_VALUE;
+            for (BuyPlan pl : plans) {
+                if (pl.unitCost > leftover + 1e-9) continue;
+                double gap = pl.target - pl.qty * pl.unitCost;
+                if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
+                    best = pl;
+                    bestGap = gap;
+                }
+            }
+            if (best == null) break;
+            best.qty++;
+            leftover -= best.unitCost;
+        }
+
+        // 3) 应用现金/手续费约束并记账
+        double usedTotal = 0;
+        for (BuyPlan pl : plans) {
+            if (pl.qty <= 0) continue;
+            Contract c = pl.c;
+            long qty = pl.qty;
+            double cost = qty * pl.unitCost;
+            double fee = qty * p.getCommissionPerContract();
+            if (cost + fee > cash - reserve) {
+                qty = (long) Math.floor((cash - reserve - fee) / pl.unitCost);
+                if (qty <= 0) continue;
+                cost = qty * pl.unitCost;
+                fee = qty * p.getCommissionPerContract();
+            }
+            cash -= cost + fee;
+            dayFee += fee + (pl.price - pl.closePrice) * qty * c.multiplier;
+            usedTotal += cost;
+
+            Position pos = positions.get(c.code);
+            if (pos == null) {
+                pos = new Position();
+                pos.contract = c;
+                pos.qty = qty;
+                pos.avgCost = pl.price;
+                pos.openDate = date;
+                pos.cycleId = cycleId;
+                pos.openReason = reasonDesc;
+                pos.initialQty = qty;
+                pos.lastPrice = pl.closePrice;
+                positions.put(c.code, pos);
+            } else {
+                double totalCost = pos.avgCost * pos.qty + pl.price * qty;
+                pos.qty += qty;
+                pos.avgCost = totalCost / pos.qty;
+            }
+
+            if ("C".equals(side)) {
+                callBought.merge(side, cost, Double::sum);
+                callBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
+                        ? pl.closePrice : data.underlyings.get(c.underlyingCode).close(date));
+            } else {
+                putBought.merge(side, cost, Double::sum);
+                putBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
+                        ? pl.closePrice : data.underlyings.get(c.underlyingCode).close(date));
+            }
+
+            Trade t = new Trade();
+            t.date = date;
+            t.time = LocalTime.of(15, 0);
+            t.seq = ++tradeSeq;
+            t.type = 1;
+            t.contract = c;
+            t.price = pl.price;
+            t.qty = qty;
+            t.amount = cost;
+            t.fee = fee;
+            t.reasonCode = reasonCode;
+            t.reasonDesc = reasonDesc;
+            t.triggerValue = trigger;
+            t.cashAfter = cash;
+            t.qtyAfter = pos.qty;
+            t.cycleId = cycleId;
+            r.trades.add(t);
         }
 
         if (usedTotal > 0 && r.actualStartDate == null) r.actualStartDate = date;
         return usedTotal;
+    }
+
+
+    @AllArgsConstructor
+    private static class BuyPlan {
+        final Contract c;
+        final double closePrice;
+        final double price;
+        final double unitCost;
+        final double target;
+        long qty;
     }
 
     private double capitalBase() {
