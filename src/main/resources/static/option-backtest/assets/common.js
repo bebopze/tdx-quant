@@ -115,6 +115,19 @@
         return m[code] || code;
     }
 
+    function monthModeLabel(mode) {
+        const raw = String(mode == null ? '' : mode).trim();
+        if (!raw) return '—';
+        const names = {1: '当期', 2: '次级', 3: '次2级', 4: '次3级'};
+        if (/^[1-4](\s*,\s*[1-4])*$/.test(raw)) {
+            const levels = Array.from(new Set(raw.split(',').map(x => Number(x.trim())))).sort((a, b) => a - b);
+            return levels.map(x => names[x]).join(' + ');
+        }
+        if (/^NEAREST$/i.test(raw) || /^NEXT2$/i.test(raw)) return '当期 + 次级 + 次2级';
+        if (/^QUARTER$/i.test(raw)) return '旧季月模式';
+        return raw;
+    }
+
     function chartTheme() {
         const s = getComputedStyle(document.documentElement);
         const b = currentTheme() === 'b';
@@ -634,7 +647,7 @@
 
 
     window.Obt = {
-        api, apiUrl, qs, num, money, pct, cls, statusHtml, undName,
+        api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel,
         initTheme, setTheme, currentTheme, chartTheme,
         renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons, renderContribution,
         renderPager, csvDownload, toast

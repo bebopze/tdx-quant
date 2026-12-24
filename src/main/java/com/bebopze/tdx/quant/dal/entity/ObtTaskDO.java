@@ -110,9 +110,10 @@ public class ObtTaskDO implements Serializable {
     private String signalMode;
 
     /**
-     * 合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月
+     * 合约月份选择：逗号分隔的挂牌层级（1=当期、2=次级、3=次2级、4=次3级），如 "1,2,3"；
+     * 兼容旧任务 NEAREST / QUARTER / NEXT2
      */
-    @Schema(description = "合约月份选择模式：NEAREST-最近月；QUARTER-季月；NEXT2-次月及次季月")
+    @Schema(description = "合约月份选择：逗号分隔的挂牌层级（1当期/2次级/3次2级/4次3级），如 1,2,3；兼容旧 NEAREST/QUARTER/NEXT2")
     @TableField("month_mode")
     private String monthMode;
 

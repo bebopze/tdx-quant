@@ -1036,8 +1036,8 @@ public class OptionBtEngine {
                 if (!side.equals(c.callPut)) continue;
                 if (c.month < nowMonth) continue;
                 if (!c.alive(date) || c.startDate.isAfter(date)) continue;
-                if (c.expiryDate == null || ChronoUnit.DAYS.between(date, c.expiryDate) < p.getMinBuyDteDays())
-                    continue;
+                // 月份层级按行情页“实际挂牌月份”排序（先不剔除 DTE 不足的月份），
+                // 当期=第1个挂牌月、次级=第2个、次2级=第3个、次3级=第4个。
                 byMonth.computeIfAbsent(c.month, k -> new ArrayList<>()).add(c);
             }
             if (byMonth.isEmpty()) continue;
@@ -1048,8 +1048,14 @@ public class OptionBtEngine {
             for (Integer m : chosen) {
                 List<Contract> list = byMonth.get(m);
                 if (list == null || list.isEmpty()) continue;
+                // 选定月份后仍严格执行最小剩余天数（DTE）禁买约束。
+                List<Contract> tradable = list.stream()
+                        .filter(c -> c.expiryDate != null
+                                && ChronoUnit.DAYS.between(date, c.expiryDate) >= p.getMinBuyDteDays())
+                        .toList();
+                if (tradable.isEmpty()) continue;
                 List<Double> strikes = new ArrayList<>(new TreeSet<>(
-                        list.stream().map(c -> c.strike).collect(Collectors.toList())));
+                        tradable.stream().map(c -> c.strike).collect(Collectors.toList())));
                 if (strikes.isEmpty()) continue;
                 int atm = atmIndex(strikes, spot);
                 for (String tag : p.getStrikes()) {
@@ -1057,8 +1063,8 @@ public class OptionBtEngine {
                     int idx = "C".equals(side) ? atm + off : atm - off;
                     if (idx < 0 || idx >= strikes.size()) continue;
                     double k = strikes.get(idx);
-                    Contract match = list.stream().filter(c -> Math.abs(c.strike - k) < 1e-9)
-                                         .findFirst().orElse(null);
+                    Contract match = tradable.stream().filter(c -> Math.abs(c.strike - k) < 1e-9)
+                                             .findFirst().orElse(null);
                     if (match != null) out.add(match);
                 }
             }
@@ -1067,6 +1073,18 @@ public class OptionBtEngine {
     }
 
     private List<Integer> chooseMonths(List<Integer> months, int nowMonth) {
+        // 新口径：按期数绝对层级选（1=当期，2=次级，3=次2级，4=次3级），可任意勾选。
+        // 某一级超过当日实际挂牌月份数时直接跳过，不改变其它层级的含义。
+        List<Integer> levels = parseMonthLevels(p.getMonthMode());
+        if (levels != null) {
+            List<Integer> chosen = new ArrayList<>();
+            for (Integer level : levels) {
+                int idx = level - 1;
+                if (idx >= 0 && idx < months.size()) chosen.add(months.get(idx));
+            }
+            return chosen;
+        }
+        // 兼容旧保存任务的 NEAREST / QUARTER / NEXT2（新任务由创建页提交 1,2,3,4 组合）。
         List<Integer> chosen = new ArrayList<>();
         if ("QUARTER".equalsIgnoreCase(p.getMonthMode())) {
             if (!months.isEmpty()) chosen.add(months.get(0));
@@ -1085,6 +1103,24 @@ public class OptionBtEngine {
             }
         }
         return chosen;
+    }
+
+    /**
+     * 解析新的月份层级：逗号分隔的 1..4 组合（去重、升序）。非该格式返回 null，用于兼容旧 monthMode。
+     */
+    public static List<Integer> parseMonthLevels(String mode) {
+        if (mode == null) return null;
+        String text = mode.trim();
+        if (text.isEmpty()) return null;
+        List<Integer> levels = new ArrayList<>();
+        for (String part : text.split(",", -1)) {
+            String x = part.trim();
+            if (!x.matches("[1-4]")) return null;
+            int v = Integer.parseInt(x);
+            if (!levels.contains(v)) levels.add(v);
+        }
+        levels.sort(Integer::compareTo);
+        return levels.isEmpty() ? null : levels;
     }
 
     /**

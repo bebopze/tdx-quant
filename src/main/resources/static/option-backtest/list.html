@@ -309,7 +309,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261224-df799f148626"></script>
+<script src="assets/common.js?v=20261225-84bc08abe1da"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -359,7 +359,7 @@
                         <td class="sel-col"><input type="checkbox" class="bulk-select row-check" data-id="${t.id}" title="选择任务 #${t.id}" aria-label="选择任务 #${t.id}" onclick="event.stopPropagation()"${selectedIds.has(t.id) ? ' checked' : ''}></td>
                         <td class="num" style="color:var(--muted);font-family:var(--mono)">#${t.id}</td>
                         <td><span class="fav ${t.favoriteFlag == 1 ? 'on' : ''}" onclick="event.stopPropagation();fav(${t.id},${t.favoriteFlag == 1 ? 0 : 1})">${t.favoriteFlag == 1 ? '★' : '☆'}</span></td>
-                        <td><div class="task-cell"><span class="task-name">${esc(t.taskName)}</span><span class="task-id">${esc(t.taskNo)} · ${esc(t.signalMode || '')} · ${esc(t.monthMode || '')}</span></div></td>
+                        <td><div class="task-cell"><span class="task-name">${esc(t.taskName)}</span><span class="task-id">${esc(t.taskNo)} · ${esc(t.signalMode || '')} · ${esc(O.monthModeLabel(t.monthMode))}</span></div></td>
                         <td class="num" style="font-size:10.5px;color:var(--muted)">${short(t.startDate)} → ${short(t.endDate)}</td>
                         <td><div class="und-chips">${unds || '—'}</div></td>
                         <td class="num r">${O.money(t.initialCapital)}</td>

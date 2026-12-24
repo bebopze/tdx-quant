@@ -347,7 +347,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261224-df799f148626"></script>
+<script src="assets/common.js?v=20261225-84bc08abe1da"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -696,7 +696,7 @@
                 ['初始本金', O.money(task.initialCapital)],
                 ['期末权益', O.money(task.finalEquity)],
                 ['信号模式', task.signalMode === 'BOTH' ? '顶底对称' : task.signalMode === 'BOTTOM' ? '仅中期底' : '仅中期顶'],
-                ['合约月份', task.monthMode || '—'],
+                ['合约月份', O.monthModeLabel(task.monthMode)],
                 ['标的', String(task.underlyingCodes || '').split(',').filter(Boolean).length + ' 个'],
                 ['交易日数', O.num(task.totalDays)]
             ];
@@ -852,7 +852,7 @@
                 ['牛熊配置', (p.marketRegimeMode || 'COMMON') === 'SEPARATE' ? '牛熊分开' : '牛熊通用'],
                 ['多空配置', (p.directionMode || 'COMMON') === 'SEPARATE' ? '多空分开' : '多空通用'],
                 ['信号模式', p.signalMode || task.signalMode],
-                ['月份模式', p.monthMode || task.monthMode],
+                ['合约月份', O.monthModeLabel(p.monthMode || task.monthMode)],
                 ['行权价档位', (p.strikes || String(task.strikeMode || '').split(',')).join(' / ')],
                 ['每日建仓', p.dailyBuyPct != null ? (p.dailyBuyPct * 100).toFixed(0) + '%' : '—'],
                 ['逆势加仓', p.addBuyPct != null ? (p.addBuyPct * 100).toFixed(0) + '%' : '—'],

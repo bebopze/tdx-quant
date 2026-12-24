@@ -180,13 +180,13 @@
                         <div class="sec-body">
                             <div class="grid-2">
                                 <div class="field"><label>任务名称 <span class="req">*</span></label><input
-                                        id="taskName" value="中期信号 · 全标的 · 当月/次月/当季" maxlength="64">
+                                        id="taskName" value="中期信号 · 全标的 · 自选月份" maxlength="64">
                                     <div class="err">请输入任务名称</div>
                                 </div>
                                 <div class="field"><label>标签</label><input id="tags" value="中期信号, 全标的, 基线">
                                 </div>
                             </div>
-                            <div class="field" style="margin-top:12px"><label>备注</label><textarea id="remark">默认口径：当月+次月+当季；5 档行权价；每日按最新价重选；资金基数=当前总资金；收盘价成交；到期按内在价值结算。</textarea>
+                            <div class="field" style="margin-top:12px"><label>备注</label><textarea id="remark">默认口径：当期+次级+次2级（3 期，可多选）；5 档行权价；每日按最新价重选；资金基数=当前总资金；收盘价成交；到期按内在价值结算。</textarea>
                             </div>
                         </div>
                     </section>
@@ -268,7 +268,7 @@
 
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">04</span>
-                            <h3>信号与合约</h3><span class="hint">顶底信号 · 月份 · 行权价档位</span></div>
+                            <h3>信号与合约</h3><span class="hint">顶底信号 · 合约月份 · 行权价档位</span></div>
                         <div class="sec-body">
                             <div class="grid-2">
                                 <div class="field"><label>信号模式</label>
@@ -279,13 +279,21 @@
                                     </div>
                                     <div class="help">中期底买认购、中期顶买认沽；信号来自 qa_market_mid_cycle。</div>
                                 </div>
-                                <div class="field"><label>合约月份（3 档）</label>
-                                    <select id="monthMode">
-                                        <option value="NEAREST">当月 + 次月 + 当季（推荐）</option>
-                                        <option value="QUARTER">当月 + 当季 + 下季</option>
-                                        <option value="NEXT2">当月 + 次月 + 次2月</option>
-                                    </select>
-                                    <div class="help">按实际挂牌顺序取前 3 个，缺失自动顺延。</div>
+                                <div class="field"><label>合约月份（4 期，可多选）</label>
+                                    <div class="strikes" id="monthLevels">
+                                        <span class="stk on" data-level="1"><span
+                                                class="box">✓</span>当期 <em>一般当月</em></span>
+                                        <span class="stk on" data-level="2"><span
+                                                class="box">✓</span>次级 <em>一般次月</em></span>
+                                        <span class="stk on" data-level="3"><span
+                                                class="box">✓</span>次2级 <em>一般当季</em></span>
+                                        <span class="stk" data-level="4"><span
+                                                class="box"></span>次3级 <em>一般次季</em></span>
+                                    </div>
+                                    <div class="help">
+                                        按期权行情页实际挂牌月份，从近到远依次编号：当期（一般当月）→次级（一般次月）→次2级（一般当季）→次3级（一般次季）。可任意勾选组合，至少选
+                                        1 期；层级先确定，之后仍按最小剩余天数过滤可买合约，DTE 不足的所选月份跳过。
+                                    </div>
                                 </div>
                             </div>
                             <div class="field" style="margin-top:12px"><label>行权价档位（11 档）</label>
@@ -338,7 +346,7 @@
                                 <div class="field"><label>自动换月阈值 <span class="req">*</span></label>
                                     <div class="unit"><input id="rollDte" type="number" value="15" min="1"
                                                              max="60"><i>天</i></div>
-                                    <div class="help">持仓 DTE 少于该值时自动切换次月/当季/次季，默认 15 天</div>
+                                    <div class="help">持仓 DTE 少于该值时自动切换 次月/当季/次季，默认 15 天</div>
                                 </div>
                                 <div class="field"><label>移仓换月方式</label>
                                     <select id="rollMode">
@@ -521,7 +529,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261224-df799f148626"></script>
+<script src="assets/common.js?v=20261225-84bc08abe1da"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -534,6 +542,7 @@
         let sourceTask = null;
         const state = {
             underlyings: CODES.slice(),
+            monthLevels: [1, 2, 3],
             strikes: ['ITM1', 'ATM', 'OTM1', 'OTM2', 'OTM3'],
             latestDataEnd: null,
             endDateTouched: false
@@ -734,6 +743,7 @@
                 ef.classList.remove('invalid');
             }
             if (!state.underlyings.length) ok = false;
+            if (!state.monthLevels.length) ok = false;
             const mb = +$('#minBuyDte').value, rd = +$('#rollDte').value;
             const mf = $('#minBuyDte').closest('.field');
             if (!(mb > rd && mb >= 1 && rd >= 1)) {
@@ -770,8 +780,8 @@
             const daily = first.daily / 100, add = first.add / 100, maxPos = first.max / 100;
             $('#sumUnd').textContent = state.underlyings.length + ' 个';
             $('#undCount').textContent = state.underlyings.length;
-            $('#sumGrid').textContent = '3 × ' + state.strikes.length;
-            $('#sumContracts').textContent = state.underlyings.length * 3 * state.strikes.length;
+            $('#sumGrid').textContent = state.monthLevels.length + ' × ' + state.strikes.length;
+            $('#sumContracts').textContent = state.underlyings.length * state.monthLevels.length * state.strikes.length;
             $('#buildHint').textContent = keys.length > 1
                 ? `${keys.length} 套规则 · 当前首套：逐日 ${first.daily}% / 逆势 ${first.add}% / 上限 ${first.max}%`
                 : `逐日 ${first.daily}% · 逆势 ${first.add}% · 上限 ${first.max}%`;
@@ -837,7 +847,7 @@
                 ...rp('bearShort', R.bearShort),
                 underlyingCodes: state.underlyings.slice(),
                 signalMode: $('#signalSeg .active').dataset.v,
-                monthMode: $('#monthMode').value,
+                monthMode: state.monthLevels.slice().sort((a, b) => a - b).join(','),
                 strikes: state.strikes.slice(),
                 fixedContracts: $('#fixedContracts').value === 'true',
                 atmMode: $('#atmMode').value,
@@ -900,6 +910,21 @@
         $$('#signalSeg button').forEach(b => b.addEventListener('click', () => {
             $$('#signalSeg button').forEach(x => x.classList.remove('active'));
             b.classList.add('active');
+            update();
+        }));
+        $$('#monthLevels .stk').forEach(s => s.addEventListener('click', () => {
+            const lv = Number(s.dataset.level), i = state.monthLevels.indexOf(lv);
+            if (i >= 0) {
+                if (state.monthLevels.length === 1) return O.toast('至少保留 1 个合约月份');
+                state.monthLevels.splice(i, 1);
+                s.classList.remove('on');
+                s.querySelector('.box').textContent = '';
+            } else {
+                state.monthLevels.push(lv);
+                state.monthLevels.sort((a, b) => a - b);
+                s.classList.add('on');
+                s.querySelector('.box').textContent = '✓';
+            }
             update();
         }));
         $$('#strikes .stk').forEach(s => s.addEventListener('click', () => {
@@ -985,6 +1010,27 @@
             renderBuildRules();
         });
 
+        /** 旧任务兼容：NEAREST/NEXT2 实际是前3期；QUARTER 的旧季度规则近似映射为1/3/4。新任务保存 1..4 组合。 */
+        function monthLevelsFromMode(mode) {
+            const raw = String(mode == null ? '' : mode).trim();
+            if (/^[1-4](\s*,\s*[1-4])*$/.test(raw)) {
+                return Array.from(new Set(raw.split(',').map(x => Number(x.trim())))).sort((a, b) => a - b);
+            }
+            if (/^QUARTER$/i.test(raw)) return [1, 3, 4];
+            return [1, 2, 3];
+        }
+
+        function setMonthLevels(list) {
+            state.monthLevels = Array.from(new Set((list || []).map(Number).filter(x => x >= 1 && x <= 4)))
+                .sort((a, b) => a - b);
+            if (!state.monthLevels.length) state.monthLevels = [1, 2, 3];
+            $$('#monthLevels .stk').forEach(s => {
+                const on = state.monthLevels.includes(Number(s.dataset.level));
+                s.classList.toggle('on', on);
+                s.querySelector('.box').textContent = on ? '✓' : '';
+            });
+        }
+
         function setStrikes(list) {
             state.strikes = list.slice();
             $$('#strikes .stk').forEach(s => {
@@ -1054,7 +1100,7 @@
             setControlValue('capitalBase', p.capitalBase);
             setControlValue('regimeMode', p.marketRegimeMode);
             setControlValue('directionMode', p.directionMode);
-            setControlValue('monthMode', p.monthMode);
+            state.monthLevels = monthLevelsFromMode(p.monthMode);
             setControlValue('fixedContracts', p.fixedContracts == null ? null : String(!!p.fixedContracts));
             setControlValue('atmMode', p.atmMode);
             setControlValue('expiryMode', p.expiryMode);
@@ -1113,6 +1159,7 @@
             }
 
             renderUnds();
+            setMonthLevels(state.monthLevels);
             setStrikes(state.strikes);
             renderBuildRules();
             update();

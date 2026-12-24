@@ -17,7 +17,7 @@ import java.util.List;
 public class OptionBtParams {
 
     // ---------------- 基础 ----------------
-    private String taskName = "中期信号 · 全标的 · 当月/次月/当季";
+    private String taskName = "中期信号 · 全标的 · 自选月份";
     private List<String> tags = new ArrayList<>();
     private String remark = "";
 
@@ -39,7 +39,8 @@ public class OptionBtParams {
      */
     private String signalMode = "BOTH";
     /**
-     * NEAREST / QUARTER / NEXT2
+     * 合约月份选择：逗号分隔的挂牌层级（1=当期、2=次级、3=次2级、4=次3级），可任意勾选组合。
+     * 兼容旧任务值 NEAREST / QUARTER / NEXT2；新任务由创建页提交如 "1,2,3"。
      */
     private String monthMode = "NEAREST";
     /**

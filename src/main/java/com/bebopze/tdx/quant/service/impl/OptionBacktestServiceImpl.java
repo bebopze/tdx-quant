@@ -358,6 +358,20 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         }
         if (p.getDailyBuyPct() <= 0 || p.getDailyBuyPct() > 1) throw new IllegalArgumentException("每日建仓比例非法");
         if (p.getMaxPositionPct() <= 0 || p.getMaxPositionPct() > 1) throw new IllegalArgumentException("仓位上限非法");
+        // 新任务：monthMode = 按实际挂牌顺序选择的层级组合，例如 "1,2,3"；兼容旧的 NEAREST/QUARTER/NEXT2。
+        java.util.List<Integer> monthLevels = OptionBtEngine.parseMonthLevels(p.getMonthMode());
+        if (monthLevels != null) {
+            StringBuilder sb = new StringBuilder();
+            for (Integer x : monthLevels) {
+                if (sb.length() > 0) sb.append(',');
+                sb.append(x);
+            }
+            p.setMonthMode(sb.toString());
+        } else if (!"NEAREST".equalsIgnoreCase(p.getMonthMode())
+                && !"QUARTER".equalsIgnoreCase(p.getMonthMode())
+                && !"NEXT2".equalsIgnoreCase(p.getMonthMode())) {
+            throw new IllegalArgumentException("合约月份选择非法：至少选择1期，可选 1,2,3,4（当期/次级/次2级/次3级）");
+        }
         p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes()));
     }
 
