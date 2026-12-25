@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -65,6 +66,9 @@ public class OptionBtEngine {
     private final Map<String, Integer> putAddStep = new LinkedHashMap<>();
     private final Map<String, Double> callBought = new LinkedHashMap<>();
     private final Map<String, Double> putBought = new LinkedHashMap<>();
+    private final Map<String, Double> callSpentByUnderlying = new LinkedHashMap<>();
+    private final Map<String, Double> putSpentByUnderlying = new LinkedHashMap<>();
+    private double callCumGrant, putCumGrant;
 
     private List<Contract> callContracts = new ArrayList<>();
     private List<Contract> putContracts = new ArrayList<>();
@@ -143,6 +147,8 @@ public class OptionBtEngine {
                 cycleId++;
                 callBuyActive = true;
                 callBought.clear();
+                callSpentByUnderlying.clear();
+                callCumGrant = 0;
                 callBuyRef.clear();
                 callAddStep.clear();
                 callContracts = selectContracts("C", date);
@@ -173,6 +179,8 @@ public class OptionBtEngine {
                 cycleId++;
                 putBuyActive = true;
                 putBought.clear();
+                putSpentByUnderlying.clear();
+                putCumGrant = 0;
                 putBuyRef.clear();
                 putAddStep.clear();
                 putContracts = selectContracts("P", date);
@@ -454,13 +462,87 @@ public class OptionBtEngine {
     }
 
     /**
-     * 买入：按「标的等权 → 月份/档位等权」分配，整手向下取整。
-     * 先按等权目标金额计算整手数量；因整手/最小权利金导致的未用预算，只在同一标的内部按
-     * “与等权目标的缺口最大”逐手补买，避免各标的之间互相挤占预算，也避免小额资金全天空仓。
+     * 买入统一入口：按 allocationMode 选择四种预算分配方式。
      */
     private double buySide(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
                            Double trigger, String onlyUnderlying) {
         if (amount <= 0) return 0;
+        String mode = allocationMode();
+        if ("MAX_UTILIZATION".equals(mode)) {
+            return buySideMaxUtilization(side, date, amount, reasonCode, reasonDesc, trigger, onlyUnderlying);
+        }
+        if (onlyUnderlying == null && ("CUMULATIVE_EQUAL".equals(mode) || "CUMULATIVE_EQUAL_ADVANCE".equals(mode))) {
+            return buySideCumulative(side, date, amount, reasonCode, reasonDesc, trigger,
+                                     "CUMULATIVE_EQUAL_ADVANCE".equals(mode));
+        }
+        return buySideDailyEqual(side, date, amount, reasonCode, reasonDesc, trigger, onlyUnderlying);
+    }
+
+    private String allocationMode() {
+        String m = p.getAllocationMode();
+        return m == null || m.isBlank() ? "DAILY_EQUAL" : m.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private Map<String, List<Contract>> eligibleByUnderlying(String side, LocalDate date, String onlyUnderlying) {
+        List<Contract> list = ("C".equals(side) ? callContracts : putContracts);
+        return list.stream()
+                   .filter(c -> c.alive(date) && !c.startDate.isAfter(date))
+                   .filter(c -> c.expiryDate != null && ChronoUnit.DAYS.between(date, c.expiryDate) >= p.getMinBuyDteDays())
+                   .filter(c -> c.volOn(date) != 0)
+                   .filter(c -> onlyUnderlying == null || onlyUnderlying.equals(c.underlyingCode))
+                   .collect(Collectors.groupingBy(c -> c.underlyingCode, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /**
+     * 只按等权目标 floor，不做任何补买。
+     */
+    private List<BuyPlan> baseBuyPlans(List<Contract> cs, LocalDate date, double perC) {
+        List<BuyPlan> groupPlans = new ArrayList<>();
+        for (Contract c : cs) {
+            double closePrice = c.closeOn(date);
+            if (Double.isNaN(closePrice) || closePrice <= 0.001D) continue;
+            double price = buyExecutionPrice(closePrice);
+            double unitCost = price * c.multiplier;
+            if (unitCost <= 0) continue;
+            long qty = (long) Math.floor(perC / unitCost);
+            groupPlans.add(new BuyPlan(c, closePrice, price, unitCost, perC, qty));
+        }
+        return groupPlans;
+    }
+
+    /**
+     * 单标的组内：先等权 floor，再把该标的自己的余额按“离目标缺口最大”逐手补买。
+     */
+    private List<BuyPlan> groupBuyPlans(List<Contract> cs, LocalDate date, double groupBudget) {
+        List<BuyPlan> groupPlans = baseBuyPlans(cs, date, groupBudget / cs.size());
+        if (groupPlans.isEmpty()) return groupPlans;
+        double plannedCost = 0;
+        for (BuyPlan pl : groupPlans) plannedCost += pl.qty * pl.unitCost;
+        double leftover = groupBudget - plannedCost;
+        int guard = 0;
+        while (leftover > 1e-9 && guard++ < 100000) {
+            BuyPlan best = null;
+            double bestGap = -Double.MAX_VALUE;
+            for (BuyPlan pl : groupPlans) {
+                if (pl.unitCost > leftover + 1e-9) continue;
+                double gap = pl.target - pl.qty * pl.unitCost;
+                if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
+                    best = pl;
+                    bestGap = gap;
+                }
+            }
+            if (best == null) break;
+            best.qty++;
+            leftover -= best.unitCost;
+        }
+        return groupPlans;
+    }
+
+    /**
+     * DAILY_EQUAL：每个交易日每个标的独立预算，余额只在同标的组内补买，不跨日。
+     */
+    private double buySideDailyEqual(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
+                                     Double trigger, String onlyUnderlying) {
         final double base = capitalBase();
         final RuleView rv = rule(side, date);
         final double maxBudget = maxBudget(date, side);
@@ -469,60 +551,137 @@ public class OptionBtEngine {
         if (budget <= 0) return 0;
         amount = Math.min(amount, budget);
 
-        List<Contract> list = ("C".equals(side) ? callContracts : putContracts);
-        Map<String, List<Contract>> byU = list.stream()
-                                              .filter(c -> c.alive(date) && !c.startDate.isAfter(date))
-                                              .filter(c -> c.expiryDate != null && ChronoUnit.DAYS.between(date, c.expiryDate) >= p.getMinBuyDteDays())
-                                              .filter(c -> c.volOn(date) != 0)
-                                              .filter(c -> onlyUnderlying == null || onlyUnderlying.equals(c.underlyingCode))
-                                              .collect(Collectors.groupingBy(c -> c.underlyingCode, LinkedHashMap::new, Collectors.toList()));
+        Map<String, List<Contract>> byU = eligibleByUnderlying(side, date, onlyUnderlying);
         if (byU.isEmpty()) return 0;
 
-        // 1) 标的等权：每个标的独立预算 perU，预算只在同一标的内部按“月份/档位等权”分配。
-        //    不能把某个标的未用预算挪给另一个标的，否则会出现“便宜标的买满、贵标的0买入”的背离。
+        List<BuyPlan> plans = new ArrayList<>();
+        double perU = amount / byU.size();
+        for (Map.Entry<String, List<Contract>> e : byU.entrySet()) {
+            plans.addAll(groupBuyPlans(e.getValue(), date, perU));
+        }
+        if (plans.isEmpty()) return 0;
+        return executeBuyPlans(side, date, plans, reasonCode, reasonDesc, trigger, reserve);
+    }
+
+    /**
+     * CUMULATIVE_EQUAL / CUMULATIVE_EQUAL_ADVANCE：
+     * 设定累计授予总额 cumGrant；每个标的的累计目标 = min(cumGrant, maxBudget)/N。
+     * 当日可买预算 = 标的累计目标 - 该标的累计已花成本；未用额度自然留在差中，跨日继续有效。
+     * 余额只在同一标的内分配，绝不跨标的。ADVANCE 在余额不足一手时允许该标的预支一手。
+     */
+    private double buySideCumulative(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
+                                     Double trigger, boolean advance) {
+        final double base = capitalBase();
+        final RuleView rv = rule(side, date);
+        final double maxBudget = maxBudget(date, side);
+        final double reserve = base * rv.cash();
+        final double totalBought = ("C".equals(side) ? callBought : putBought).getOrDefault(side, 0D);
+        double budget = maxBudget - totalBought;
+        if (budget <= 0) return 0;
+
+        if ("C".equals(side)) callCumGrant += amount;
+        else putCumGrant += amount;
+        double cumGrant = "C".equals(side) ? callCumGrant : putCumGrant;
+        double totalTarget = Math.min(cumGrant, maxBudget);
+        Map<String, Double> spentByU = "C".equals(side) ? callSpentByUnderlying : putSpentByUnderlying;
+        Map<String, List<Contract>> byU = eligibleByUnderlying(side, date, null);
+        if (byU.isEmpty()) return 0;
+
+        int n = Math.max(1, p.getUnderlyingCodes().size());
+        double perUTarget = totalTarget / n;
+        Map<String, List<BuyPlan>> groupPlans = new LinkedHashMap<>();
+        List<BuyPlan> plans = new ArrayList<>();
+        double plannedTotal = 0;
+        for (Map.Entry<String, List<Contract>> e : byU.entrySet()) {
+            String code = e.getKey();
+            double avail = Math.max(0D, perUTarget - spentByU.getOrDefault(code, 0D));
+            if (avail <= 1e-9) continue;
+            List<BuyPlan> gp = groupBuyPlans(e.getValue(), date, avail);
+            if (gp.isEmpty()) continue;
+            groupPlans.put(code, gp);
+            plans.addAll(gp);
+            for (BuyPlan pl : gp) plannedTotal += pl.qty * pl.unitCost;
+        }
+        if (plans.isEmpty()) return 0;
+
+        if (advance) {
+            // 每个标的本次最多预支1手；不跨标的、不以牺牲其他标的已有等价额度为代价。
+            for (Map.Entry<String, List<BuyPlan>> e : groupPlans.entrySet()) {
+                List<BuyPlan> gp = e.getValue();
+                double plannedGroup = 0;
+                for (BuyPlan pl : gp) plannedGroup += pl.qty * pl.unitCost;
+                double avail = Math.max(0D, perUTarget - spentByU.getOrDefault(e.getKey(), 0D));
+                double leftover = avail - plannedGroup;
+                if (leftover <= 1e-9) continue;
+                BuyPlan cheapest = null;
+                for (BuyPlan pl : gp) if (cheapest == null || pl.unitCost < cheapest.unitCost) cheapest = pl;
+                if (cheapest != null && plannedTotal + cheapest.unitCost <= budget + 1e-9) {
+                    cheapest.qty++;
+                    plannedTotal += cheapest.unitCost;
+                }
+            }
+        }
+
+        if (plans.isEmpty()) return 0;
+        return executeBuyPlans(side, date, plans, reasonCode, reasonDesc, trigger, reserve);
+    }
+
+    /**
+     * MAX_UTILIZATION（资金利用率优先，不保证等权）：
+     * 当日按标的/月/档等权目标先 floor，全部标的未用余额放进当日公共池，再跨标的按缺口最大逐手补买。
+     * 只在当日有效，不跨日结转。
+     */
+    private double buySideMaxUtilization(String side,
+                                         LocalDate date,
+                                         double amount,
+                                         String reasonCode,
+                                         String reasonDesc,
+                                         Double trigger,
+                                         String onlyUnderlying) {
+        final double base = capitalBase();
+        final RuleView rv = rule(side, date);
+        final double maxBudget = maxBudget(date, side);
+        final double reserve = base * rv.cash();
+        double budget = maxBudget - (("C".equals(side) ? callBought : putBought).getOrDefault(side, 0D));
+        if (budget <= 0) return 0;
+        amount = Math.min(amount, budget);
+        Map<String, List<Contract>> byU = eligibleByUnderlying(side, date, onlyUnderlying);
+        if (byU.isEmpty()) return 0;
+
         List<BuyPlan> plans = new ArrayList<>();
         double perU = amount / byU.size();
         for (Map.Entry<String, List<Contract>> e : byU.entrySet()) {
             List<Contract> cs = e.getValue();
-            List<BuyPlan> groupPlans = new ArrayList<>();
-            double perC = perU / cs.size();
-            for (Contract c : cs) {
-                double closePrice = c.closeOn(date);
-                if (Double.isNaN(closePrice) || closePrice <= 0.001D) continue;
-                double price = buyExecutionPrice(closePrice);
-                double unitCost = price * c.multiplier;
-                if (unitCost <= 0) continue;
-                long qty = (long) Math.floor(perC / unitCost);
-                groupPlans.add(new BuyPlan(c, closePrice, price, unitCost, perC, qty));
-            }
-            if (groupPlans.isEmpty()) continue;
-
-            // 2) 组内最大缺口法：先按等权目标整手向下取整，再把该标的自己的剩余预算
-            //    按“离等权目标缺口最大”的合约逐手补买；仍不足一手的余额留现金。
-            double plannedCost = 0;
-            for (BuyPlan pl : groupPlans) plannedCost += pl.qty * pl.unitCost;
-            double leftover = perU - plannedCost;
-            int guard = 0;
-            while (leftover > 1e-9 && guard++ < 100000) {
-                BuyPlan best = null;
-                double bestGap = -Double.MAX_VALUE;
-                for (BuyPlan pl : groupPlans) {
-                    if (pl.unitCost > leftover + 1e-9) continue;
-                    double gap = pl.target - pl.qty * pl.unitCost;
-                    if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
-                        best = pl;
-                        bestGap = gap;
-                    }
-                }
-                if (best == null) break;
-                best.qty++;
-                leftover -= best.unitCost;
-            }
-            plans.addAll(groupPlans);
+            plans.addAll(baseBuyPlans(cs, date, perU / cs.size()));
         }
         if (plans.isEmpty()) return 0;
+        double plannedCost = 0;
+        for (BuyPlan pl : plans) plannedCost += pl.qty * pl.unitCost;
+        double leftover = amount - plannedCost;
+        int guard = 0;
+        while (leftover > 1e-9 && guard++ < 100000) {
+            BuyPlan best = null;
+            double bestGap = -Double.MAX_VALUE;
+            for (BuyPlan pl : plans) {
+                if (pl.unitCost > leftover + 1e-9) continue;
+                double gap = pl.target - pl.qty * pl.unitCost;
+                if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
+                    best = pl;
+                    bestGap = gap;
+                }
+            }
+            if (best == null) break;
+            best.qty++;
+            leftover -= best.unitCost;
+        }
+        return executeBuyPlans(side, date, plans, reasonCode, reasonDesc, trigger, reserve);
+    }
 
-        // 3) 应用现金/手续费约束并记账
+    /**
+     * 将分配方案落到真实买卖、费用、持仓和交易流水。
+     */
+    private double executeBuyPlans(String side, LocalDate date, List<BuyPlan> plans, String reasonCode,
+                                   String reasonDesc, Double trigger, double reserve) {
         double usedTotal = 0;
         for (BuyPlan pl : plans) {
             if (pl.qty <= 0) continue;
@@ -560,10 +719,12 @@ public class OptionBtEngine {
 
             if ("C".equals(side)) {
                 callBought.merge(side, cost, Double::sum);
+                callSpentByUnderlying.merge(c.underlyingCode, cost, Double::sum);
                 callBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
                         ? pl.closePrice : data.underlyings.get(c.underlyingCode).close(date));
             } else {
                 putBought.merge(side, cost, Double::sum);
+                putSpentByUnderlying.merge(c.underlyingCode, cost, Double::sum);
                 putBuyRef.putIfAbsent(c.underlyingCode, data.underlyings.get(c.underlyingCode) == null
                         ? pl.closePrice : data.underlyings.get(c.underlyingCode).close(date));
             }
@@ -586,7 +747,6 @@ public class OptionBtEngine {
             t.cycleId = cycleId;
             r.trades.add(t);
         }
-
         if (usedTotal > 0 && r.actualStartDate == null) r.actualStartDate = date;
         return usedTotal;
     }

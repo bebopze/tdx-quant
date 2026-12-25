@@ -115,6 +115,17 @@
         return m[code] || code;
     }
 
+    function allocationModeLabel(mode) {
+        const m = String(mode == null ? '' : mode).trim().toUpperCase();
+        const map = {
+            DAILY_EQUAL: '每日标的等权（余额留现金）',
+            CUMULATIVE_EQUAL: '累计标的等权（预算结转）',
+            CUMULATIVE_EQUAL_ADVANCE: '累计标的等权（允许预支一手）',
+            MAX_UTILIZATION: '资金利用率优先（不保证等权）'
+        };
+        return map[m] || (m ? m : '每日标的等权（余额留现金）');
+    }
+
     function monthModeLabel(mode) {
         const raw = String(mode == null ? '' : mode).trim();
         if (!raw) return '—';
@@ -647,7 +658,7 @@
 
 
     window.Obt = {
-        api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel,
+        api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel, allocationModeLabel,
         initTheme, setTheme, currentTheme, chartTheme,
         renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons, renderContribution,
         renderPager, csvDownload, toast

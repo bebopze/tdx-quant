@@ -372,6 +372,17 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
                 && !"NEXT2".equalsIgnoreCase(p.getMonthMode())) {
             throw new IllegalArgumentException("合约月份选择非法：至少选择1期，可选 1,2,3,4（当期/次级/次2级/次3级）");
         }
+        String allocationMode = p.getAllocationMode();
+        if (allocationMode == null || allocationMode.isBlank()) {
+            p.setAllocationMode("DAILY_EQUAL");
+        } else {
+            String am = allocationMode.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!"DAILY_EQUAL".equals(am) && !"CUMULATIVE_EQUAL".equals(am)
+                    && !"CUMULATIVE_EQUAL_ADVANCE".equals(am) && !"MAX_UTILIZATION".equals(am)) {
+                throw new IllegalArgumentException("资金分配方式非法：仅支持 DAILY_EQUAL / CUMULATIVE_EQUAL / CUMULATIVE_EQUAL_ADVANCE / MAX_UTILIZATION");
+            }
+            p.setAllocationMode(am);
+        }
         p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes()));
     }
 
@@ -425,8 +436,9 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
     private String exportTask(long id) {
         OptionBsTaskDetailDTO t = repo.getTask(id);
         StringBuilder b = new StringBuilder("\ufeff");
-        b.append("任务号,任务名称,状态,区间,本金,期末权益,总收益%,年化%,最大回撤（峰→谷）%,夏普,卡玛,胜率%,交易笔数,天数,创建时间\n");
+        b.append("任务号,任务名称,状态,区间,本金,期末权益,总收益%,年化%,最大回撤（峰→谷）%,夏普,卡玛,胜率%,交易笔数,天数,创建时间,资金分配方式\n");
         if (t != null) {
+            String allocMode = t.getParams() == null ? null : t.getParams().getAllocationMode();
             b.append(csv(t.getTaskNo())).append(',').append(csv(t.getTaskName())).append(',')
              .append(csv(t.getStatus())).append(',').append(csv(t.getStartDate())).append("~").append(csv(t.getEndDate())).append(',')
              .append(csv(t.getInitialCapital())).append(',').append(csv(t.getFinalEquity())).append(',')
@@ -434,9 +446,19 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
              .append(csv(t.getMaxDrawdownPct())).append(',').append(csv(t.getSharpeRatio())).append(',')
              .append(csv(t.getCalmarRatio())).append(',').append(csv(t.getWinRatePct())).append(',')
              .append(csv(t.getTotalTrades())).append(',').append(csv(t.getTotalDays())).append(',')
-             .append(csv(t.getGmtCreate())).append('\n');
+             .append(csv(t.getGmtCreate())).append(',').append(csv(allocationModeLabel(allocMode))).append('\n');
         }
         return b.toString();
+    }
+
+    private String allocationModeLabel(String mode) {
+        String m = mode == null ? "" : mode.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (m) {
+            case "CUMULATIVE_EQUAL" -> "累计标的等权（预算结转）";
+            case "CUMULATIVE_EQUAL_ADVANCE" -> "累计标的等权（允许预支一手）";
+            case "MAX_UTILIZATION" -> "资金利用率优先（不保证等权）";
+            default -> "每日标的等权（余额留现金）";
+        };
     }
 
     private String exportPositions(long id) {

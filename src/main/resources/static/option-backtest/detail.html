@@ -347,7 +347,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261225-84bc08abe1da"></script>
+<script src="assets/common.js?v=20261225-4401538da439"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -849,6 +849,7 @@
                 ['本金', O.money(task.initialCapital)],
                 ['交易标的', underlyingText],
                 ['资金基数', (p.capitalBase || 'EQUITY') === 'INITIAL' ? '初始本金' : '当前总资金'],
+                ['资金分配', O.allocationModeLabel(p.allocationMode || 'DAILY_EQUAL')],
                 ['牛熊配置', (p.marketRegimeMode || 'COMMON') === 'SEPARATE' ? '牛熊分开' : '牛熊通用'],
                 ['多空配置', (p.directionMode || 'COMMON') === 'SEPARATE' ? '多空分开' : '多空通用'],
                 ['信号模式', p.signalMode || task.signalMode],

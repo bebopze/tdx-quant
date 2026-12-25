@@ -77,6 +77,14 @@ public class OptionBtParams {
 
     // ---------------- 建仓 ----------------
     /**
+     * 资金分配方式：
+     * DAILY_EQUAL=每日标的等权（余额留现金）；CUMULATIVE_EQUAL=累计标的等权（预算结转，推荐）；
+     * CUMULATIVE_EQUAL_ADVANCE=累计标的等权（允许预支一手）；MAX_UTILIZATION=资金利用率优先（公共剩余池，不保证等权）。
+     * 旧任务未保存该字段时按 DAILY_EQUAL 兼容。
+     */
+    private String allocationMode = "DAILY_EQUAL";
+
+    /**
      * 建仓规则：COMMON=牛熊通用；SEPARATE=牛市/熊市分开
      */
     private String marketRegimeMode = "COMMON";

@@ -381,6 +381,19 @@
                             <div class="help" style="margin-top:8px">两者同时分开时自动生成 4 套规则：牛市做多 / 牛市做空
                                 / 熊市做多 / 熊市做空。
                             </div>
+                            <div class="grid-2" style="margin-top:12px">
+                                <div class="field"><label>资金分配方式</label>
+                                    <select id="allocationMode">
+                                        <option value="CUMULATIVE_EQUAL" selected>累计标的等权（预算结转，推荐）</option>
+                                        <option value="DAILY_EQUAL">每日标的等权（余额留现金）</option>
+                                        <option value="CUMULATIVE_EQUAL_ADVANCE">累计标的等权（允许预支一手，高级）
+                                        </option>
+                                        <option value="MAX_UTILIZATION">资金利用率优先（不保证等权，高级）</option>
+                                    </select>
+                                    <div class="help" id="allocationModeHelp"></div>
+                                    <div class="help" id="allocationModeWarn" style="color:var(--up)"></div>
+                                </div>
+                            </div>
                             <div id="buildRulesBox"></div>
                         </div>
                     </section>
@@ -529,7 +542,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261225-84bc08abe1da"></script>
+<script src="assets/common.js?v=20261225-4401538da439"></script>
 <script>
     (function () {
         const O = window.Obt;
@@ -774,6 +787,7 @@
         }
 
         function update() {
+            updateAllocationHint();
             const cap = +$('#capital').value || 0;
             const keys = activeRuleKeys();
             const first = ruleValues[keys[0]] || ruleValues.common;
@@ -836,6 +850,7 @@
                 capitalBase: $('#capitalBase').value,
                 marketRegimeMode: $('#regimeMode').value,
                 directionMode: $('#directionMode').value,
+                allocationMode: $('#allocationMode').value,
                 ...rp('', R.common),
                 ...rp('bull', R.bull),
                 ...rp('bear', R.bear),
@@ -912,6 +927,21 @@
             b.classList.add('active');
             update();
         }));
+        const ALLOCATION_MODE_HELP = {
+            CUMULATIVE_EQUAL: '每个标的每天获得相同预算；当日买不足一手的额度结转到下一交易日；只在同一标的内使用，绝不跨标的；最终累计成本尽量等权。',
+            DAILY_EQUAL: '每个交易日按标的数等分每日预算；整手不足的额度当日结束留现金，不跨日累计。',
+            CUMULATIVE_EQUAL_ADVANCE: '在累计标的等权基础上，余额不足一手时可预支本标的一手，后续额度抵扣；日度成交额可能超出当日名义预算，但累计不超上限。',
+            MAX_UTILIZATION: '当日等权目标整手取整后的全部剩余预算进入公共池，在全部标的候选合约间按缺口最大逐手补买；不跨日结转。不保证标的成本等权，可能出现某标的完全未买或占比明显偏高。'
+        };
+
+        function updateAllocationHint() {
+            const el = $('#allocationMode');
+            const help = $('#allocationModeHelp'), warn = $('#allocationModeWarn');
+            if (!el || !help) return;
+            help.textContent = ALLOCATION_MODE_HELP[el.value] || '';
+            if (warn) warn.textContent = el.value === 'MAX_UTILIZATION' ? '⚠ 不保证等权，仅用于资金利用率优先场景。' : '';
+        }
+
         $$('#monthLevels .stk').forEach(s => s.addEventListener('click', () => {
             const lv = Number(s.dataset.level), i = state.monthLevels.indexOf(lv);
             if (i >= 0) {
@@ -993,6 +1023,10 @@
             updateEndDateHint();
         });
         ['regimeMode', 'directionMode'].forEach(id => $('#' + id).addEventListener('change', renderBuildRules));
+        $('#allocationMode').addEventListener('change', () => {
+            updateAllocationHint();
+            update();
+        });
         $('#preset').addEventListener('change', e => {
             let vals, strikes;
             if (e.target.value === 'conservative') {
@@ -1100,6 +1134,7 @@
             setControlValue('capitalBase', p.capitalBase);
             setControlValue('regimeMode', p.marketRegimeMode);
             setControlValue('directionMode', p.directionMode);
+            setControlValue('allocationMode', p.allocationMode || 'DAILY_EQUAL');
             state.monthLevels = monthLevelsFromMode(p.monthMode);
             setControlValue('fixedContracts', p.fixedContracts == null ? null : String(!!p.fixedContracts));
             setControlValue('atmMode', p.atmMode);
