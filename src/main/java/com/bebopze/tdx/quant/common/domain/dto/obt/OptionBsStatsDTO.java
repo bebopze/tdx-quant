@@ -41,5 +41,6 @@ public class OptionBsStatsDTO {
     @Schema(description = "交易笔数")
     private long tradeCount;
 
-
+    @Schema(description = "顶底周期收益摘要（仅全区间stats返回；按信号日切分）")
+    private List<OptionBsCycleSummaryDTO> cycleSummaries = new ArrayList<>();
 }

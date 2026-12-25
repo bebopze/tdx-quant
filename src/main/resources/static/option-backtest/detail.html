@@ -11,6 +11,499 @@
                 grid-template-columns: repeat(5, minmax(0, 1fr));
             }
         }
+
+        /* ===== 顶/底周期收益时间线（P5 内嵌联动） ===== */
+        .cycle-module {
+            margin-bottom: 12px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .cy-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px 5px;
+        }
+
+        .cy-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .cy-title:before {
+            content: "";
+            width: 3px;
+            height: 14px;
+            border-radius: 2px;
+            background: var(--accent);
+        }
+
+        .cy-hint {
+            font-size: 10px;
+            color: var(--dim);
+            font-weight: 400;
+        }
+
+        .cy-actions {
+            display: flex;
+            gap: 5px;
+            flex: none;
+        }
+
+        .cy-btn {
+            border: 1px solid var(--border-2);
+            background: var(--panel);
+            color: var(--text-2);
+            border-radius: 5px;
+            padding: 5px 8px;
+            font-size: 10.5px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .cy-btn:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .cy-btn:disabled {
+            opacity: .35;
+            cursor: not-allowed;
+        }
+
+        .cy-btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .cy-btn-primary:hover:not(:disabled) {
+            color: #fff;
+            opacity: .9;
+        }
+
+        .cy-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+            padding: 0 14px 6px;
+            font-size: 10px;
+            color: var(--muted);
+        }
+
+        .cy-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            margin-right: 4px;
+            vertical-align: 0;
+        }
+
+        .cy-dot.up {
+            background: var(--up);
+        }
+
+        .cy-dot.down {
+            background: var(--down);
+        }
+
+        .cy-muted {
+            color: var(--dim);
+        }
+
+        .cy-ribbon {
+            display: flex;
+            align-items: stretch;
+            gap: 2px;
+            height: 34px;
+            margin: 0 14px;
+            border-radius: 5px;
+            overflow: hidden;
+            background: var(--panel-2);
+        }
+
+        .cy-seg {
+            min-width: 2px;
+            padding: 0;
+            cursor: pointer;
+            border: 0;
+            border-top: 4px solid transparent;
+            position: relative;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .cy-seg.type-1 {
+            background: linear-gradient(180deg, rgba(255, 77, 79, .17), rgba(255, 77, 79, .04));
+            border-top-color: var(--up);
+        }
+
+        .cy-seg.type-3 {
+            background: linear-gradient(180deg, rgba(23, 201, 100, .16), rgba(23, 201, 100, .04));
+            border-top-color: var(--down);
+        }
+
+        .cy-seg:hover {
+            filter: brightness(1.08);
+        }
+
+        .cy-seg.cy-on {
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+            z-index: 2;
+        }
+
+        .cy-seg .cy-seq {
+            position: absolute;
+            left: 3px;
+            top: 4px;
+            font: 600 8.5px var(--mono);
+            color: var(--text-2);
+            opacity: .75;
+        }
+
+        .cy-seg.cy-tiny .cy-seq {
+            display: none;
+        }
+
+        .cy-axis {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 14px 0;
+            color: var(--dim);
+            font-size: 9px;
+        }
+
+        .cy-selection {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            min-height: 39px;
+            padding: 6px 14px;
+            border-top: 1px solid var(--border);
+            background: var(--panel-2);
+        }
+
+        .cy-selection .cy-empty {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .cy-pill {
+            font: 600 10px var(--mono);
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid var(--border-2);
+            border-radius: 4px;
+            padding: 1px 5px;
+        }
+
+        .cy-date {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--text-2);
+        }
+
+        .cy-dirtag {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        .cy-dirtag.y {
+            background: rgba(255, 77, 79, .12);
+            color: var(--up);
+            border: 1px solid rgba(255, 77, 79, .28);
+        }
+
+        .cy-dirtag.n {
+            background: rgba(23, 201, 100, .10);
+            color: var(--down);
+            border: 1px solid rgba(23, 201, 100, .28);
+        }
+
+        .cy-selret {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -.3px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .cy-selmeta {
+            font-size: 10.5px;
+            color: var(--muted);
+        }
+
+        .cy-selright {
+            margin-left: auto;
+            font-size: 10px;
+            color: var(--dim);
+        }
+
+        .cy-matrix {
+            border-top: 1px solid var(--border);
+        }
+
+        .cy-matrix > summary {
+            list-style: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            font-size: 11px;
+            background: var(--panel);
+            user-select: none;
+        }
+
+        .cy-matrix > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .cy-matrix > summary:before {
+            content: "▸";
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .cy-matrix[open] > summary:before {
+            content: "▾";
+        }
+
+        .cy-matrix-title {
+            font-weight: 600;
+            color: var(--text-2);
+        }
+
+        .cy-matrix-total {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-radius: 4px;
+            padding: 1px 5px;
+        }
+
+        .cy-matrix-hint {
+            margin-left: auto;
+            font-size: 10px;
+            color: var(--dim);
+        }
+
+        .cy-matrix-body {
+            border-top: 1px solid var(--border);
+            background: var(--panel);
+        }
+
+        .cy-matrix-tools {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 8px 14px;
+        }
+
+        .cy-ftabs {
+            display: flex;
+            gap: 4px;
+        }
+
+        .cy-filter {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        .cy-filter.cy-on {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .cy-matrix-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cy-search {
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+            color: var(--text);
+            border-radius: 4px;
+            padding: 4px 7px;
+            font-size: 10.5px;
+            width: 215px;
+        }
+
+        .cy-count {
+            font-size: 10px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .cy-table-wrap {
+            overflow: auto;
+            max-height: 430px;
+            border-top: 1px solid var(--border);
+        }
+
+        .cy-matrix-table {
+            width: 100%;
+            min-width: 1380px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+
+        .cy-matrix-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--table-head);
+            color: var(--text-2);
+            font-weight: 600;
+            text-align: right;
+            padding: 6px 7px;
+            border-bottom: 1px solid var(--border-2);
+            line-height: 1.35;
+            user-select: none;
+        }
+
+        .cy-matrix-table th[data-cy-sort] {
+            cursor: pointer;
+        }
+
+        .cy-matrix-table th[data-cy-sort]:hover {
+            color: var(--accent);
+        }
+
+        .cy-matrix-table th[data-cy-sort]:after {
+            content: " ↕";
+            color: var(--dim);
+            font-size: 8px;
+        }
+
+        .cy-matrix-table th.cy-sort-asc:after {
+            content: " ▲";
+            color: var(--accent);
+        }
+
+        .cy-matrix-table th.cy-sort-desc:after {
+            content: " ▼";
+            color: var(--accent);
+        }
+
+        .cy-matrix-table th.cy-l {
+            text-align: left;
+        }
+
+        .cy-matrix-table td {
+            text-align: right;
+            padding: 6px 7px;
+            border-bottom: 1px solid var(--row-line);
+            vertical-align: middle;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .cy-matrix-table td.cy-l {
+            text-align: left;
+        }
+
+        .cy-matrix-table tbody tr {
+            cursor: pointer;
+        }
+
+        .cy-matrix-table tbody tr:nth-child(even) td {
+            background: var(--panel-2);
+        }
+
+        .cy-matrix-table tbody tr:hover td {
+            background: var(--hover);
+        }
+
+        .cy-matrix-table tbody tr.cy-on td {
+            background: var(--accent-soft);
+            box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+        }
+
+        .cy-matrix-table .cy-no {
+            font: 600 10px var(--mono);
+            color: var(--accent-2);
+        }
+
+        .cy-matrix-table .cy-date2 {
+            display: block;
+            font: 10px var(--mono);
+            color: var(--text-2);
+        }
+
+        .cy-matrix-table .cy-days {
+            display: block;
+            font-size: 9px;
+            color: var(--dim);
+        }
+
+        .cy-matrix-table .cy-dirtag {
+            font-size: 9.5px;
+            padding: 0 4px;
+        }
+
+        .cy-matrix-foot {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 14px;
+            font-size: 10px;
+            color: var(--dim);
+            border-top: 1px solid var(--border);
+        }
+
+        .cy-novalue {
+            color: var(--dim);
+        }
+
+        @media (max-width: 980px) {
+            .cy-head {
+                flex-direction: column;
+            }
+
+            .cy-actions {
+                flex-wrap: wrap;
+            }
+
+            .cy-ribbon {
+                height: 28px;
+            }
+
+            .cy-selright {
+                display: none;
+            }
+
+            .cy-search {
+                width: 160px;
+            }
+        }
     </style>
     <link rel="stylesheet" href="assets/contract-bs.css?v=22041ec475bd">
     <script>
@@ -114,6 +607,71 @@
             </div>
 
             <div class="meta-bar" id="metaBar"></div>
+
+            <!-- 顶/底周期收益时间线：点击周期仍在本页联动现有阶段统计（不新开页面） -->
+            <section class="cycle-module hidden" id="cycleModule" aria-label="顶底周期收益时间线">
+                <div class="cy-head">
+                    <div class="cy-title">顶 / 底周期收益时间线
+                        <span class="cy-hint">按中期信号切分全部区间 · 按存续自然日等比例 · 点击切换</span>
+                    </div>
+                    <div class="cy-actions">
+                        <button type="button" class="cy-btn" id="cyPrev" disabled>← 上一周期</button>
+                        <button type="button" class="cy-btn" id="cyNext" disabled>下一周期 →</button>
+                        <button type="button" class="cy-btn cy-btn-primary" id="cyClear">回到全区间</button>
+                    </div>
+                </div>
+                <div class="cy-legend">
+                    <span><i class="cy-dot up"></i>底→顶 · 认购周期</span>
+                    <span><i class="cy-dot down"></i>顶→底 · 认沽周期</span>
+                    <span class="cy-muted">底色=周期方向 · 选中高亮 · 悬停可看区间收益</span>
+                </div>
+                <div class="cy-ribbon" id="cyRibbon" role="group" aria-label="选择顶底周期"></div>
+                <div class="cy-axis" id="cyAxis"></div>
+                <div class="cy-selection" id="cySelection"></div>
+                <details class="cy-matrix" id="cyMatrix">
+                    <summary><span class="cy-matrix-title">全部周期对照</span><span class="cy-matrix-total"
+                                                                                    id="cyMatrixTotal"></span><span
+                            class="cy-matrix-hint">点击展开/收起 · 全字段矩阵 · 表头可排序</span></summary>
+                    <div class="cy-matrix-body">
+                        <div class="cy-matrix-tools">
+                            <div class="cy-ftabs" id="cyMatrixDirs">
+                                <button type="button" class="cy-filter cy-on" data-cy-dir="ALL">全部</button>
+                                <button type="button" class="cy-filter" data-cy-dir="1">底→顶</button>
+                                <button type="button" class="cy-filter" data-cy-dir="3">顶→底</button>
+                            </div>
+                            <div class="cy-matrix-right">
+                                <input class="cy-search" id="cyMatrixSearch" type="search"
+                                       placeholder="筛选周期 / 日期（如 2026 或 06-24）" aria-label="筛选周期">
+                                <span class="cy-count" id="cyMatrixCount"></span>
+                            </div>
+                        </div>
+                        <div class="cy-table-wrap">
+                            <table class="cy-matrix-table" aria-label="全部顶底周期收益对照">
+                                <thead>
+                                <tr>
+                                    <th data-cy-sort="seq">区间</th>
+                                    <th data-cy-sort="startDate">日期</th>
+                                    <th data-cy-sort="signalType">方向</th>
+                                    <th data-cy-sort="finalEquity" class="cy-r">阶段期末权益</th>
+                                    <th data-cy-sort="periodReturnPct" class="cy-r">阶段收益率</th>
+                                    <th data-cy-sort="annualReturnPct" class="cy-r">阶段年化</th>
+                                    <th data-cy-sort="maxDrawdownPct" class="cy-r">最大回撤（峰→谷）</th>
+                                    <th data-cy-sort="startDrawdownPct" class="cy-r">最大回撤（起点→谷）</th>
+                                    <th data-cy-sort="startMaxReturnPct" class="cy-r">最大收益（起点→最高）</th>
+                                    <th data-cy-sort="sharpe" class="cy-r">阶段夏普</th>
+                                    <th data-cy-sort="calmar" class="cy-r">阶段卡玛</th>
+                                    <th data-cy-sort="winRatePct" class="cy-r">阶段胜率</th>
+                                    <th data-cy-sort="tradeCount" class="cy-r">阶段交易笔数</th>
+                                </tr>
+                                </thead>
+                                <tbody id="cyMatrixBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="cy-matrix-foot"><span>点击任意行切换当前周期，上方时间线与本页 KPI 同步</span><span>字段口径与阶段统计一致</span>
+                        </div>
+                    </div>
+                </details>
+            </section>
 
             <div class="kpis" id="kpis"></div>
 
@@ -353,6 +911,7 @@
     (function () {
         const O = window.Obt;
         const $ = s => document.querySelector(s);
+        const $$ = s => Array.from(document.querySelectorAll(s));
         const id = Number(O.qs('id', 0));
         let task = null, stats = null, equity = [], signals = [];
         const TAB_KEYS = ['pos', 'closed', 'trade', 'equity', 'signal', 'param'];
@@ -364,6 +923,11 @@
         let currentRowOffset = 0;
         let summaryRows = [];
         const phaseCache = new Map();
+        let cycleSummaries = [];
+        let cycleMatrixSort = {key: 'seq', dir: -1};
+        let cycleMatrixDir = 'ALL';
+        let cycleMatrixQuery = '';
+        let cycleControlsBound = false;
         let posRows = [], closedRows = [], tradeRows = [];
         let equityByDate = new Map();
         let posKey = null, closedKey = null, tradeKey = null;
@@ -465,6 +1029,8 @@
             equity = stats.equity || [];
             equityByDate = new Map(equity.map(e => [String(e.tradeDate || '').slice(0, 10), e]));
             signals = stats.signals || [];
+            cycleSummaries = Array.isArray(stats.cycleSummaries) ? stats.cycleSummaries : [];
+            renderCycleModule();
             renderKpi(stats);
             renderRisk();
             renderSignals();
@@ -626,10 +1192,14 @@
             renderSignals(phaseSig);
             showPhaseBar(phase, ps);
             applyPhaseMark(phase);
+            syncCycleActive();
         }
 
         async function hoverPhase(date) {
-            const phase = phaseForDate(date);
+            await selectPhase(phaseForDate(date));
+        }
+
+        async function selectPhase(phase) {
             if (!phase) {
                 clearPhase();
                 return;
@@ -640,6 +1210,7 @@
             $('#phaseBar').className = 'phase-bar ' + (phase.type === 1 ? 'phase-bull' : 'phase-bear');
             $('#phaseBar').classList.remove('hidden');
             $('#phaseBar').innerHTML = `<b>${phase.start} ~ ${phase.end}</b><span class="ph-item">加载阶段统计…</span>`;
+            syncCycleActive();
             const cached = phaseCache.get(phase.key);
             if (cached) {
                 applyPhase(cached, phase);
@@ -656,7 +1227,10 @@
         }
 
         function clearPhase() {
-            if (!activePhase && !phaseView) return;
+            if (!activePhase && !phaseView) {
+                syncCycleActive();
+                return;
+            }
             activePhase = null;
             phaseView = null;
             clearPhaseMark();
@@ -667,9 +1241,10 @@
                 heatmapLevel = heatmapOverviewLevel;
                 drawHeatmap(stats);
                 O.renderSellReasons($('#sellChart'), stats.sellReasons || {});
-                O.renderContribution($('#contribChart'), stats.contribution || []);
+                O.renderContribution($('#contribChart'), stats.contribution || {});
                 renderSignals();
             }
+            syncCycleActive();
         }
 
         function bindPhaseHover() {
@@ -683,6 +1258,229 @@
             };
             if (c.__phaseBound) return;
             c.__phaseBound = true;
+        }
+
+
+        // ===== 顶/底周期收益时间线（P5 内嵌联动）=====
+        // cycleSummaries 来自全区间 /stats 的新字段 cycleSummaries（一次计算，不额外发 36 次请求）。
+        function cyPct(v, d = 2) {
+            if (v == null || v === '') return '—';
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '—';
+            return (n > 0 ? '+' : '') + n.toLocaleString('en-US', {
+                minimumFractionDigits: d,
+                maximumFractionDigits: d
+            }) + '%';
+        }
+
+        function cyNum(v, d = 2) {
+            if (v == null || v === '') return '—';
+            const n = Number(v);
+            return Number.isFinite(n) ? n.toLocaleString('en-US', {
+                minimumFractionDigits: d,
+                maximumFractionDigits: d
+            }) : '—';
+        }
+
+        function cyInt(v) {
+            if (v == null || v === '') return '—';
+            return Math.round(Number(v)).toLocaleString('en-US');
+        }
+
+        function cyEq(v) {
+            if (v == null || v === '') return '—';
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '—';
+            const a = Math.abs(n);
+            if (a >= 1e12) return '¥' + (n / 1e12).toFixed(3) + '万亿';
+            if (a >= 1e8) return '¥' + (n / 1e8).toFixed(2) + '亿';
+            return '¥' + cyInt(n);
+        }
+
+        function cyExact(v) {
+            const n = Number(v);
+            return Number.isFinite(n) ? '¥' + n.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) : '—';
+        }
+
+        function cyTypeLabel(t) {
+            return Number(t) === 1 ? '底→顶' : '顶→底';
+        }
+
+        function cyTypeClass(t) {
+            return Number(t) === 1 ? 'y' : 'n';
+        }
+
+        function cyFind(key) {
+            return cycleSummaries.find(c => c.key === key);
+        }
+
+        function cyPhase(c) {
+            return {
+                key: c.key, start: c.startDate, end: c.endDate, last: c.seq === cycleSummaries.length,
+                type: Number(c.signalType), cycleId: c.cycleId
+            };
+        }
+
+        function selectCycleByKey(key) {
+            const c = cyFind(key);
+            if (c) selectPhase(cyPhase(c));
+        }
+
+        function renderCycleModule() {
+            const box = $('#cycleModule');
+            if (!box) return;
+            if (!cycleSummaries.length) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            $('#cyMatrixTotal').textContent = cycleSummaries.length + ' 个区间';
+            renderCycleRibbon();
+            renderCycleAxis();
+            renderCycleMatrix();
+            bindCycleControlsOnce();
+            syncCycleActive();
+        }
+
+        function renderCycleAxis() {
+            const a = $('#cyAxis');
+            const y0 = Number(String(cycleSummaries[0].startDate).slice(0, 4));
+            const y1 = Number(String(cycleSummaries[cycleSummaries.length - 1].endDate).slice(0, 4));
+            const a2 = [];
+            if (Number.isFinite(y0) && Number.isFinite(y1)) {
+                for (let y = y0; y <= y1; y++) a2.push(y);
+            }
+            a.innerHTML = a2.map(y => `<span>${y}</span>`).join('');
+        }
+
+        function renderCycleRibbon() {
+            const rb = $('#cyRibbon');
+            rb.innerHTML = cycleSummaries.map(c => {
+                const t = `区间 #${c.seq} · ${c.startDate} → ${c.endDate} · ${cyTypeLabel(c.signalType)} · 收益 ${cyPct(c.periodReturnPct)}`;
+                const w = Math.max(Number(c.calendarDays) || 1, 8);
+                return `<button type="button" class="cy-seg ${Number(c.calendarDays) < 24 ? 'cy-tiny' : ''} type-${Number(c.signalType)}" data-cycle-key="${esc(c.key)}" style="flex:${w} 1 0" title="${esc(t)}" aria-label="${esc(t)}" aria-pressed="false"><span class="cy-seq">${c.seq}</span></button>`;
+            }).join('');
+        }
+
+        function renderCycleMatrix() {
+            const body = $('#cyMatrixBody');
+            if (!body) return;
+            const q = cycleMatrixQuery.trim().toLowerCase();
+            let list = cycleSummaries.filter(c => cycleMatrixDir === 'ALL' || String(c.signalType) === cycleMatrixDir);
+            if (q) list = list.filter(c => [c.startDate, c.endDate, c.seq, c.cycleId, cyTypeLabel(c.signalType)]
+                .concat([cyPct(c.periodReturnPct), cyPct(c.maxDrawdownPct)])
+                .join(' ').toLowerCase().includes(q));
+            const key = cycleMatrixSort.key, dir = cycleMatrixSort.dir;
+            list = list.slice().sort((a, b) => {
+                const aa = a[key], bb = b[key];
+                if (key === 'startDate' || key === 'endDate') return String(aa || '').localeCompare(String(bb || '')) * dir;
+                const an = aa == null ? -Infinity : Number(aa), bn = bb == null ? -Infinity : Number(bb);
+                return (an - bn) * dir;
+            });
+            body.innerHTML = list.map(c => {
+                const titleMdd = `前高 ${c.maxDrawdownPeakDate || '—'} → 后低 ${c.maxDrawdownTroughDate || '—'}`;
+                const titleSmr = `起点之后最高 ${c.startMaxReturnHighDate || '—'}`;
+                return `<tr class="cy-mrow" data-cycle-key="${esc(c.key)}" tabindex="0" aria-label="${esc('区间 ' + c.seq + '，' + c.startDate + ' 至 ' + c.endDate + '，收益 ' + cyPct(c.periodReturnPct))}">
+                    <td class="cy-l"><span class="cy-no">#${c.seq}</span></td>
+                    <td class="cy-l"><span class="cy-date2">${esc(c.startDate)} → ${esc(c.endDate)}</span><span class="cy-days">${c.calendarDays}自然日 / ${c.tradingDays}净值日</span></td>
+                    <td class="cy-l"><span class="cy-dirtag ${cyTypeClass(c.signalType)}">${cyTypeLabel(c.signalType)}</span></td>
+                    <td title="${esc(cyExact(c.finalEquity))}">${cyEq(c.finalEquity)}</td>
+                    <td class="${O.cls(c.periodReturnPct)}">${cyPct(c.periodReturnPct)}</td>
+                    <td class="${O.cls(c.annualReturnPct)}">${cyPct(c.annualReturnPct)}</td>
+                    <td class="${O.cls(c.maxDrawdownPct)}" title="${esc(titleMdd)}">${cyPct(c.maxDrawdownPct)}</td>
+                    <td class="${O.cls(c.startDrawdownPct)}">${cyPct(c.startDrawdownPct)}</td>
+                    <td class="${O.cls(c.startMaxReturnPct)}" title="${esc(titleSmr)}">${cyPct(c.startMaxReturnPct)}</td>
+                    <td class="${O.cls(c.sharpe)}">${cyNum(c.sharpe)}</td>
+                    <td class="${O.cls(c.calmar)}">${cyNum(c.calmar)}</td>
+                    <td>${cyPct(c.winRatePct, 1)}</td>
+                    <td>${cyInt(c.tradeCount)}</td>
+                </tr>`;
+            }).join('');
+            $('#cyMatrixCount').textContent = list.length === cycleSummaries.length
+                ? `共 ${cycleSummaries.length} 个区间` : `显示 ${list.length} / ${cycleSummaries.length}`;
+            $$('#cyMatrix thead th[data-cy-sort]').forEach(th => {
+                th.classList.toggle('cy-sort-asc', th.dataset.cySort === key && dir === 1);
+                th.classList.toggle('cy-sort-desc', th.dataset.cySort === key && dir === -1);
+            });
+            $$('#cyMatrixDirs .cy-filter').forEach(b => b.classList.toggle('cy-on', b.dataset.cyDir === cycleMatrixDir));
+            syncCycleActive();
+        }
+
+        function renderCycleSelection() {
+            const el = $('#cySelection');
+            if (!el) return;
+            const c = activePhase ? cyFind(activePhase.key) : null;
+            if (!c) {
+                el.innerHTML = `<span class="cy-pill">全区间</span><span class="cy-empty">点击时间带或「全部周期对照」选择一个区间，顶部 KPI、风险指标、图表、热力图、贡献、信号与阶段条同页联动刷新。</span>`;
+            } else {
+                el.innerHTML = `<span class="cy-pill">当前选中 区间 #${c.seq}</span><span class="cy-date">${esc(c.startDate)} → ${esc(c.endDate)}</span><span class="cy-dirtag ${cyTypeClass(c.signalType)}">${cyTypeLabel(c.signalType)} · ${c.signalType === 1 ? '认购' : '认沽'}</span><span class="cy-selret ${O.cls(c.periodReturnPct)}">${cyPct(c.periodReturnPct)}</span><span class="cy-selmeta">最大回撤 ${cyPct(c.maxDrawdownPct, 1)} · 夏普 ${cyNum(c.sharpe, 2)} · ${cyInt(c.tradeCount)} 笔</span><span class="cy-selright">同页联动中 · 点击上方「回到全区间」恢复</span>`;
+            }
+            const idx = c ? cycleSummaries.indexOf(c) : -1;
+            const prev = $('#cyPrev'), next = $('#cyNext'), clear = $('#cyClear');
+            if (prev) prev.disabled = idx <= 0;
+            if (next) next.disabled = idx < 0 || idx >= cycleSummaries.length - 1;
+            if (clear) clear.disabled = !c;
+        }
+
+        function syncCycleActive() {
+            const key = activePhase ? activePhase.key : '';
+            $$('#cyRibbon [data-cycle-key], #cyMatrixBody [data-cycle-key]').forEach(el => {
+                const on = !!key && el.dataset.cycleKey === key;
+                el.classList.toggle('cy-on', on);
+                if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            renderCycleSelection();
+        }
+
+        function bindCycleControlsOnce() {
+            if (cycleControlsBound) return;
+            cycleControlsBound = true;
+            $('#cyRibbon').addEventListener('click', e => {
+                const b = e.target.closest('[data-cycle-key]');
+                if (b) selectCycleByKey(b.dataset.cycleKey);
+            });
+            $('#cyMatrixBody').addEventListener('click', e => {
+                const tr = e.target.closest('tr[data-cycle-key]');
+                if (tr) selectCycleByKey(tr.dataset.cycleKey);
+            });
+            $('#cyMatrixBody').addEventListener('keydown', e => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                const tr = e.target.closest('tr[data-cycle-key]');
+                if (tr) {
+                    e.preventDefault();
+                    selectCycleByKey(tr.dataset.cycleKey);
+                }
+            });
+            $('#cyPrev').addEventListener('click', () => {
+                const i = activePhase ? cycleSummaries.findIndex(c => c.key === activePhase.key) : -1;
+                if (i > 0) selectCycleByKey(cycleSummaries[i - 1].key);
+            });
+            $('#cyNext').addEventListener('click', () => {
+                const i = activePhase ? cycleSummaries.findIndex(c => c.key === activePhase.key) : -1;
+                if (i >= 0 && i < cycleSummaries.length - 1) selectCycleByKey(cycleSummaries[i + 1].key);
+            });
+            $('#cyClear').addEventListener('click', clearPhase);
+            $('#cyMatrixDirs').addEventListener('click', e => {
+                const b = e.target.closest('[data-cy-dir]');
+                if (!b) return;
+                cycleMatrixDir = b.dataset.cyDir;
+                renderCycleMatrix();
+            });
+            $('#cyMatrixSearch').addEventListener('input', e => {
+                cycleMatrixQuery = e.target.value || '';
+                renderCycleMatrix();
+            });
+            $('#cyMatrix thead').addEventListener('click', e => {
+                const th = e.target.closest('th[data-cy-sort]');
+                if (!th) return;
+                const k = th.dataset.cySort;
+                if (cycleMatrixSort.key === k) cycleMatrixSort.dir = -cycleMatrixSort.dir;
+                else cycleMatrixSort = {key: k, dir: k === 'startDate' || k === 'seq' ? -1 : -1};
+                renderCycleMatrix();
+            });
         }
 
         function renderHead() {

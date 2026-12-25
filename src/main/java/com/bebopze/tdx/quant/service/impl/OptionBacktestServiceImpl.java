@@ -10,6 +10,7 @@ import com.bebopze.tdx.quant.dal.entity.ObtTradeDO;
 import com.bebopze.tdx.quant.dal.mapper.BaseOptionMapper;
 import com.bebopze.tdx.quant.dal.mapper.BaseOptionUnderlyingMapper;
 import com.bebopze.tdx.quant.dal.mapper.QaMarketMidCycleMapper;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsCycleSummaryDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsMonthlyReturnDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
@@ -27,7 +28,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -308,7 +311,153 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         result.setContribution(repo.contribution(id, from, to));
         result.setSignals(signals);
         result.setTradeCount(repo.tradeCount(id, from, to));
+        if ((from == null || from.isBlank()) && (to == null || to.isBlank())) {
+            result.setCycleSummaries(buildCycleSummaries(id, task, equity, signals));
+        }
         return result;
+    }
+
+    /**
+     * 全区间统计时一次性生成所有“顶/底信号区间”的收益摘要，供 detail 的时间线与可折叠对照矩阵使用。
+     * 边界口径与前端 phaseForDate 完全一致：start=信号日，end=下一信号日在权益中的实际交易日；
+     * 相邻区间在信号日重叠。计算口径与同区间 stats(from,to) 一致（nav 风险、equity 区间收益）。
+     * 不新增 36 次 stats HTTP 请求。
+     */
+    private List<OptionBsCycleSummaryDTO> buildCycleSummaries(long taskId, OptionBsTaskDetailDTO task,
+                                                              List<ObtDailyEquityDO> allEquity,
+                                                              List<ObtSignalEventDO> allSignals) {
+        List<OptionBsCycleSummaryDTO> out = new ArrayList<>();
+        if (allEquity == null || allEquity.isEmpty() || allSignals == null || allSignals.isEmpty()) return out;
+        List<ObtDailyEquityDO> eq = new ArrayList<>(allEquity);
+        eq.sort(Comparator.comparing(ObtDailyEquityDO::getTradeDate));
+        List<ObtSignalEventDO> sigs = new ArrayList<>();
+        for (ObtSignalEventDO x : allSignals) if (x.getSignalDate() != null) sigs.add(x);
+        sigs.sort(Comparator.comparing(ObtSignalEventDO::getSignalDate));
+        if (sigs.isEmpty()) return out;
+
+        OptionBtParams params = task == null ? null : task.getParams();
+        for (int i = 0; i < sigs.size(); i++) {
+            ObtSignalEventDO sig = sigs.get(i);
+            LocalDate start = sig.getSignalDate();
+            int si = lowerBoundEquity(eq, start);
+            if (si >= eq.size()) continue;
+
+            LocalDate endCandidate = i + 1 < sigs.size() ? sigs.get(i + 1).getSignalDate() : eq.get(eq.size() - 1).getTradeDate();
+            int ei = i + 1 >= sigs.size() ? eq.size() - 1 : lowerBoundEquity(eq, endCandidate);
+            if (ei >= eq.size()) ei = eq.size() - 1;
+            if (ei < si) ei = si;
+
+            List<ObtDailyEquityDO> slice = eq.subList(si, ei + 1);
+            ObtDailyEquityDO first = slice.get(0), last = slice.get(slice.size() - 1);
+            LocalDate end = last.getTradeDate();
+            OptionBsCycleSummaryDTO c = new OptionBsCycleSummaryDTO();
+            c.setSeq(i + 1);
+            c.setKey(start + "|" + end);
+            c.setCycleId(sig.getCycleId());
+            c.setSignalType(sig.getSignalType() == null ? 0 : sig.getSignalType());
+            c.setStartDate(start);
+            c.setEndDate(end);
+            c.setCalendarDays((int) ChronoUnit.DAYS.between(start, end));
+            c.setTradingDays(slice.size());
+
+            BigDecimal firstEq = first.getEquity() == null ? BigDecimal.ZERO : first.getEquity();
+            BigDecimal lastEq = last.getEquity() == null ? BigDecimal.ZERO : last.getEquity();
+            c.setStartEquity(firstEq);
+            c.setFinalEquity(lastEq);
+            double ret = firstEq.signum() > 0 ? (lastEq.doubleValue() / firstEq.doubleValue() - 1) * 100 : 0;
+            c.setPeriodReturnPct(ret);
+
+            boolean annualize365 = params == null || params.isAnnualize365();
+            double annual = 0;
+            int calDays = Math.max(1, c.getCalendarDays());
+            if (slice.size() > 1 && firstEq.signum() > 0 && lastEq.signum() > 0) {
+                double exp = annualize365 ? 365.0 / calDays : 252.0 / slice.size();
+                annual = (Math.pow(lastEq.doubleValue() / firstEq.doubleValue(), exp) - 1) * 100;
+            }
+            c.setAnnualReturnPct(annual);
+
+            fillCycleRisk(c, slice, params == null ? 0.02 : params.getRf());
+            c.setCalmar(Math.abs(c.getMaxDrawdownPct()) > 0 ? ret / Math.abs(c.getMaxDrawdownPct()) : 0);
+            c.setTradeCount(repo.tradeCount(taskId, start.toString(), end.toString()));
+            out.add(c);
+        }
+        return out;
+    }
+
+    private static int lowerBoundEquity(List<ObtDailyEquityDO> eq, LocalDate date) {
+        int lo = 0, hi = eq.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (eq.get(mid).getTradeDate().isBefore(date)) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+
+    /**
+     * 仅计算周期摘要需要的风险指标，公式沿用 stats() 的主计算循环。
+     * 特别注意 startMaxReturnPct 的“起点→最高”最高点不含起点。
+     */
+    private static void fillCycleRisk(OptionBsCycleSummaryDTO c, List<ObtDailyEquityDO> slice, double rf) {
+        double prevNav = 1.0, peak = 0, maxDd = 0;
+        double startNav = 0, minNav = 0, maxNav = Double.NaN;
+        double mean = 0, down = 0;
+        int n = 0, winDays = 0;
+        LocalDate peakDate = null, maxDdPeakDate = null, maxDdTroughDate = null;
+        LocalDate startDate = null, minNavDate = null, maxNavDate = null;
+        List<Double> rets = new ArrayList<>();
+        for (ObtDailyEquityDO e : slice) {
+            double nav = e.getNav() == null ? 0 : e.getNav().doubleValue();
+            if (n == 0) {
+                startNav = nav;
+                minNav = nav;
+                startDate = e.getTradeDate();
+                minNavDate = startDate;
+                // maxNav 不初始化成起点：最高点必须位于起点之后
+            } else {
+                if (nav < minNav) {
+                    minNav = nav;
+                    minNavDate = e.getTradeDate();
+                }
+                if (Double.isNaN(maxNav) || nav > maxNav) {
+                    maxNav = nav;
+                    maxNavDate = e.getTradeDate();
+                }
+                double r = nav / Math.max(prevNav, 1e-9) - 1;
+                rets.add(r);
+                mean += r;
+                if (r < 0) down += r * r;
+                else if (r > 0) winDays++;
+            }
+            prevNav = nav;
+            if (nav > peak) {
+                peak = nav;
+                peakDate = e.getTradeDate();
+            }
+            double dd = (nav / Math.max(peak, 1e-9) - 1) * 100;
+            if (dd < maxDd) {
+                maxDd = dd;
+                maxDdPeakDate = peakDate;
+                maxDdTroughDate = e.getTradeDate();
+            }
+            n++;
+        }
+        mean = rets.isEmpty() ? 0 : mean / rets.size();
+        double var = 0;
+        for (double r : rets) var += (r - mean) * (r - mean);
+        var = rets.size() > 1 ? var / (rets.size() - 1) : 0;
+        double std = Math.sqrt(var);
+        c.setSharpe(std == 0 ? 0 : (mean - rf / 252) / std * Math.sqrt(252));
+        c.setMaxDrawdownPct(maxDd);
+        c.setMaxDrawdownPeakDate(maxDdPeakDate);
+        c.setMaxDrawdownTroughDate(maxDdTroughDate);
+        c.setStartDrawdownPct(startNav > 0 ? (minNav / startNav - 1) * 100 : 0);
+        c.setStartDrawdownLowDate(minNavDate);
+        if (n > 1 && startNav > 0 && !Double.isNaN(maxNav)) {
+            c.setStartMaxReturnPct((maxNav / startNav - 1) * 100);
+            c.setStartMaxReturnHighDate(maxNavDate);
+        }
+        c.setWinRatePct(rets.isEmpty() ? 0 : winDays * 100.0 / rets.size());
     }
 
     private static OptionBsMonthlyReturnDTO findMonth(List<OptionBsMonthlyReturnDTO> list, String month) {
