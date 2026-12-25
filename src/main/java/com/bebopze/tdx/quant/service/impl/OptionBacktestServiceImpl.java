@@ -190,7 +190,7 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         String curMonth = null;
         double monthStartNav = 1.0, prevNav = 1.0, peak = 0;
         double maxDd = 0, var = 0, mean = 0, down = 0;
-        double startNav = 0, minNav = 0, maxNav = 0;
+        double startNav = 0, minNav = 0, maxNav = Double.NaN; // “起点→最高”的最高点不含起点，必须取首个净值日之后的数据
         int n = 0, downN = 0, winDays = 0;
         LocalDate peakDate = null, maxDdPeakDate = null, maxDdTroughDate = null;
         LocalDate startDate = null, minNavDate = null, maxNavDate = null;
@@ -202,16 +202,18 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             if (n == 0) {
                 startNav = nav;
                 minNav = nav;
-                maxNav = nav;
                 startDate = e.getTradeDate();
                 minNavDate = startDate;
-                maxNavDate = startDate;
-            } else if (nav < minNav) {
-                minNav = nav;
-                minNavDate = e.getTradeDate();
-            } else if (nav > maxNav) {
-                maxNav = nav;
-                maxNavDate = e.getTradeDate();
+                // maxNav/maxNavDate 故意不初始化成起点：起点→最高的“最高点”必须是起点之后的净值日。
+            } else {
+                if (nav < minNav) {
+                    minNav = nav;
+                    minNavDate = e.getTradeDate();
+                }
+                if (Double.isNaN(maxNav) || nav > maxNav) {
+                    maxNav = nav;
+                    maxNavDate = e.getTradeDate();
+                }
             }
             if (!mk.equals(curMonth)) {
                 curMonth = mk;
@@ -266,9 +268,12 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             risk.setStartDrawdownPct(startNav > 0 ? (minNav / startNav - 1) * 100 : 0);
             risk.setStartDrawdownStartDate(startDate);
             risk.setStartDrawdownLowDate(minNavDate);
-            risk.setStartMaxReturnPct(startNav > 0 ? (maxNav / startNav - 1) * 100 : 0);
-            risk.setStartMaxReturnStartDate(startDate);
-            risk.setStartMaxReturnHighDate(maxNavDate);
+            // 只有一个净值日时，起点之后没有“最高点”，留空而不是伪造 0% / 起点自身为最高点。
+            if (n > 1 && startNav > 0 && !Double.isNaN(maxNav)) {
+                risk.setStartMaxReturnPct((maxNav / startNav - 1) * 100);
+                risk.setStartMaxReturnStartDate(startDate);
+                risk.setStartMaxReturnHighDate(maxNavDate);
+            }
         }
         risk.setVar95Pct(var95);
         risk.setWinRatePct(rets.isEmpty() ? 0 : winDays * 100.0 / rets.size());
@@ -371,6 +376,16 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
                 && !"QUARTER".equalsIgnoreCase(p.getMonthMode())
                 && !"NEXT2".equalsIgnoreCase(p.getMonthMode())) {
             throw new IllegalArgumentException("合约月份选择非法：至少选择1期，可选 1,2,3,4（当期/次级/次2级/次3级）");
+        }
+        String capitalBase = p.getCapitalBase();
+        if (capitalBase == null || capitalBase.isBlank()) {
+            p.setCapitalBase("EQUITY"); // 旧API缺字段：保持历史动态行为
+        } else {
+            String cb = capitalBase.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!"EQUITY".equals(cb) && !"INITIAL".equals(cb) && !"CYCLE_START".equals(cb)) {
+                throw new IllegalArgumentException("资金基数非法：仅支持 EQUITY / INITIAL / CYCLE_START");
+            }
+            p.setCapitalBase(cb);
         }
         String allocationMode = p.getAllocationMode();
         if (allocationMode == null || allocationMode.isBlank()) {

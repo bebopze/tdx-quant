@@ -41,13 +41,13 @@ public class OptionBsRiskMetricsDTO {
     @Schema(description = "区间起点最大回撤：区间最低净值日期")
     private LocalDate startDrawdownLowDate;
 
-    @Schema(description = "最大收益（%）：区间最高净值 / 区间起点净值 - 1，即区间起点 → 区间最高点的涨幅")
-    private double startMaxReturnPct;
+    @Schema(description = "最大收益（%）：起点之后的区间最高净值 / 区间起点净值 - 1；最高点不含起点，单日区间为空")
+    private Double startMaxReturnPct;
 
     @Schema(description = "最大收益（起点→最高点）：区间起点日期")
     private LocalDate startMaxReturnStartDate;
 
-    @Schema(description = "最大收益（起点→最高点）：区间最高净值日期")
+    @Schema(description = "最大收益（起点→最高点）：起点之后区间最高净值日期，不含起点；单日区间为空")
     private LocalDate startMaxReturnHighDate;
 
     @Schema(description = "95% VaR（%）")

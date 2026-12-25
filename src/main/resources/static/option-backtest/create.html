@@ -219,15 +219,17 @@
                             </div>
                             <div class="grid-3" style="margin-top:12px">
                                 <div class="field"><label>资金基数</label><select id="capitalBase">
-                                    <option value="EQUITY" selected>当前总资金（推荐）</option>
+                                    <option value="CYCLE_START" selected>周期首日总资金（推荐）</option>
+                                    <option value="EQUITY">当前总资金（动态复利）</option>
                                     <option value="INITIAL">初始本金</option>
                                 </select>
-                                    <div class="help">当前总资金 = 现金 + 持仓市值；按复利滚动计算每日建仓/加仓/上限
+                                    <div class="help">周期首日总资金 = 本周期首个建仓日、当日卖出后且首次买入前的现金 +
+                                        持仓市值；本周期每天5%预算和100%成本上限都固定用这个总额。
                                     </div>
                                 </div>
                                 <div class="field"><label>说明</label>
                                     <div class="help" style="margin-top:2px">
-                                        选择「初始本金」时，预算固定为初始本金的百分比，不随权益增长。
+                                        选择「当前总资金」时每天随权益动态计算；选择「初始本金」时固定按初始本金；选择「周期首日总资金」时本周期内固定，不受后续涨跌影响。
                                     </div>
                                 </div>
                             </div>
@@ -1131,7 +1133,7 @@
             setControlValue('startDate', p.startDate);
             setControlValue('endDate', p.endDate);
             setControlValue('capital', p.initialCapital);
-            setControlValue('capitalBase', p.capitalBase);
+            setControlValue('capitalBase', p.capitalBase || 'EQUITY');
             setControlValue('regimeMode', p.marketRegimeMode);
             setControlValue('directionMode', p.directionMode);
             setControlValue('allocationMode', p.allocationMode || 'DAILY_EQUAL');

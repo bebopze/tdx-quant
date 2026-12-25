@@ -26,7 +26,9 @@ public class OptionBtParams {
     private double initialCapital = 1_000_000D;
 
     /**
-     * 仓位/买入预算基数：EQUITY=当前总资金（默认，复利）；INITIAL=初始本金
+     * 仓位/买入预算基数：EQUITY=当前总资金（动态复利）；INITIAL=初始本金；
+     * CYCLE_START=本周期第一个建仓日、当日卖出后且首次买入前的当前总资金；本周期内固定不变，后续 daily/add/max 都用该值。
+     * 旧任务缺省仍按 EQUITY 兼容。
      */
     private String capitalBase = "EQUITY";
 

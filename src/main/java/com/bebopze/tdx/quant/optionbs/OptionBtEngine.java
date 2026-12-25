@@ -69,6 +69,7 @@ public class OptionBtEngine {
     private final Map<String, Double> callSpentByUnderlying = new LinkedHashMap<>();
     private final Map<String, Double> putSpentByUnderlying = new LinkedHashMap<>();
     private double callCumGrant, putCumGrant;
+    private double callCycleBase = Double.NaN, putCycleBase = Double.NaN;
 
     private List<Contract> callContracts = new ArrayList<>();
     private List<Contract> putContracts = new ArrayList<>();
@@ -149,6 +150,7 @@ public class OptionBtEngine {
                 callBought.clear();
                 callSpentByUnderlying.clear();
                 callCumGrant = 0;
+                callCycleBase = Double.NaN;
                 callBuyRef.clear();
                 callAddStep.clear();
                 callContracts = selectContracts("C", date);
@@ -181,6 +183,7 @@ public class OptionBtEngine {
                 putBought.clear();
                 putSpentByUnderlying.clear();
                 putCumGrant = 0;
+                putCycleBase = Double.NaN;
                 putBuyRef.clear();
                 putAddStep.clear();
                 putContracts = selectContracts("P", date);
@@ -418,12 +421,12 @@ public class OptionBtEngine {
             putContracts = selectContracts("P", date);
         }
         if (callBuyActive) {
-            double amount = capitalBase() * rule("C", date).daily();
+            double amount = capitalBase("C") * rule("C", date).daily();
             buySide("C", date, amount, "BUY_DAILY", "中期底-逐日建仓", null, null);
             processAddOn("C", date);
         }
         if (putBuyActive) {
-            double amount = capitalBase() * rule("P", date).daily();
+            double amount = capitalBase("P") * rule("P", date).daily();
             buySide("P", date, amount, "BUY_DAILY", "中期顶-逐日建仓", null, null);
             processAddOn("P", date);
         }
@@ -450,7 +453,7 @@ public class OptionBtEngine {
             int last = steps.getOrDefault(code, 0);
             while (step > last) {
                 if (bought.getOrDefault(side, 0D) >= maxBudget(date, side)) break;
-                double amount = capitalBase() * rv.add();
+                double amount = capitalBase(side) * rv.add();
                 String only = "TRIGGERED".equalsIgnoreCase(rv.scope()) ? code : null;
                 double used = buySide(side, date, amount, "BUY_DIP",
                                       isCall ? "中期底-下跌加仓" : "中期顶-上涨加仓", chg * 100, only);
@@ -543,7 +546,7 @@ public class OptionBtEngine {
      */
     private double buySideDailyEqual(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
                                      Double trigger, String onlyUnderlying) {
-        final double base = capitalBase();
+        final double base = capitalBase(side);
         final RuleView rv = rule(side, date);
         final double maxBudget = maxBudget(date, side);
         final double reserve = base * rv.cash();
@@ -571,7 +574,7 @@ public class OptionBtEngine {
      */
     private double buySideCumulative(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
                                      Double trigger, boolean advance) {
-        final double base = capitalBase();
+        final double base = capitalBase(side);
         final RuleView rv = rule(side, date);
         final double maxBudget = maxBudget(date, side);
         final double reserve = base * rv.cash();
@@ -638,7 +641,7 @@ public class OptionBtEngine {
                                          String reasonDesc,
                                          Double trigger,
                                          String onlyUnderlying) {
-        final double base = capitalBase();
+        final double base = capitalBase(side);
         final RuleView rv = rule(side, date);
         final double maxBudget = maxBudget(date, side);
         final double reserve = base * rv.cash();
@@ -762,8 +765,24 @@ public class OptionBtEngine {
         long qty;
     }
 
-    private double capitalBase() {
-        return "INITIAL".equalsIgnoreCase(p.getCapitalBase()) ? p.getInitialCapital() : currentEquity();
+    private double capitalBase(String side) {
+        String baseMode = p.getCapitalBase();
+        if ("INITIAL".equalsIgnoreCase(baseMode)) return p.getInitialCapital();
+        if ("CYCLE_START".equalsIgnoreCase(baseMode)) return cycleBase(side);
+        return currentEquity();
+    }
+
+    /**
+     * 本侧周期首日基数：在第一个有建仓资格的交易日、mark→换月→到期→卖出后，
+     * 首次买入前冻结当前权益。同一周期后续任何一天都返回同一个值，实现固定日预算和固定累计成本上限。
+     */
+    private double cycleBase(String side) {
+        if ("C".equals(side)) {
+            if (Double.isNaN(callCycleBase)) callCycleBase = currentEquity();
+            return callCycleBase;
+        }
+        if (Double.isNaN(putCycleBase)) putCycleBase = currentEquity();
+        return putCycleBase;
     }
 
     /**
@@ -864,7 +883,7 @@ public class OptionBtEngine {
 
     private double maxBudget(LocalDate date, String side) {
         RuleView rv = rule(side, date);
-        double base = capitalBase();
+        double base = capitalBase(side);
         double reserve = base * rv.cash();
         return Math.min(base * rv.max(), base - reserve);
     }
