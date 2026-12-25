@@ -119,8 +119,6 @@ public class MarketReportParser {
 
 
                     JSONObject row = new JSONObject();
-                    // 完整 行数据
-                    boolean fullData = true;
 
 
                     for (int j = 0; j < strArr.length; j++) {
@@ -129,18 +127,16 @@ public class MarketReportParser {
 
 
                         if (StringUtils.isBlank(v)) {
-                            fullData = false;
-                            break;
+                            log.warn("数据为空     >>>     行号 : {} , code : {} , date : {} , k : {} , v : {}", i, code, strArr[0], k, v);
+                            continue;
                         }
 
                         row.put(k, v);
                     }
 
 
-                    if (fullData) {
-                        TdxFunResultDTO dto = convert2DTO(code, row);
-                        dtoList.add(dto);
-                    }
+                    TdxFunResultDTO dto = convert2DTO(code, row);
+                    dtoList.add(dto);
                 }
             }
 
@@ -310,5 +306,6 @@ public class MarketReportParser {
         private Integer 牛市;
         private Integer 熊市;
     }
+
 
 }
