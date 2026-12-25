@@ -455,8 +455,8 @@ public class OptionBtEngine {
 
     /**
      * 买入：按「标的等权 → 月份/档位等权」分配，整手向下取整。
-     * 先按等权目标金额计算整手数量；因整手/最小权利金导致的未用预算，再按“与等权目标的缺口最大”
-     * 逐手补买，避免小额资金下 75 个候选合约各分不到 1 手而几乎空仓。
+     * 先按等权目标金额计算整手数量；因整手/最小权利金导致的未用预算，只在同一标的内部按
+     * “与等权目标的缺口最大”逐手补买，避免各标的之间互相挤占预算，也避免小额资金全天空仓。
      */
     private double buySide(String side, LocalDate date, double amount, String reasonCode, String reasonDesc,
                            Double trigger, String onlyUnderlying) {
@@ -478,11 +478,14 @@ public class OptionBtEngine {
                                               .collect(Collectors.groupingBy(c -> c.underlyingCode, LinkedHashMap::new, Collectors.toList()));
         if (byU.isEmpty()) return 0;
 
-        // 1) 等权目标：标的等权 → 组内合约等权；先按目标金额向下取整
+        // 1) 标的等权：每个标的独立预算 perU，预算只在同一标的内部按“月份/档位等权”分配。
+        //    不能把某个标的未用预算挪给另一个标的，否则会出现“便宜标的买满、贵标的0买入”的背离。
         List<BuyPlan> plans = new ArrayList<>();
+        double perU = amount / byU.size();
         for (Map.Entry<String, List<Contract>> e : byU.entrySet()) {
             List<Contract> cs = e.getValue();
-            double perC = amount / byU.size() / cs.size();
+            List<BuyPlan> groupPlans = new ArrayList<>();
+            double perC = perU / cs.size();
             for (Contract c : cs) {
                 double closePrice = c.closeOn(date);
                 if (Double.isNaN(closePrice) || closePrice <= 0.001D) continue;
@@ -490,31 +493,34 @@ public class OptionBtEngine {
                 double unitCost = price * c.multiplier;
                 if (unitCost <= 0) continue;
                 long qty = (long) Math.floor(perC / unitCost);
-                plans.add(new BuyPlan(c, closePrice, price, unitCost, perC, qty));
+                groupPlans.add(new BuyPlan(c, closePrice, price, unitCost, perC, qty));
             }
+            if (groupPlans.isEmpty()) continue;
+
+            // 2) 组内最大缺口法：先按等权目标整手向下取整，再把该标的自己的剩余预算
+            //    按“离等权目标缺口最大”的合约逐手补买；仍不足一手的余额留现金。
+            double plannedCost = 0;
+            for (BuyPlan pl : groupPlans) plannedCost += pl.qty * pl.unitCost;
+            double leftover = perU - plannedCost;
+            int guard = 0;
+            while (leftover > 1e-9 && guard++ < 100000) {
+                BuyPlan best = null;
+                double bestGap = -Double.MAX_VALUE;
+                for (BuyPlan pl : groupPlans) {
+                    if (pl.unitCost > leftover + 1e-9) continue;
+                    double gap = pl.target - pl.qty * pl.unitCost;
+                    if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
+                        best = pl;
+                        bestGap = gap;
+                    }
+                }
+                if (best == null) break;
+                best.qty++;
+                leftover -= best.unitCost;
+            }
+            plans.addAll(groupPlans);
         }
         if (plans.isEmpty()) return 0;
-
-        // 2) 最大缺口法：把整手取整后剩下的预算继续分配；优先补最偏离等权目标的合约。
-        double plannedCost = 0;
-        for (BuyPlan pl : plans) plannedCost += pl.qty * pl.unitCost;
-        double leftover = amount - plannedCost;
-        int guard = 0;
-        while (leftover > 1e-9 && guard++ < 100000) {
-            BuyPlan best = null;
-            double bestGap = -Double.MAX_VALUE;
-            for (BuyPlan pl : plans) {
-                if (pl.unitCost > leftover + 1e-9) continue;
-                double gap = pl.target - pl.qty * pl.unitCost;
-                if (best == null || gap > bestGap || (Math.abs(gap - bestGap) < 1e-9 && pl.unitCost < best.unitCost)) {
-                    best = pl;
-                    bestGap = gap;
-                }
-            }
-            if (best == null) break;
-            best.qty++;
-            leftover -= best.unitCost;
-        }
 
         // 3) 应用现金/手续费约束并记账
         double usedTotal = 0;
@@ -1050,9 +1056,9 @@ public class OptionBtEngine {
                 if (list == null || list.isEmpty()) continue;
                 // 选定月份后仍严格执行最小剩余天数（DTE）禁买约束。
                 List<Contract> tradable = list.stream()
-                        .filter(c -> c.expiryDate != null
-                                && ChronoUnit.DAYS.between(date, c.expiryDate) >= p.getMinBuyDteDays())
-                        .toList();
+                                              .filter(c -> c.expiryDate != null
+                                                      && ChronoUnit.DAYS.between(date, c.expiryDate) >= p.getMinBuyDteDays())
+                                              .toList();
                 if (tradable.isEmpty()) continue;
                 List<Double> strikes = new ArrayList<>(new TreeSet<>(
                         tradable.stream().map(c -> c.strike).collect(Collectors.toList())));
