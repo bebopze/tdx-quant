@@ -130,6 +130,7 @@ public class MarketReportParser {
 
                         if (StringUtils.isBlank(v)) {
                             fullData = false;
+                            log.warn("数据为空     >>>     行号 : {} , code : {} , date : {} , k : {} , v : {}", i, code, strArr[0], k, v);
                             break;
                         }
 
@@ -310,5 +311,6 @@ public class MarketReportParser {
         private Integer 牛市;
         private Integer 熊市;
     }
+
 
 }

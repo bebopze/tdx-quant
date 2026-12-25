@@ -137,12 +137,14 @@ public class MarketServiceImpl implements MarketService {
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
         Assert.isTrue(!start.isAfter(end), "startDate 不能大于 endDate");
 
+
         List<QaMarketMidCycleDO> rows = qaMarketMidCycleService.list()
-                .stream()
-                .filter(e -> e.getDate() != null && e.getMarketMidStatus() != null)
-                .filter(e -> !e.getDate().isAfter(end))
-                .sorted(Comparator.comparing(QaMarketMidCycleDO::getDate))
-                .toList();
+                                                               .stream()
+                                                               .filter(e -> e.getDate() != null && e.getMarketMidStatus() != null)
+                                                               .filter(e -> !e.getDate().isAfter(end))
+                                                               .sorted(Comparator.comparing(QaMarketMidCycleDO::getDate))
+                                                               .toList();
+
         List<Pivot> pivots = extractPivots(rows);
         List<MarketCyclePhaseDTO> out = new ArrayList<>();
         for (int i = 0; i < pivots.size() - 1; i++) {
@@ -151,12 +153,14 @@ public class MarketServiceImpl implements MarketService {
             if (a.date.isBefore(start) || b.date.isAfter(end)) continue;
             out.add(phase(a, b, false, b.date));
         }
+
         if (!pivots.isEmpty()) {
-            Pivot last = pivots.get(pivots.size() - 1);
+            Pivot last = pivots.getLast();
             if (!last.date.isBefore(start) && last.date.isBefore(end) && !last.date.isAfter(end)) {
                 out.add(phase(last, last, true, end));
             }
         }
+
         return out;
     }
 
@@ -259,7 +263,7 @@ public class MarketServiceImpl implements MarketService {
         // MA50占比
         entity.setMa50Pct(dto.getMA50占比());
         // 仓位
-        entity.setPositionPct(calcPositionPct(大盘牛熊, 大盘顶底_status, 底_DAY, 顶_DAY, ma50占比.doubleValue()));
+        entity.setPositionPct(calcPositionPct(大盘牛熊, 大盘顶底_status, 底_DAY, 顶_DAY));
 
 
         // 月多占比
@@ -297,14 +301,12 @@ public class MarketServiceImpl implements MarketService {
      * @param 大盘顶底_status
      * @param 底_day
      * @param 顶_day
-     * @param ma50占比
      * @return
      */
     private BigDecimal calcPositionPct(int 大盘牛熊,
                                        Integer 大盘顶底_status,
                                        Integer 底_day,
-                                       Integer 顶_day,
-                                       double ma50占比) {
+                                       Integer 顶_day) {
 
 
         // 1-底
