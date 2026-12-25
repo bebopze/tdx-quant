@@ -377,7 +377,8 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             c.setAnnualReturnPct(annual);
 
             fillCycleRisk(c, slice, params == null ? 0.02 : params.getRf());
-            c.setCalmar(Math.abs(c.getMaxDrawdownPct()) > 0 ? ret / Math.abs(c.getMaxDrawdownPct()) : 0);
+            // 卡玛统一标准口径：年化收益 / |最大回撤（峰→谷）|（与全区间 task.calmarRatio 同口径）
+            c.setCalmar(Math.abs(c.getMaxDrawdownPct()) > 0 ? annual / Math.abs(c.getMaxDrawdownPct()) : 0);
             c.setTradeCount(repo.tradeCount(taskId, start.toString(), end.toString()));
             out.add(c);
         }
