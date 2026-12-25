@@ -1577,9 +1577,9 @@
                     ['最大回撤（峰→谷）', maxDd, drawdownDates('前高→后低', peakDate, troughDate), maxDdRaw == null ? '' : O.cls(maxDdRaw), '区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点'],
                     ['最大回撤（起点→谷）', startDd, drawdownDates('起点→低点', r.startDrawdownStartDate, r.startDrawdownLowDate), startDdRaw == null ? '' : O.cls(startDdRaw), '区间起点 → 区间最低点的跌幅，仅以区间起点为基准'],
                     ['最大收益（起点→最高）', startMaxRet, drawdownDates('起点→最高', r.startMaxReturnStartDate, r.startMaxReturnHighDate), startMaxRetRaw == null ? '' : O.cls(startMaxRetRaw), '区间起点 → 起点之后区间最高点的涨幅；公式 = 起点之后区间最高净值 / 区间起点净值 - 1（最高点不含起点）'],
-                    ['夏普比率', t.sharpeRatio == null ? '—' : Number(t.sharpeRatio).toFixed(2), 'rf ' + rfPct.toFixed(1) + '%', O.cls(t.sharpeRatio), '以日收益率为样本，按年化无风险利率 2%（日折算 2%/252）计算超额收益，再按 √252 年化夏普比率。'],
+                    ['夏普比率', r.sharpe == null ? '—' : Number(r.sharpe).toFixed(2), 'rf ' + rfPct.toFixed(1) + '%', O.cls(r.sharpe), '以日收益率为样本，按年化无风险利率 2%（日折算 2%/252）计算超额收益，再按 √252 年化夏普比率；首个净值日无前收，不计入。'],
                     ['卡玛比率', t.calmarRatio == null ? '—' : Number(t.calmarRatio).toFixed(2), '年化 / 最大回撤（峰→谷）', O.cls(t.calmarRatio), '年化收益率 / |最大回撤（峰→谷）|。'],
-                    ['胜率', t.winRatePct == null ? '—' : Number(t.winRatePct).toFixed(1) + '%', '盈利交易日', '', '日收益率 > 0 的交易日占比：盈利交易日数 / 有日收益的交易日数。'],
+                    ['胜率', r.winRatePct == null ? '—' : Number(r.winRatePct).toFixed(1) + '%', '盈利交易日', '', '日收益率 > 0 的交易日占比：盈利交易日数 / 有日收益的交易日数；首个净值日无前收，不计入。'],
                     ['交易笔数', O.num(t.totalTrades), '买 ' + O.num(t.buyTrades) + ' / 卖 ' + O.num(t.sellTrades), '', '回测区间内的成交流水笔数，买入和卖出分别计一笔；不是开平配对后的交易次数。']
                 ];
             }

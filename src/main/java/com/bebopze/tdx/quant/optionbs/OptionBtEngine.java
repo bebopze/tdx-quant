@@ -1415,27 +1415,31 @@ public class OptionBtEngine {
         }
         r.maxDrawdownDays = maxDdDays;
 
-        double[] rets = r.equities.stream().mapToDouble(x -> x.dailyReturnPct / 100).toArray();
+        // 交易日收益必须从第2个净值日开始：首日没有“前收”，不能参与波动/夏普/索提诺/胜率分母。
+        // 与 OptionBacktestServiceImpl.stats() 的区间风险指标口径保持一致，避免全区间(task表)与阶段(stats)同区间不同值。
+        int retCount = Math.max(0, r.equities.size() - 1);
+        double[] rets = new double[retCount];
+        for (int i = 1; i < r.equities.size(); i++) {
+            double prevNav = r.equities.get(i - 1).nav;
+            rets[i - 1] = r.equities.get(i).nav / Math.max(prevNav, 1e-9) - 1;
+        }
         double mean = 0;
         for (double x : rets) mean += x;
-        mean /= rets.length;
+        if (retCount > 0) mean /= retCount;
         double var = 0, down = 0;
-        int downN = 0, winDays = 0;
+        int winDays = 0;
         for (double x : rets) {
             var += (x - mean) * (x - mean);
-            if (x < 0) {
-                down += x * x;
-                downN++;
-            }
+            if (x < 0) down += x * x;
             if (x > 0) winDays++;
         }
-        var /= Math.max(1, rets.length - 1);
+        var /= Math.max(1, retCount - 1);
         double std = Math.sqrt(var);
         r.volatilityPct = std * Math.sqrt(252) * 100;
         r.sharpe = std == 0 ? 0 : (mean - p.getRf() / 252) / std * Math.sqrt(252);
-        r.sortino = down == 0 ? 0 : (mean - p.getRf() / 252) / Math.sqrt(down / rets.length) * Math.sqrt(252);
+        r.sortino = down == 0 ? 0 : (mean - p.getRf() / 252) / Math.sqrt(down / Math.max(1, retCount)) * Math.sqrt(252);
         r.calmar = r.maxDrawdownPct == 0 ? 0 : r.annualReturnPct / Math.abs(r.maxDrawdownPct);
-        r.winRatePct = (double) winDays / rets.length * 100;
+        r.winRatePct = retCount == 0 ? 0 : (double) winDays / retCount * 100;
         r.avgPositionPct = r.equities.stream().mapToDouble(x -> x.positionPct).average().orElse(0);
         r.totalFee = r.equities.stream().mapToDouble(x -> x.fee).sum();
         r.totalTrades = r.trades.size();
@@ -1444,11 +1448,10 @@ public class OptionBtEngine {
         r.totalDays = r.equities.size();
 
         double win = 0, loss = 0;
-        int winClose = 0;
-        for (CloseRecord c : r.closeRecords) {
-            if (c.realizedPnl >= 0) win += c.realizedPnl;
-            else loss += Math.abs(c.realizedPnl);
-            if (c.realizedPnl > 0) winClose++;
+        for (int i = 1; i < r.equities.size(); i++) {
+            double d = r.equities.get(i).equity - r.equities.get(i - 1).equity;
+            if (d > 0) win += d;
+            else loss += Math.abs(d);
         }
         r.profitFactor = loss == 0 ? (win > 0 ? 99 : 0) : win / loss;
 
