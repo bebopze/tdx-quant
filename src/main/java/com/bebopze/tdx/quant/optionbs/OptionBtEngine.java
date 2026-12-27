@@ -37,6 +37,17 @@ public class OptionBtEngine {
     private final OptionBtData data;
     private final Result r;
 
+    /**
+     * sweep 内部模式：只计算指标和净值为摘要，不构造/保留交易、持仓快照、平仓、信号明细。
+     * 普通 /run 使用默认 false，结果与原先完全一致。
+     */
+    private final boolean summaryOnly;
+
+    /**
+     * sweep共享缓存；普通 /run 为 null，行为不变。
+     */
+    private final OptionBtContractSelectionCache contractSelectionCache;
+
     private final Map<String, Position> positions = new LinkedHashMap<>();
     private double cash;
     private double peakEquity;
@@ -77,8 +88,20 @@ public class OptionBtEngine {
     private Integer todaySignalType = null;
 
     public OptionBtEngine(OptionBtParams params, OptionBtData data) {
+        this(params, data, false, null);
+    }
+
+    public OptionBtEngine(OptionBtParams params, OptionBtData data, boolean summaryOnly) {
+        this(params, data, summaryOnly, null);
+    }
+
+    public OptionBtEngine(OptionBtParams params, OptionBtData data, boolean summaryOnly,
+                          OptionBtContractSelectionCache contractSelectionCache) {
         this.p = params;
         this.data = data;
+        this.summaryOnly = summaryOnly;
+        this.contractSelectionCache = contractSelectionCache != null && contractSelectionCache.compatible(params)
+                ? contractSelectionCache : null;
         this.r = new Result();
         this.r.params = params;
         this.cash = params.getInitialCapital();
@@ -87,6 +110,13 @@ public class OptionBtEngine {
         this.accountTpBase = params.getInitialCapital();
         this.r.initialCapital = params.getInitialCapital();
         this.r.taskId = -1;
+    }
+
+    private void recordTrade(Trade t) {
+        if (!summaryOnly) r.trades.add(t);
+        r.totalTrades++;
+        if (t.type == 1) r.buyTrades++;
+        else if (t.type == 2) r.sellTrades++;
     }
 
     public Result run() {
@@ -154,7 +184,8 @@ public class OptionBtEngine {
                 callBuyRef.clear();
                 callAddStep.clear();
                 callContracts = selectContracts("C", date);
-                log.info("OptionBsEngine - {} 中期底，开启认购周期 #{}，合约 {} 个", date, cycleId, callContracts.size());
+                if (!summaryOnly)
+                    log.info("OptionBsEngine - {} 中期底，开启认购周期 #{}，合约 {} 个", date, cycleId, callContracts.size());
             }
         }
         recordSignal(date, meta, 1);
@@ -187,7 +218,8 @@ public class OptionBtEngine {
                 putBuyRef.clear();
                 putAddStep.clear();
                 putContracts = selectContracts("P", date);
-                log.info("OptionBsEngine - {} 中期顶，开启认沽周期 #{}，合约 {} 个", date, cycleId, putContracts.size());
+                if (!summaryOnly)
+                    log.info("OptionBsEngine - {} 中期顶，开启认沽周期 #{}，合约 {} 个", date, cycleId, putContracts.size());
             }
         }
         recordSignal(date, meta, 3);
@@ -226,15 +258,17 @@ public class OptionBtEngine {
     }
 
     private void recordSignal(LocalDate date, Signal meta, int type) {
-        Signal s = new Signal();
-        s.date = date;
-        s.type = type;
-        s.prevStatus = prevStatus;
-        s.lowDay = meta == null ? null : meta.lowDay;
-        s.highDay = meta == null ? null : meta.highDay;
-        s.ma50Pct = meta == null ? null : meta.ma50Pct;
-        s.cycleId = cycleId;
-        r.signals.add(s);
+        if (!summaryOnly) {
+            Signal s = new Signal();
+            s.date = date;
+            s.type = type;
+            s.prevStatus = prevStatus;
+            s.lowDay = meta == null ? null : meta.lowDay;
+            s.highDay = meta == null ? null : meta.highDay;
+            s.ma50Pct = meta == null ? null : meta.ma50Pct;
+            s.cycleId = cycleId;
+            r.signals.add(s);
+        }
         r.signalCount++;
         todaySignalType = type;
     }
@@ -417,8 +451,9 @@ public class OptionBtEngine {
         // 合约集合=每日按最新价重选：每个交易日、每次每日建仓/逆势加仓之前，都必须按当日标的收盘价重建可选合约池。
         // 固定合约模式才沿用信号日/换月时维护的 callContracts / putContracts。
         if (!p.isFixedContracts()) {
-            callContracts = selectContracts("C", date);
-            putContracts = selectContracts("P", date);
+            // 只有当前确实在该方向建仓时才需要重建当日合约池；无active方向时保持空转，避免无意义全量扫描。
+            if (callBuyActive) callContracts = selectContracts("C", date);
+            if (putBuyActive) putContracts = selectContracts("P", date);
         }
         if (callBuyActive) {
             double amount = capitalBase("C") * rule("C", date).daily();
@@ -748,7 +783,7 @@ public class OptionBtEngine {
             t.cashAfter = cash;
             t.qtyAfter = pos.qty;
             t.cycleId = cycleId;
-            r.trades.add(t);
+            recordTrade(t);
         }
         if (usedTotal > 0 && r.actualStartDate == null) r.actualStartDate = date;
         return usedTotal;
@@ -928,26 +963,28 @@ public class OptionBtEngine {
         t.cashAfter = cash;
         t.qtyAfter = x.qty;
         t.cycleId = x.cycleId;
-        r.trades.add(t);
+        recordTrade(t);
 
         if (x.qty <= 0) {
-            CloseRecord cr = new CloseRecord();
-            cr.cycleId = x.cycleId;
-            cr.underlyingCode = x.contract.underlyingCode;
-            cr.contract = x.contract;
-            cr.openDate = x.openDate;
-            cr.closeDate = date;
-            cr.qty = x.soldQty;
-            cr.avgCost = x.avgCost;
-            cr.avgSellPrice = x.soldQty > 0 ? x.sellAmount / ((double) x.soldQty * x.contract.multiplier) : x.avgCost;
-            cr.realizedPnl = x.realizedPnl;
-            cr.pnlPct = (cr.avgSellPrice / x.avgCost - 1) * 100;
-            cr.holdDays = (int) ChronoUnit.DAYS.between(x.openDate, date);
-            cr.maxPnlPct = x.maxPnlPct;
-            cr.minPnlPct = x.minPnlPct;
-            cr.closeReason = code;
-            cr.closeReasonDesc = desc;
-            r.closeRecords.add(cr);
+            if (!summaryOnly) {
+                CloseRecord cr = new CloseRecord();
+                cr.cycleId = x.cycleId;
+                cr.underlyingCode = x.contract.underlyingCode;
+                cr.contract = x.contract;
+                cr.openDate = x.openDate;
+                cr.closeDate = date;
+                cr.qty = x.soldQty;
+                cr.avgCost = x.avgCost;
+                cr.avgSellPrice = x.soldQty > 0 ? x.sellAmount / ((double) x.soldQty * x.contract.multiplier) : x.avgCost;
+                cr.realizedPnl = x.realizedPnl;
+                cr.pnlPct = (cr.avgSellPrice / x.avgCost - 1) * 100;
+                cr.holdDays = (int) ChronoUnit.DAYS.between(x.openDate, date);
+                cr.maxPnlPct = x.maxPnlPct;
+                cr.minPnlPct = x.minPnlPct;
+                cr.closeReason = code;
+                cr.closeReasonDesc = desc;
+                r.closeRecords.add(cr);
+            }
             positions.remove(x.contract.code);
         }
         return amount;
@@ -989,18 +1026,21 @@ public class OptionBtEngine {
             // 先卖出旧合约（按当日收盘；即使找不到目标也必须平掉，绝不持有到到期）
             double sellAmount = sell(old, qty, date, "ROLL_SELL", "换月平仓（到期<" + p.getRollDteDays() + "天）", (double) dte);
             if (target == null) {
-                log.info("OptionBsEngine - {} 换月无可用远月，已平仓 {} {}", date, old.contract.code, old.contract.name);
+                if (!summaryOnly)
+                    log.info("OptionBsEngine - {} 换月无可用远月，已平仓 {} {}", date, old.contract.code, old.contract.name);
                 continue;
             }
             double closePrice = target.closeOn(date);
             if (Double.isNaN(closePrice) || closePrice <= 0.0005) {
-                log.info("OptionBsEngine - {} 换月目标无有效价格，已平仓 {} -> {}", date, old.contract.code, target.code);
+                if (!summaryOnly)
+                    log.info("OptionBsEngine - {} 换月目标无有效价格，已平仓 {} -> {}", date, old.contract.code, target.code);
                 continue;
             }
             double price = buyExecutionPrice(closePrice);
             long buyQty = rollBuyQty(p.getRollMode(), qty, sellAmount, price, target.multiplier);
             if (buyQty <= 0) {
-                log.info("OptionBsEngine - {} 换月目标金额不足 1 张，已平仓 {} -> {}", date, old.contract.code, target.code);
+                if (!summaryOnly)
+                    log.info("OptionBsEngine - {} 换月目标金额不足 1 张，已平仓 {} -> {}", date, old.contract.code, target.code);
                 continue;
             }
             double fee = buyQty * p.getCommissionPerContract();
@@ -1049,11 +1089,11 @@ public class OptionBtEngine {
             t.cashAfter = cash;
             t.qtyAfter = np.qty;
             t.cycleId = old.cycleId;
-            r.trades.add(t);
+            recordTrade(t);
 
             replaceSelectedContract(old.contract, target);
-            log.info("OptionBsEngine - {} 换月 {} -> {} (DTE {} -> {})", date,
-                     old.contract.name, target.name, dte, ChronoUnit.DAYS.between(date, target.expiryDate));
+            if (!summaryOnly) log.info("OptionBsEngine - {} 换月 {} -> {} (DTE {} -> {})", date,
+                                       old.contract.name, target.name, dte, ChronoUnit.DAYS.between(date, target.expiryDate));
         }
     }
 
@@ -1073,6 +1113,14 @@ public class OptionBtEngine {
      * 换月目标：同标的、同类型、月份大于当前；优先同行权价，其次最近行权价；要求 DTE >= minBuyDteDays
      */
     private Contract findRollTarget(Contract old, LocalDate date) {
+        if (contractSelectionCache != null) {
+            return contractSelectionCache.rollTarget(date + "|" + old.code,
+                                                     () -> findRollTargetUncached(old, date));
+        }
+        return findRollTargetUncached(old, date);
+    }
+
+    private Contract findRollTargetUncached(Contract old, LocalDate date) {
         List<Contract> all = data.contracts.getOrDefault(old.underlyingCode, new ArrayList<>());
         List<Contract> valid = all.stream()
                                   .filter(c -> old.callPut.equals(c.callPut))
@@ -1157,6 +1205,7 @@ public class OptionBtEngine {
         e.positionCount = positions.size();
         e.fee = dayFee;
         e.stale = stale;
+        e.cumulativeTrades = r.totalTrades;
         e.signalType = todaySignalType;
         e.signalStatus = signalStatus;
         if (data.benchmark != null) {
@@ -1173,8 +1222,8 @@ public class OptionBtEngine {
         r.equities.add(e);
         prevEquity = equity;
 
-        // 每日持仓快照
-        for (Position x : positions.values()) {
+        // 每日持仓快照（sweep只算指标，跳过海量快照对象）
+        if (!summaryOnly) for (Position x : positions.values()) {
             PositionRow row = new PositionRow();
             row.date = date;
             row.contract = x.contract;
@@ -1206,7 +1255,18 @@ public class OptionBtEngine {
     // ---------------------------------------------------------------------------------------------------------------
 
 
+    /**
+     * sweep 缓存预计算入口（只读，不修改任何状态）。
+     */
+    public List<Contract> selectContractsForSweep(String side, LocalDate date) {
+        return new ArrayList<>(selectContracts(side, date));
+    }
+
     private List<Contract> selectContracts(String side, LocalDate date) {
+        if (contractSelectionCache != null) {
+            List<Contract> cached = contractSelectionCache.get(side, date);
+            if (cached != null) return new ArrayList<>(cached);
+        }
         List<Contract> out = new ArrayList<>();
         for (String code : p.getUnderlyingCodes()) {
             Underlying u = data.underlyings.get(code);
@@ -1442,9 +1502,11 @@ public class OptionBtEngine {
         r.winRatePct = retCount == 0 ? 0 : (double) winDays / retCount * 100;
         r.avgPositionPct = r.equities.stream().mapToDouble(x -> x.positionPct).average().orElse(0);
         r.totalFee = r.equities.stream().mapToDouble(x -> x.fee).sum();
-        r.totalTrades = r.trades.size();
-        r.buyTrades = (int) r.trades.stream().filter(x -> x.type == 1).count();
-        r.sellTrades = r.totalTrades - r.buyTrades;
+        if (!summaryOnly) {
+            r.totalTrades = r.trades.size();
+            r.buyTrades = (int) r.trades.stream().filter(x -> x.type == 1).count();
+            r.sellTrades = r.totalTrades - r.buyTrades;
+        }
         r.totalDays = r.equities.size();
 
         double win = 0, loss = 0;

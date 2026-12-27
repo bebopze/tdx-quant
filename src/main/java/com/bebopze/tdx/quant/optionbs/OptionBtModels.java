@@ -234,6 +234,10 @@ public class OptionBtModels {
         public int positionCount;
         public double fee;
         public boolean stale;
+        /**
+         * 当日结束时的累计成交笔数，仅供 sweep 摘要按区间计算成交数；普通明细读取不使用该字段。
+         */
+        public int cumulativeTrades;
     }
 
     /**
