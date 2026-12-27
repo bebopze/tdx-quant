@@ -909,7 +909,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261225-4401538da439"></script>
+<script src="assets/common.js?v=20261228-chart-phase-hover"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -1260,15 +1260,16 @@
 
         function bindPhaseHover() {
             const c = window.echarts && echarts.getInstanceByDom($('#mainChart'));
-            if (!c) return;
-            // 由 tooltip formatter 回传当前悬停日期，避免 appendToBody tooltip 触发 globalout 后清空
-            window.__obtOnHoverDate = date => {
-                if (!date) return;
-                clearTimeout(phaseTimer);
-                phaseTimer = setTimeout(() => hoverPhase(phaseDate(date)), 50);
-            };
-            if (c.__phaseBound) return;
+            if (!c || c.__phaseBound) return;
             c.__phaseBound = true;
+            // 净值/回撤/日收益共用主图；统一监听坐标轴指示器，保证四个图表标签都能切换周期。
+            c.on('updateAxisPointer', e => {
+                const idx = Number(e && e.dataIndex);
+                const row = Number.isInteger(idx) && idx >= 0 ? equity[idx] : null;
+                if (!row || !row.tradeDate) return;
+                clearTimeout(phaseTimer);
+                phaseTimer = setTimeout(() => hoverPhase(phaseDate(row.tradeDate)), 50);
+            });
         }
 
 
