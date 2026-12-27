@@ -183,7 +183,7 @@ public class OptionBtRepository {
         t.setTotalReturnPct(bd(r.totalReturnPct));
         t.setAnnualReturnPct(bd(r.annualReturnPct));
         t.setMaxDrawdownPct(bd(r.maxDrawdownPct));
-        t.setStartDrawdownPct(bd(r.startDrawdownPct));
+        t.setStartDrawdownPct(bd(r.maxCycleStartDrawdownPct));
         t.setMaxDrawdownStart(r.maxDrawdownStart);
         t.setMaxDrawdownEnd(r.maxDrawdownEnd);
         t.setMaxDrawdownDays(r.maxDrawdownDays);

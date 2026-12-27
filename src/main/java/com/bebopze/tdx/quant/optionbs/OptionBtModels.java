@@ -300,6 +300,10 @@ public class OptionBtModels {
         public double annualReturnPct;
         public double maxDrawdownPct;
         public double startDrawdownPct;
+        /**
+         * 全时间段“回撤（距起点）”逐日曲线的最大回撤（最深值，<=0）；列表“最大回撤（起点→谷）”取该值
+         */
+        public double maxCycleStartDrawdownPct;
         public LocalDate maxDrawdownStart;
         public LocalDate maxDrawdownEnd;
         public int maxDrawdownDays;

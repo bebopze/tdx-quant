@@ -174,10 +174,10 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal maxDrawdownPct;
 
     /**
-     * 最大回撤（起点→谷，%）：区间最低nav / 首个净值日nav - 1。
+     * 最大回撤（起点→谷，%）：全时间段“回撤（距起点）”逐日曲线的最大回撤（取最深负值）。
      * 回测完成时由引擎计算并持久化，列表直接读取/排序。
      */
-    @Schema(description = "最大回撤（起点→谷，%）：区间最低nav / 首个净值日nav - 1")
+    @Schema(description = "最大回撤（起点→谷，%）：全时间段“回撤（距起点）”逐日曲线的最大回撤（最深负值）")
     @TableField("start_drawdown_pct")
     private BigDecimal startDrawdownPct;
 
