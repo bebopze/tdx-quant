@@ -10,6 +10,7 @@ import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskDetailDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskStartDrawdownDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +21,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -243,6 +246,18 @@ public class OptionBtRepository {
         int offset = (Math.max(page, 1) - 1) * size;
         List<ObtTaskDO> list = taskMapper.pageList(keyword, status, signalMode, underlyingCode, start, end,
                                                    sortBy, "asc".equalsIgnoreCase(sortDir), offset, size);
+        // 列表页“最大回撤（起点→谷）”：用一次批量SQL从每日净值计算，不改变排序/分页结果。
+        if (!list.isEmpty()) {
+            List<Long> ids = new ArrayList<>();
+            for (ObtTaskDO t : list) if (t != null && t.getId() != null) ids.add(t.getId());
+            if (!ids.isEmpty()) {
+                Map<Long, BigDecimal> dd = new HashMap<>();
+                for (OptionBsTaskStartDrawdownDTO e : equityMapper.startDrawdownPctByTaskIds(ids)) {
+                    if (e != null && e.getTaskId() != null) dd.put(e.getTaskId(), e.getStartDrawdownPct());
+                }
+                for (ObtTaskDO t : list) if (t != null) t.setStartDrawdownPct(dd.get(t.getId()));
+            }
+        }
         OptionBsPageDTO<ObtTaskDO> result = new OptionBsPageDTO<>();
         result.setList(list);
         result.setTotal(total);

@@ -174,6 +174,14 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal maxDrawdownPct;
 
     /**
+     * 列表页补充展示：区间最低nav / 首日nav - 1。
+     * 非数据库列，由 page 查询后批量从 obt_daily_equity 计算填充。
+     */
+    @Schema(description = "最大回撤（起点→谷）%，列表补充展示字段")
+    @TableField(exist = false)
+    private BigDecimal startDrawdownPct;
+
+    /**
      * 最大回撤的前高日期
      */
     @Schema(description = "最大回撤的前高日期（峰值日）")

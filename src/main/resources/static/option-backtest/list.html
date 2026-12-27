@@ -289,6 +289,7 @@
                             <th class="sortable sorted r" data-k="totalReturn">总收益 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="annualReturn">年化 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="maxDD">最大回撤（峰→谷） <span class="arrow">▼</span></th>
+                            <th class="r">最大回撤（起点→谷）</th>
                             <th class="sortable r" data-k="sharpe">夏普 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="winRate">胜率 <span class="arrow">▼</span></th>
                             <th class="sortable r" data-k="totalTrades">笔数 <span class="arrow">▼</span></th>
@@ -299,7 +300,7 @@
                         </thead>
                         <tbody id="tbody">
                         <tr>
-                            <td colspan="17" class="loading"><span class="spinner"></span>加载中…</td>
+                            <td colspan="18" class="loading"><span class="spinner"></span>加载中…</td>
                         </tr>
                         </tbody>
                     </table>
@@ -321,7 +322,7 @@
 
         async function load() {
             selectedIds.clear();
-            $('#tbody').innerHTML = '<tr><td colspan="17" class="loading"><span class="spinner"></span>加载中…</td></tr>';
+            $('#tbody').innerHTML = '<tr><td colspan="18" class="loading"><span class="spinner"></span>加载中…</td></tr>';
             try {
                 const params = new URLSearchParams({page, size, sortBy, sortDir});
                 ['kw', 'status', 'signalMode', 'underlying', 'startDate', 'endDate'].forEach(id => {
@@ -342,7 +343,7 @@
             } catch (e) {
                 rows = [];
                 updateBulkUi();
-                $('#tbody').innerHTML = '<tr><td colspan="17" class="empty">加载失败：' + e.message + '<br><span class="muted">请确认服务已重启并已创建 obt_* 表</span></td></tr>';
+                $('#tbody').innerHTML = '<tr><td colspan="18" class="empty">加载失败：' + e.message + '<br><span class="muted">请确认服务已重启并已创建 obt_* 表</span></td></tr>';
             }
         }
 
@@ -350,7 +351,7 @@
             $('#count').textContent = total + ' 条';
             const start = (page - 1) * size;
             if (!rows.length) {
-                $('#tbody').innerHTML = '<tr><td colspan="17" class="empty">暂无回测记录，点击右上角「新建回测」开始</td></tr>';
+                $('#tbody').innerHTML = '<tr><td colspan="18" class="empty">暂无回测记录，点击右上角「新建回测」开始</td></tr>';
             } else {
                 $('#tbody').innerHTML = rows.map(t => {
                     const unds = String(t.underlyingCodes || '').split(',').filter(Boolean).slice(0, 3)
@@ -367,6 +368,7 @@
                         <td class="num r ${O.cls(t.totalReturnPct)}" style="font-weight:700">${O.pct(t.totalReturnPct)}</td>
                         <td class="num r ${O.cls(t.annualReturnPct)}">${O.pct(t.annualReturnPct)}</td>
                         <td class="num r ${O.cls(t.maxDrawdownPct)}">${t.maxDrawdownPct == null ? '—' : Number(t.maxDrawdownPct).toFixed(2) + '%'}</td>
+                        <td class="num r ${O.cls(t.startDrawdownPct)}">${t.startDrawdownPct == null ? '—' : Number(t.startDrawdownPct).toFixed(2) + '%'}</td>
                         <td class="num r ${O.cls(t.sharpeRatio)}">${t.sharpeRatio == null ? '—' : Number(t.sharpeRatio).toFixed(2)}</td>
                         <td class="num r">${t.winRatePct == null ? '—' : Number(t.winRatePct).toFixed(1) + '%'}</td>
                         <td class="num r">${O.num(t.totalTrades)}</td>
@@ -508,11 +510,11 @@
         $('#btnExport2').addEventListener('click', exportCsv);
 
         function exportCsv() {
-            const head = ['ID', '任务号', '任务名称', '区间', '标的', '本金', '期末权益', '总收益%', '年化%', '最大回撤（峰→谷）%', '夏普', '胜率%', '交易笔数', '状态', '创建时间'];
+            const head = ['ID', '任务号', '任务名称', '区间', '标的', '本金', '期末权益', '总收益%', '年化%', '最大回撤（峰→谷）%', '最大回撤（起点→谷）%', '夏普', '胜率%', '交易笔数', '状态', '创建时间'];
             const lines = [head.join(',')];
             rows.forEach(t => lines.push([t.id, t.taskNo, t.taskName, (t.startDate || '') + '~' + (t.endDate || ''),
                 String(t.underlyingCodes || '').split(',').map(O.undName).join('|'), t.initialCapital, t.finalEquity,
-                t.totalReturnPct, t.annualReturnPct, t.maxDrawdownPct, t.sharpeRatio, t.winRatePct, t.totalTrades, t.status, t.gmtCreate]
+                t.totalReturnPct, t.annualReturnPct, t.maxDrawdownPct, t.startDrawdownPct, t.sharpeRatio, t.winRatePct, t.totalTrades, t.status, t.gmtCreate]
                 .map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')));
             O.csvDownload('期权BS回测任务_' + new Date().toISOString().slice(0, 10) + '.csv', lines.join('\n'));
             O.toast('已导出当前页 ' + rows.length + ' 条');
