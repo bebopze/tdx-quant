@@ -226,6 +226,10 @@ public class OptionBtModels {
         public double dailyReturnPct;
         public double cumReturnPct;
         public double drawdownPct;
+        /**
+         * 当日相对所属 顶→底/底→顶 周期起点的回撤（%）；口径见 OptionBtCycleStartDrawdown
+         */
+        public double cycleStartDrawdownPct;
         public Double benchmarkClose;
         public Double benchmarkNav;
         public Double benchmarkReturnPct;

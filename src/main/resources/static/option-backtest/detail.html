@@ -683,6 +683,10 @@
                             <button class="tab" data-chart="drawdown"
                                     title="当前净值相比此前运行高点的回撤，不是区间起点至最低点">回撤（距前高）
                             </button>
+                            <button class="tab" data-chart="startDrawdown"
+                                    title="每个顶→底/底→顶周期独立起点：min(0, 当日nav / 所属周期起点nav - 1)；周期起点取信号日nav，边界信号日归上一周期；首个信号日前按回测首日nav">
+                                回撤（距起点）
+                            </button>
                             <button class="tab" data-chart="daily">日收益</button>
                         </div>
                     </div>
@@ -1051,7 +1055,14 @@
                 const equalBenchmark = !!(task.params && task.params.benchmarkCode === 'EQUAL');
                 O.renderEquity($('#mainChart'), equity, {benchmarkName: equalBenchmark ? '等权标的组合 基准' : '沪深300 基准'});
             } else if (chartName === 'drawdown') O.renderDrawdown($('#mainChart'), equity);
-            else O.renderDaily($('#mainChart'), equity);
+            else if (chartName === 'startDrawdown') {
+                // 距周期起点回撤：回测时已按 1A+2B 口径预计算并入库，前端只查询展示。
+                const rowsFromCycleStart = equity.map(e => ({
+                    tradeDate: e.tradeDate,
+                    drawdownPct: e.cycleStartDrawdownPct
+                }));
+                O.renderDrawdown($('#mainChart'), rowsFromCycleStart);
+            } else O.renderDaily($('#mainChart'), equity);
             bindPhaseHover();
             if (activePhase) applyPhaseMark(activePhase);
         }

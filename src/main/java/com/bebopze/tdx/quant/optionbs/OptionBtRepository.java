@@ -404,6 +404,7 @@ public class OptionBtRepository {
             x.setDailyReturnPct(bd(e.dailyReturnPct));
             x.setCumReturnPct(bd(e.cumReturnPct));
             x.setDrawdownPct(bd(e.drawdownPct));
+            x.setCycleStartDrawdownPct(bd(e.cycleStartDrawdownPct));
             x.setBenchmarkClose(bd(e.benchmarkClose));
             x.setBenchmarkNav(bd(e.benchmarkNav));
             x.setBenchmarkReturnPct(bd(e.benchmarkReturnPct));

@@ -108,6 +108,15 @@ public class ObtDailyEquityDO implements Serializable {
     private BigDecimal drawdownPct;
 
     /**
+     * 所属周期起点回撤（%）：min(0, 当日nav / 所属周期起点nav - 1) * 100。
+     * 周期起点取信号日nav；结束信号日归上一周期，下一周期从次一净值日起仍以该信号日nav为起点；
+     * 首个信号日前以回测首个净值日为前缀起点。仅用于详情页“回撤（距起点）”逐日曲线。
+     */
+    @Schema(description = "所属顶/底周期起点回撤（%）：min(0,当日nav/所属周期起点nav-1)*100；结束信号日归上一周期，首个信号日前以回测首日nav为前缀起点")
+    @TableField("cycle_start_drawdown_pct")
+    private BigDecimal cycleStartDrawdownPct;
+
+    /**
      * 基准收盘价
      */
     @Schema(description = "基准收盘价")

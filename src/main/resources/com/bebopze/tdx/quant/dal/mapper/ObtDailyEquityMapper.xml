@@ -13,12 +13,12 @@
     <insert id="batchInsert">
         INSERT INTO obt_daily_equity
         (task_id, trade_date, nav, equity, cash, market_value, position_pct, daily_return_pct,
-        cum_return_pct, drawdown_pct, benchmark_close, benchmark_nav, benchmark_return_pct,
+        cum_return_pct, drawdown_pct, cycle_start_drawdown_pct, benchmark_close, benchmark_nav, benchmark_return_pct,
         signal_type, signal_status, position_count, fee, stale_flag)
         VALUES
         <foreach collection="list" item="e" separator=",">
             (#{e.taskId}, #{e.tradeDate}, #{e.nav}, #{e.equity}, #{e.cash}, #{e.marketValue},
-            #{e.positionPct}, #{e.dailyReturnPct}, #{e.cumReturnPct}, #{e.drawdownPct},
+            #{e.positionPct}, #{e.dailyReturnPct}, #{e.cumReturnPct}, #{e.drawdownPct}, #{e.cycleStartDrawdownPct},
             #{e.benchmarkClose}, #{e.benchmarkNav}, #{e.benchmarkReturnPct},
             #{e.signalType}, #{e.signalStatus}, #{e.positionCount}, #{e.fee}, #{e.staleFlag})
         </foreach>

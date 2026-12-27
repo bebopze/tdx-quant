@@ -1482,6 +1482,10 @@ public class OptionBtEngine {
         for (Equity e : r.equities) if (e.nav < minNavForDd) minNavForDd = e.nav;
         r.startDrawdownPct = startNavForDd > 0 ? (minNavForDd / startNavForDd - 1) * 100 : 0;
 
+        // 逐日“距所属周期起点”回撤：普通回测预计算并随每日净值持久化，查询/画图不重算。
+        // summaryOnly 不保留信号且不落库，不为其构造没有业务用途的序列。
+        if (!summaryOnly) OptionBtCycleStartDrawdown.fill(r.equities, r.signals);
+
         // 交易日收益必须从第2个净值日开始：首日没有“前收”，不能参与波动/夏普/索提诺/胜率分母。
         // 与 OptionBacktestServiceImpl.stats() 的区间风险指标口径保持一致，避免全区间(task表)与阶段(stats)同区间不同值。
         int retCount = Math.max(0, r.equities.size() - 1);
