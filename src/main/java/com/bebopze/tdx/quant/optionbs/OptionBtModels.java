@@ -295,6 +295,7 @@ public class OptionBtModels {
         public double totalReturnPct;
         public double annualReturnPct;
         public double maxDrawdownPct;
+        public double startDrawdownPct;
         public LocalDate maxDrawdownStart;
         public LocalDate maxDrawdownEnd;
         public int maxDrawdownDays;

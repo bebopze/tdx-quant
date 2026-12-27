@@ -1475,6 +1475,13 @@ public class OptionBtEngine {
         }
         r.maxDrawdownDays = maxDdDays;
 
+        // 最大回撤（起点→谷）：与 stats() 的 riskMetrics.startDrawdownPct 同口径。
+        // 起点为区间第一个净值日；低谷取整个equity序列的nav最小值（包含首日）。
+        double startNavForDd = r.equities.get(0).nav;
+        double minNavForDd = startNavForDd;
+        for (Equity e : r.equities) if (e.nav < minNavForDd) minNavForDd = e.nav;
+        r.startDrawdownPct = startNavForDd > 0 ? (minNavForDd / startNavForDd - 1) * 100 : 0;
+
         // 交易日收益必须从第2个净值日开始：首日没有“前收”，不能参与波动/夏普/索提诺/胜率分母。
         // 与 OptionBacktestServiceImpl.stats() 的区间风险指标口径保持一致，避免全区间(task表)与阶段(stats)同区间不同值。
         int retCount = Math.max(0, r.equities.size() - 1);

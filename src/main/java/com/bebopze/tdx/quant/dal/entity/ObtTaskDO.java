@@ -174,11 +174,11 @@ public class ObtTaskDO implements Serializable {
     private BigDecimal maxDrawdownPct;
 
     /**
-     * 列表页补充展示：区间最低nav / 首日nav - 1。
-     * 非数据库列，由 page 查询后批量从 obt_daily_equity 计算填充。
+     * 最大回撤（起点→谷，%）：区间最低nav / 首个净值日nav - 1。
+     * 回测完成时由引擎计算并持久化，列表直接读取/排序。
      */
-    @Schema(description = "最大回撤（起点→谷）%，列表补充展示字段")
-    @TableField(exist = false)
+    @Schema(description = "最大回撤（起点→谷，%）：区间最低nav / 首个净值日nav - 1")
+    @TableField("start_drawdown_pct")
     private BigDecimal startDrawdownPct;
 
     /**

@@ -1,7 +1,6 @@
 package com.bebopze.tdx.quant.dal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskStartDrawdownDTO;
 import com.bebopze.tdx.quant.dal.entity.ObtDailyEquityDO;
 import org.apache.ibatis.annotations.Param;
 
@@ -31,12 +30,5 @@ public interface ObtDailyEquityMapper extends BaseMapper<ObtDailyEquityDO> {
 
 
     int countByTaskId(@Param("taskId") Long taskId);
-
-
-    /**
-     * 列表页批量计算“最大回撤（起点→谷）”：每个task的 MIN(nav) / 首个交易日nav -1。
-     * 同一个结果taskId只返回一行；无equity的task不返回。
-     */
-    List<OptionBsTaskStartDrawdownDTO> startDrawdownPctByTaskIds(@Param("taskIds") List<Long> taskIds);
 
 }

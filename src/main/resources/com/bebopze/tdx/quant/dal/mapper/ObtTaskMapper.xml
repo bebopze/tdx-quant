@@ -128,6 +128,7 @@
             <when test="sortBy == 'finalEquity'">final_equity</when>
             <when test="sortBy == 'annualReturn'">annual_return_pct</when>
             <when test="sortBy == 'maxDD'">max_drawdown_pct</when>
+            <when test="sortBy == 'startDD'">start_drawdown_pct</when>
             <when test="sortBy == 'sharpe'">sharpe_ratio</when>
             <when test="sortBy == 'winRate'">win_rate_pct</when>
             <when test="sortBy == 'totalTrades'">total_trades</when>
