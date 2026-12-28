@@ -176,17 +176,18 @@
                 <div class="form-col">
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">01</span>
-                            <h3>基础信息</h3><span class="hint">任务标识与备注</span></div>
+                            <h3>基础信息</h3><span class="hint">未手动修改时，名称/标签/备注随配置自动生成</span></div>
                         <div class="sec-body">
                             <div class="grid-2">
                                 <div class="field"><label>任务名称 <span class="req">*</span></label><input
-                                        id="taskName" value="中期信号 · 全标的 · 自选月份" maxlength="64">
+                                        id="taskName" placeholder="按当前配置自动生成" maxlength="64">
                                     <div class="err">请输入任务名称</div>
                                 </div>
-                                <div class="field"><label>标签</label><input id="tags" value="中期信号, 全标的, 基线">
+                                <div class="field"><label>标签</label><input id="tags" placeholder="按当前配置自动生成">
                                 </div>
                             </div>
-                            <div class="field" style="margin-top:12px"><label>备注</label><textarea id="remark">默认口径：当期+次级+次2级（3 期，可多选）；5 档行权价；每日按最新价重选；资金基数=当前总资金；收盘价成交；到期按内在价值结算。</textarea>
+                            <div class="field" style="margin-top:12px"><label>备注</label><textarea id="remark"
+                                                                                                    placeholder="按当前配置自动生成"></textarea>
                             </div>
                         </div>
                     </section>
@@ -567,6 +568,7 @@
             endDateTouched: false
         };
         const META = Object.fromEntries(CODES.map(code => [code, {}]));
+        const autoIdentity = {taskName: true, tags: true, remark: true};
 
         function esc(s) {
             return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({
@@ -609,6 +611,95 @@
             if (reg) return ['bull', 'bear'];
             if (dir) return ['long', 'short'];
             return ['common'];
+        }
+
+        const SIGNAL_SHORT = {BOTH: '顶底', BOTTOM: '仅底', TOP: '仅顶'};
+        const SIGNAL_FULL = {BOTH: '顶底对称', BOTTOM: '仅中期底', TOP: '仅中期顶'};
+        const RULE_NAMES = {
+            common: '通用', bull: '牛市', bear: '熊市', long: '做多', short: '做空',
+            bullLong: '牛市做多', bullShort: '牛市做空', bearLong: '熊市做多', bearShort: '熊市做空'
+        };
+        const ALLOCATION_SHORT = {
+            DAILY_EQUAL: '每日等权', CUMULATIVE_EQUAL: '累计等权',
+            CUMULATIVE_EQUAL_ADVANCE: '累计等权预支', MAX_UTILIZATION: '资金利用率优先'
+        };
+        const CAPITAL_BASE_NAMES = {
+            CYCLE_START: '周期首日总资金', EQUITY: '当前总资金', INITIAL: '初始本金'
+        };
+
+        function currentSignalMode() {
+            const active = $('#signalSeg .active');
+            return active ? active.dataset.v : 'BOTH';
+        }
+
+        function currentRuleModeName() {
+            const reg = $('#regimeMode').value === 'SEPARATE';
+            const dir = $('#directionMode').value === 'SEPARATE';
+            if (reg && dir) return '牛熊多空分离';
+            if (reg) return '牛熊分离';
+            if (dir) return '多空分离';
+            return '通用';
+        }
+
+        function ruleNum(v) {
+            return Number.isFinite(Number(v)) ? String(+Number(v).toFixed(4)) : '—';
+        }
+
+        function clipText(v, max) {
+            v = String(v == null ? '' : v);
+            return v.length > max ? v.slice(0, max - 1) + '…' : v;
+        }
+
+        function autoTaskName() {
+            const mode = currentSignalMode();
+            const keys = activeRuleKeys();
+            const first = ruleValues[keys[0]] || ruleValues.common;
+            const ruleSummary = keys.length === 1
+                ? `逐日${ruleNum(first.daily)}%·逆势${ruleNum(first.add)}%·上限${ruleNum(first.max)}%`
+                : `${currentRuleModeName()}${keys.length}套规则`;
+            return clipText(`中期信号 · ${SIGNAL_SHORT[mode] || mode} · ${state.underlyings.length}标的 · ${state.monthLevels.length}档月份 · ${ruleSummary}`, 64);
+        }
+
+        function autoTags() {
+            const mode = currentSignalMode();
+            const keys = activeRuleKeys();
+            const first = ruleValues[keys[0]] || ruleValues.common;
+            const ruleTag = keys.length === 1
+                ? `逐日${ruleNum(first.daily)}%/逆势${ruleNum(first.add)}%/步长${ruleNum(first.step)}%/上限${ruleNum(first.max)}%`
+                : `${keys.length}套建仓规则`;
+            return Array.from(new Set([
+                '中期信号', SIGNAL_SHORT[mode] || mode, `${state.underlyings.length}标的`,
+                `${currentRuleModeName()}建仓`, ruleTag,
+                ALLOCATION_SHORT[$('#allocationMode').value] || $('#allocationMode').value
+            ])).join(', ');
+        }
+
+        function autoRemark() {
+            const mode = currentSignalMode();
+            const keys = activeRuleKeys();
+            const underlyings = CODES.filter(c => state.underlyings.includes(c))
+                .map(c => `${META[c].name}(${c})`).join('、');
+            const months = O.monthModeLabel(state.monthLevels.slice().sort((a, b) => a - b).join(','));
+            const fixed = $('#fixedContracts').value === 'true' ? '周期内固定合约' : '每日按最新价重选';
+            const expiry = $('#expiryMode').value === 'CLOSE' ? '最后交易日收盘平仓' : '到期按内在价值结算';
+            const ruleLines = keys.map(key => {
+                const r = ruleValues[key];
+                return `${RULE_NAMES[key]}：每日${ruleNum(r.daily)}%、逆势加仓${ruleNum(r.add)}%、触发步长${ruleNum(r.step)}%、仓位上限${ruleNum(r.max)}%、加仓范围=${r.scope === 'ALL' ? '全标的等权' : '仅触发标的'}、${r.reenter ? '买满后下一轮信号重新建仓' : '买满后不再买入'}、备用现金${ruleNum(r.cash)}%`;
+            }).join('；');
+            const capitalBase = CAPITAL_BASE_NAMES[$('#capitalBase').value] || $('#capitalBase').value;
+            const ruleTitle = keys.length === 1 ? '建仓规则' : `建仓规则（${currentRuleModeName()}）`;
+            return [
+                `信号：${SIGNAL_FULL[mode] || mode}；标的：${state.underlyings.length}个（${underlyings || '未选择'}）；月份：${months}；行权价：${state.strikes.join('/')}（${state.strikes.length}档）；合约集合：${fixed}；到期处理：${expiry}。`,
+                `${ruleTitle}：${ruleLines || '未配置'}。`,
+                `资金与成交：${O.allocationModeLabel($('#allocationMode').value)}；资金基数=${capitalBase}；收盘价成交。`
+            ].join('\n');
+        }
+
+        function updateAutoIdentity() {
+            if (!metaReady) return;
+            if (autoIdentity.taskName) $('#taskName').value = autoTaskName();
+            if (autoIdentity.tags) $('#tags').value = autoTags();
+            if (autoIdentity.remark) $('#remark').value = autoRemark();
         }
 
         function renderBuildRules() {
@@ -927,6 +1018,7 @@
                 $('#allocBar').innerHTML = '';
                 $('#allocLegend').innerHTML = '<span style="color:var(--up)">至少选择 1 个标的</span>';
             }
+            updateAutoIdentity();
             const ok = metaReady ? valid() : false;
             const v = $('#validOk');
             if (!metaReady) {
@@ -1148,6 +1240,10 @@
             update();
         }));
         ['capital', 'startDate', 'endDate', 'minBuyDte', 'rollDte'].forEach(id => $('#' + id).addEventListener('input', update));
+        ['taskName', 'tags', 'remark'].forEach(id => $('#' + id).addEventListener('input', () => {
+            autoIdentity[id] = false;
+        }));
+        ['capitalBase', 'fixedContracts', 'expiryMode'].forEach(id => $('#' + id).addEventListener('change', update));
         $('#startDate').addEventListener('change', () => {
             clampStartDateToEarliest();
             updateStartDateHint();
@@ -1260,6 +1356,9 @@
 
         function hydrateFromTask(task) {
             const p = task.params || {};
+            autoIdentity.taskName = false;
+            autoIdentity.tags = false;
+            autoIdentity.remark = false;
             setControlValue('taskName', p.taskName != null ? p.taskName : task.taskName);
             setControlValue('tags', Array.isArray(p.tags) ? p.tags.join(', ') : '');
             setControlValue('remark', p.remark || '');
