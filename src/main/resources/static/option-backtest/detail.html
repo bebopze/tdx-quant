@@ -843,7 +843,9 @@
                     <div id="monthlyChart" class="chart-sm"></div>
                 </div>
                 <div class="card">
-                    <div class="card-head"><h3>卖出原因分布</h3><span class="hint">触发笔数</span></div>
+                    <div class="card-head"><h3>卖出原因分布</h3><span class="hint"
+                                                                      title="占比 = 该原因触发次数 / 全部原因触发次数合计">触发笔数 · 占比</span>
+                    </div>
                     <div id="sellChart" class="chart-sm"></div>
                 </div>
             </div>
@@ -1046,7 +1048,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261228-share-stats"></script>
+<script src="assets/common.js?v=20261228-sell-reason-pct"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {

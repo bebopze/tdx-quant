@@ -516,10 +516,21 @@
     function renderSellReasons(el, rows) {
         const c = chart(el), t = chartTheme();
         const data = (rows || []).slice(0, 9).reverse();
+        const pctText = x => {
+            const v = Number(x && x.cntPct);
+            return x && x.cntPct != null && isFinite(v) ? v.toFixed(2) + '%' : '—';
+        };
         c.setOption({
             animationDuration: 500,
-            grid: {left: 128, right: 42, top: 16, bottom: 14},
-            tooltip: tooltip(t, {trigger: 'axis', axisPointer: {type: 'shadow'}}),
+            grid: {left: 128, right: 96, top: 16, bottom: 14},
+            tooltip: tooltip(t, {
+                trigger: 'axis', axisPointer: {type: 'shadow'},
+                formatter: params => {
+                    const p = params && params[0], x = data[p && p.dataIndex];
+                    if (!p || !x) return '';
+                    return `${p.name}<br/>${p.marker}触发笔数 ${Number(x.cnt || 0).toLocaleString('zh-CN')}<br/>占比 ${pctText(x)}`;
+                }
+            }),
             xAxis: axis(t, {type: 'value'}),
             yAxis: axis(t, {
                 type: 'category',
@@ -529,7 +540,10 @@
             series: [{
                 type: 'bar', barWidth: 9, data: data.map(x => Number(x.cnt)),
                 itemStyle: {borderRadius: [0, 3, 3, 0], color: t.strategy},
-                label: {show: true, position: 'right', color: t.axis, fontSize: 9}
+                label: {
+                    show: true, position: 'right', color: t.axis, fontSize: 9,
+                    formatter: p => `${Number((data[p.dataIndex] || {}).cnt || 0).toLocaleString('zh-CN')} (${pctText(data[p.dataIndex])})`
+                }
             }]
         });
     }

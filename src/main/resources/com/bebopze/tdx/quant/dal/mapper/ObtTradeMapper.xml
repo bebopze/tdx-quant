@@ -78,7 +78,8 @@
     <select id="listSellReasons" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO">
         SELECT reason_code AS reasonCode,
         reason_desc AS reasonDesc,
-        COUNT(*) AS cnt
+        COUNT(*) AS cnt,
+        ROUND(COUNT(*) * 100 / NULLIF(SUM(COUNT(*)) OVER (), 0), 4) AS cntPct
 
         FROM obt_trade
 
