@@ -95,11 +95,11 @@
         </if>
 
         <if test="startDate != null">
-            <![CDATA[ AND end_date >= #{startDate} ]]>
+            <![CDATA[ AND start_date >= #{startDate} ]]>
         </if>
 
         <if test="endDate != null">
-            <![CDATA[ AND start_date <= #{endDate} ]]>
+            <![CDATA[ AND end_date <= #{endDate} ]]>
         </if>
     </sql>
 
