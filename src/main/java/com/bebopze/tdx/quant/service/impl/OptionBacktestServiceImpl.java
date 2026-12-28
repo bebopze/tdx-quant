@@ -516,6 +516,15 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         }
         if (p.getDailyBuyPct() <= 0 || p.getDailyBuyPct() > 1) throw new IllegalArgumentException("每日建仓比例非法");
         if (p.getMaxPositionPct() <= 0 || p.getMaxPositionPct() > 1) throw new IllegalArgumentException("仓位上限非法");
+        validateCashReserve("通用", p.getCashReservePct());
+        validateCashReserve("牛市", p.getBullCashReservePct());
+        validateCashReserve("熊市", p.getBearCashReservePct());
+        validateCashReserve("做多", p.getLongCashReservePct());
+        validateCashReserve("做空", p.getShortCashReservePct());
+        validateCashReserve("牛市做多", p.getBullLongCashReservePct());
+        validateCashReserve("牛市做空", p.getBullShortCashReservePct());
+        validateCashReserve("熊市做多", p.getBearLongCashReservePct());
+        validateCashReserve("熊市做空", p.getBearShortCashReservePct());
         // 新任务：monthMode = 按实际挂牌顺序选择的层级组合，例如 "1,2,3"；兼容旧的 NEAREST/QUARTER/NEXT2。
         java.util.List<Integer> monthLevels = OptionBtEngine.parseMonthLevels(p.getMonthMode());
         if (monthLevels != null) {
@@ -552,6 +561,12 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             p.setAllocationMode(am);
         }
         p.setUnderlyingCodes(new ArrayList<>(p.getUnderlyingCodes()));
+    }
+
+    private static void validateCashReserve(String ruleName, double pct) {
+        if (!(pct >= 0D && pct <= 1D)) {
+            throw new IllegalArgumentException("备用现金比例非法：" + ruleName + "规则需在 0%-100% 之间");
+        }
     }
 
     private void runTask(long id, OptionBtParams p, String taskNo) {

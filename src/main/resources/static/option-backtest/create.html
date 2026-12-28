@@ -718,7 +718,10 @@
                     <div class="grid-3" style="margin-top:12px">
                         <div class="field"><label>加仓范围</label><select data-key="${key}" data-field="scope"><option value="TRIGGERED" ${r.scope === 'TRIGGERED' ? 'selected' : ''}>仅触发标的（推荐）</option><option value="ALL" ${r.scope === 'ALL' ? 'selected' : ''}>全标的等权</option></select></div>
                         <div class="field"><label>买满后止盈</label><select data-key="${key}" data-field="reenter"><option value="false" ${!r.reenter ? 'selected' : ''}>不再买入（推荐）</option><option value="true" ${r.reenter ? 'selected' : ''}>下一轮信号重新建仓</option></select></div>
-                        <div class="field"><label>备用现金</label><div class="unit"><input data-key="${key}" data-field="cash" type="number" value="${r.cash}"><i>%</i></div></div>
+                        <div class="field"><label>备用现金</label><div class="unit"><input data-key="${key}" data-field="cash" type="number" value="${r.cash}" min="0" max="100"><i>%</i></div>
+                            <div class="help">按资金基数保留（0–100%），不参与建仓</div>
+                            <div class="err">备用现金需在 0–100% 之间</div>
+                        </div>
                     </div>
                 </div>`;
             }).join('')}</div>`;
@@ -1003,7 +1006,10 @@
                 : `逐日 ${first.daily}% · 逆势 ${first.add}% · 上限 ${first.max}%`;
             $('#sumDaily').textContent = O.money(cap * daily);
             $('#sumAdd').textContent = O.money(cap * add);
-            $('#sumDays').textContent = (daily > 0 ? Math.ceil(maxPos / daily) : 0) + ' 个交易日';
+            const effMax = Math.min(maxPos, 1 - first.cash / 100);
+            $('#sumDays').textContent = daily > 0 && maxPos >= 0 && first.cash >= 0 && first.cash <= 100
+                ? (effMax > 0 ? Math.ceil(effMax / daily) + ' 个交易日' : '无法建仓')
+                : '—';
             $('#sumData').textContent = state.underlyings.length >= 5 ? '~1.2M 根日K' : '~' + (state.underlyings.length * 0.24).toFixed(1) + 'M 根日K';
             const colors = ['#35d0ff', '#8b7bff', '#f3c24b', '#17c964', '#ff8a65'];
             const names = state.underlyings.map(c => META[c].name).filter(Boolean);
