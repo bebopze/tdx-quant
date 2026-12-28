@@ -193,12 +193,12 @@
 
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">02</span>
-                            <h3>回测区间与本金</h3><span class="hint" id="rangeStartHint">默认 2019-12-23 至今</span>
+                            <h3>回测区间与本金</h3><span class="hint" id="rangeStartHint">默认 2022-07-22 至今</span>
                         </div>
                         <div class="sec-body">
                             <div class="grid-3">
                                 <div class="field"><label>开始日期 <span class="req">*</span></label><input
-                                        id="startDate" type="date" value="2019-12-23">
+                                        id="startDate" type="date" value="2022-07-22">
                                     <div class="err">开始日期不能早于所选标的最早期权日，且不能晚于结束日期</div>
                                 </div>
                                 <div class="field"><label>结束日期 <span class="req">*</span></label><input id="endDate"
@@ -254,7 +254,7 @@
 
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">03</span>
-                            <h3>交易标的</h3><span class="hint">已选 <b id="undCount" style="color:var(--accent)">5</b> / 5 · 等权</span>
+                            <h3>交易标的</h3><span class="hint">已选 <b id="undCount" style="color:var(--accent)">4</b> / 5 · 等权</span>
                             <div class="right">
                                 <button class="mini-btn" id="btnAllUnd">全选</button>
                                 <button class="mini-btn" id="btnNoneUnd">清空</button>
@@ -494,9 +494,9 @@
                     <div class="sum">
                         <div class="sum-head"><h3>配置预估</h3><span class="live">LIVE</span></div>
                         <div class="sum-body">
-                            <div class="hero"><span id="sumContracts">75</span><span>个合约/期</span></div>
+                            <div class="hero"><span id="sumContracts">60</span><span>个合约/期</span></div>
                             <div class="kv">
-                                <div class="r"><span class="k">交易标的</span><span class="v" id="sumUnd">5 个</span>
+                                <div class="r"><span class="k">交易标的</span><span class="v" id="sumUnd">4 个</span>
                                 </div>
                                 <div class="r"><span class="k">月份 × 档位</span><span class="v"
                                                                                        id="sumGrid">3 × 5</span></div>
@@ -511,7 +511,7 @@
                                 <div class="r"><span class="k">首批有效信号</span><span class="v">2020-01-02 · 顶</span>
                                 </div>
                                 <div class="r"><span class="k">数据范围</span><span class="v"
-                                                                                    id="sumData">~1.2M 根日K</span>
+                                                                                    id="sumData">~1.0M 根日K</span>
                                 </div>
                             </div>
                             <div class="alloc">
@@ -550,13 +550,14 @@
         const O = window.Obt;
         const $ = s => document.querySelector(s);
         const $$ = s => Array.from(document.querySelectorAll(s));
-        const CODES = ['159915', '588000', '510500', '510300', 'IM1000'];
+        const CODES = ['159915', '588000', '510500', 'IM1000', '510300'];
+        const DEFAULT_UNDERLYINGS = ['159915', '588000', '510500', 'IM1000'];
         const SOURCE_ID = O.qs('from', '');
         const viewMode = !!SOURCE_ID && O.qs('mode', '') === 'view';
         let bootLoading = !!SOURCE_ID;
         let sourceTask = null;
         const state = {
-            underlyings: CODES.slice(),
+            underlyings: DEFAULT_UNDERLYINGS.slice(),
             monthLevels: [1, 2, 3],
             strikes: ['ITM1', 'ATM', 'OTM1', 'OTM2', 'OTM3'],
             latestDataEnd: null,
