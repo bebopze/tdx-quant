@@ -97,6 +97,28 @@
         ORDER BY cnt DESC
     </select>
 
+    <select id="listBuyAllocation" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO">
+        SELECT underlying_code AS underlyingCode,
+        SUM(amount) AS buyAmount,
+        ROUND(SUM(amount) * 100 / NULLIF(SUM(SUM(amount)) OVER (), 0), 4) AS buyAmountPct
+
+        FROM obt_trade
+
+        WHERE task_id = #{taskId}
+        AND trade_type = 1
+
+        <if test="startDate != null">
+            <![CDATA[ AND trade_date >= #{startDate} ]]>
+        </if>
+        <if test="endDate != null">
+            <![CDATA[ AND trade_date <= #{endDate} ]]>
+        </if>
+
+        GROUP BY underlying_code
+
+        ORDER BY buyAmount DESC
+    </select>
+
 
     <select id="listAllByTaskId" resultType="com.bebopze.tdx.quant.dal.entity.ObtTradeDO">
         SELECT *

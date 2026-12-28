@@ -534,27 +534,47 @@
         });
     }
 
-    function renderContribution(el, rows) {
-        const c = chart(el), t = chartTheme();
-        const data = (rows || []).map(x => ({name: undName(x.underlyingCode), value: Math.abs(Number(x.pnl || 0))}));
+    function sharePalette(t) {
+        t = t || chartTheme();
+        return [t.strategy, '#8b7bff', '#f3c24b', '#ff8a65', '#17c964'];
+    }
+
+    function renderSharePie(el, rows, opts) {
+        const o = opts || {};
+        const c = chart(el), t = chartTheme(), colors = sharePalette(t);
+        const data = (rows || []).map((x, i) => ({
+            name: undName(x.underlyingCode),
+            value: Math.abs(Number(x[o.valueKey] || 0)),
+            itemStyle: {color: colors[i % colors.length]}
+        }));
         c.setOption({
             animationDuration: 500,
-            tooltip: tooltip(t, {trigger: 'item', formatter: '{b}<br/>收益贡献 ¥{c}'}),
-            legend: {
-                orient: 'vertical',
-                right: 8,
-                top: 'center',
-                icon: 'circle',
-                itemWidth: 8,
-                textStyle: {color: t.axis, fontSize: 10}
-            },
+            tooltip: tooltip(t, {
+                trigger: 'item',
+                formatter: p => {
+                    const x = (rows || [])[p.dataIndex] || {};
+                    const raw = Number(x[o.valueKey] || 0);
+                    const amount = (raw < 0 ? '-' : '') + money(Math.abs(raw), 2);
+                    const pctValue = Number(x[o.pctKey]);
+                    const pct = x[o.pctKey] == null || !isFinite(pctValue) ? '—' : pctValue.toFixed(2) + '%';
+                    return `${p.marker}${undName(x.underlyingCode)}<br/>${o.label} ${amount}<br/>占比 ${pct}`;
+                }
+            }),
             series: [{
-                type: 'pie', radius: ['48%', '72%'], center: ['38%', '50%'],
+                type: 'pie', radius: ['48%', '72%'], center: ['50%', '50%'],
                 itemStyle: {borderColor: t.heatBorder, borderWidth: 2},
                 label: {show: false}, data,
-                color: [t.strategy, '#8b7bff', '#f3c24b', '#ff8a65', '#17c964']
+                color: colors
             }]
         });
+    }
+
+    function renderContribution(el, rows) {
+        renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏'});
+    }
+
+    function renderBuyAllocation(el, rows) {
+        renderSharePie(el, rows, {valueKey: 'buyAmount', pctKey: 'buyAmountPct', label: '买入金额'});
     }
 
     /**
@@ -656,8 +676,9 @@
 
     window.Obt = {
         api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel, allocationModeLabel,
-        initTheme, setTheme, currentTheme, chartTheme,
-        renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons, renderContribution,
+        initTheme, setTheme, currentTheme, chartTheme, sharePalette,
+        renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons,
+        renderContribution, renderBuyAllocation,
         renderPager, csvDownload, toast
     };
 

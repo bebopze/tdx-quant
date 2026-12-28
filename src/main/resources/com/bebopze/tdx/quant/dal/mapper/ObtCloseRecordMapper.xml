@@ -69,6 +69,7 @@
 
         underlying_code AS underlyingCode,
         SUM(realized_pnl) AS pnl,
+        ROUND(SUM(realized_pnl) * 100 / NULLIF(SUM(SUM(realized_pnl)) OVER (), 0), 4) AS contributionPct,
         COUNT(*) AS cnt
 
 

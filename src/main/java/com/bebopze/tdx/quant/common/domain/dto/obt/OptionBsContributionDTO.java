@@ -20,6 +20,9 @@ public class OptionBsContributionDTO {
     @Schema(description = "已实现盈亏合计")
     private BigDecimal pnl;
 
+    @Schema(description = "收益贡献占比（%）：标的已实现盈亏 / 全部标的已实现盈亏合计 * 100；带符号，合计为0时为空")
+    private BigDecimal contributionPct;
+
     @Schema(description = "平仓笔数")
     private Long cnt;
 }

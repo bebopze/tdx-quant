@@ -11,6 +11,7 @@ import com.bebopze.tdx.quant.dal.mapper.BaseOptionMapper;
 import com.bebopze.tdx.quant.dal.mapper.BaseOptionUnderlyingMapper;
 import com.bebopze.tdx.quant.dal.mapper.QaMarketMidCycleMapper;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsCycleSummaryDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsMonthlyReturnDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
@@ -309,6 +310,8 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         result.setMonthlyReturns(monthly);
         result.setSellReasons(repo.sellReasons(id, from, to));
         result.setContribution(repo.contribution(id, from, to));
+        List<OptionBsBuyAllocationDTO> buyAllocation = repo.buyAllocation(id, from, to);
+        result.setBuyAllocation(buyAllocation == null ? new ArrayList<>() : buyAllocation);
         result.setSignals(signals);
         result.setTradeCount(repo.tradeCount(id, from, to));
         if ((from == null || from.isBlank()) && (to == null || to.isBlank())) {

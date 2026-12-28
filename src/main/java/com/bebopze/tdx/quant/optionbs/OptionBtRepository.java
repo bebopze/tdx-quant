@@ -7,6 +7,7 @@ import com.bebopze.tdx.quant.dal.mapper.*;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsTaskDetailDTO;
@@ -353,6 +354,14 @@ public class OptionBtRepository {
 
     public List<OptionBsContributionDTO> contribution(long id, String from, String to) {
         return closeMapper.listContribution(id, parseDate(from), parseDate(to));
+    }
+
+    public List<OptionBsBuyAllocationDTO> buyAllocation(long id) {
+        return buyAllocation(id, null, null);
+    }
+
+    public List<OptionBsBuyAllocationDTO> buyAllocation(long id, String from, String to) {
+        return tradeMapper.listBuyAllocation(id, parseDate(from), parseDate(to));
     }
 
     public List<OptionBsUnderlyingMetaDTO> underlyings() {
