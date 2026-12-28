@@ -14,7 +14,11 @@
 
                (SELECT MAX(u.trade_date)
                 FROM base_option_underlying u
-                WHERE u.code = base_option.underlying_code) AS underlyingEndDate
+                WHERE u.code = base_option.underlying_code) AS underlyingEndDate,
+
+               (SELECT MAX(u.tdx_market_type)
+                FROM base_option_underlying u
+                WHERE u.code = base_option.underlying_code) AS tdxMarketType
 
 
         FROM base_option
@@ -26,5 +30,6 @@
 
         ORDER BY underlying_code
     </select>
+
 
 </mapper>

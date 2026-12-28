@@ -193,12 +193,13 @@
 
                     <section class="section">
                         <div class="sec-head"><span class="sec-no">02</span>
-                            <h3>回测区间与本金</h3><span class="hint" id="rangeStartHint">默认 2022-07-22 至今</span>
+                            <h3>回测区间与本金</h3><span class="hint"
+                                                         id="rangeStartHint">正在读取所选标的最早期权…</span>
                         </div>
                         <div class="sec-body">
                             <div class="grid-3">
                                 <div class="field"><label>开始日期 <span class="req">*</span></label><input
-                                        id="startDate" type="date" value="2022-07-22">
+                                        id="startDate" type="date">
                                     <div class="err">开始日期不能早于所选标的最早期权日，且不能晚于结束日期</div>
                                 </div>
                                 <div class="field"><label>结束日期 <span class="req">*</span></label><input id="endDate"
@@ -494,9 +495,9 @@
                     <div class="sum">
                         <div class="sum-head"><h3>配置预估</h3><span class="live">LIVE</span></div>
                         <div class="sum-body">
-                            <div class="hero"><span id="sumContracts">60</span><span>个合约/期</span></div>
+                            <div class="hero"><span id="sumContracts">—</span><span>个合约/期</span></div>
                             <div class="kv">
-                                <div class="r"><span class="k">交易标的</span><span class="v" id="sumUnd">4 个</span>
+                                <div class="r"><span class="k">交易标的</span><span class="v" id="sumUnd">—</span>
                                 </div>
                                 <div class="r"><span class="k">月份 × 档位</span><span class="v"
                                                                                        id="sumGrid">3 × 5</span></div>
@@ -511,7 +512,7 @@
                                 <div class="r"><span class="k">首批有效信号</span><span class="v">2020-01-02 · 顶</span>
                                 </div>
                                 <div class="r"><span class="k">数据范围</span><span class="v"
-                                                                                    id="sumData">~1.0M 根日K</span>
+                                                                                    id="sumData">—</span>
                                 </div>
                             </div>
                             <div class="alloc">
@@ -533,7 +534,7 @@
                         <div class="sum-body" style="padding-top:11px">
                             <div class="check-box ok" id="validOk">✓ 参数校验通过，可以创建</div>
                             <div class="tips">
-                                <div id="startWaitTip"><b>开始日期</b> 自动取所选标的最早期权日。</div>
+                                <div id="startWaitTip"><b>开始日期</b> 正在读取所选标的最早期权…</div>
                                 <div><b>IM1000</b> 为指数期权（乘数 100），指数K线来自 base_option_underlying。</div>
                                 <div>仅使用有成交量且距到期 ≥3 天的合约，避免占位K线。</div>
                             </div>
@@ -555,6 +556,8 @@
         const SOURCE_ID = O.qs('from', '');
         const viewMode = !!SOURCE_ID && O.qs('mode', '') === 'view';
         let bootLoading = !!SOURCE_ID;
+        let metaReady = false;
+        let metaError = '';
         let sourceTask = null;
         const state = {
             underlyings: DEFAULT_UNDERLYINGS.slice(),
@@ -563,18 +566,17 @@
             latestDataEnd: null,
             endDateTouched: false
         };
-        const META = {
-            '159915': {name: '创业板ETF易方达', market: '深交所', start: '2022-09-19', contracts: 2014},
-            '588000': {name: '科创50ETF华夏', market: '上交所', start: '2023-06-05', contracts: 1368},
-            '510500': {name: '中证500ETF南方', market: '上交所', start: '2022-09-19', contracts: 1840},
-            '510300': {name: '沪深300ETF华泰柏瑞', market: '上交所', start: '2019-12-23', contracts: 2860},
-            'IM1000': {name: '中证1000', market: '中金所', start: '2022-07-22', contracts: 3366}
-        };
+        const META = Object.fromEntries(CODES.map(code => [code, {}]));
 
         function esc(s) {
             return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
             }[c]));
+        }
+
+        function marketLabel(type) {
+            if (type === null || type === undefined || type === '') return '—';
+            return ({0: '深交所', 1: '上交所', 47: '中金所'})[Number(type)] || '市场' + type;
         }
 
         const RULE_META = {
@@ -647,14 +649,17 @@
             $('#undGrid').innerHTML = CODES.map(code => {
                 const m = META[code];
                 const on = state.underlyings.includes(code);
+                const start = m.start ? m.start.slice(0, 7) : '—';
+                const contracts = m.contracts == null ? '—' : O.num(m.contracts);
                 return `<div class="und-card ${on ? 'on' : ''}" data-code="${code}">
                     <span class="ck">${on ? '✓' : ''}</span>
-                    <div class="nm">${m.name}</div>
-                    <div class="cd">${code} · ${m.market}</div>
-                    <div class="meta"><span>起始 <b>${m.start.slice(0, 7)}</b></span><span><b>${O.num(m.contracts)}</b> 合约</span></div>
+                    <div class="nm">${esc(m.name || code)}</div>
+                    <div class="cd">${code} · ${marketLabel(m.marketType)}</div>
+                    <div class="meta"><span>起始 <b>${esc(start)}</b></span><span><b>${contracts}</b> 合约</span></div>
                 </div>`;
             }).join('');
             $$('#undGrid .und-card').forEach(c => c.addEventListener('click', () => {
+                if (!metaReady) return;
                 const code = c.dataset.code, i = state.underlyings.indexOf(code);
                 if (i >= 0) {
                     if (state.underlyings.length === 1) return O.toast('至少保留 1 个标的');
@@ -668,26 +673,43 @@
         }
 
         async function loadMeta() {
+            metaReady = false;
+            metaError = '';
             try {
                 const list = await O.api('/api/option/backtest/underlyings');
-                (list || []).forEach(r => {
-                    const code = r.underlyingCode;
-                    if (META[code]) {
-                        META[code].contracts = Number(r.contractCount || META[code].contracts);
-                        META[code].start = r.startDate || META[code].start;
-                        if (r.underlyingName && !META[code].name) META[code].name = r.underlyingName;
-                        META[code].optionEnd = r.optionEndDate || null;
-                        META[code].underlyingEnd = r.underlyingEndDate || null;
-                        META[code].dataEnd = minDate(META[code].optionEnd, META[code].underlyingEnd);
-                    }
+                const rows = Array.isArray(list) ? list : [];
+                const byCode = new Map(rows.map(r => [String(r.underlyingCode), r]));
+                const missing = CODES.filter(code => {
+                    const r = byCode.get(code);
+                    return !r || !r.underlyingName || !r.startDate || r.contractCount == null
+                        || r.tdxMarketType == null || !r.dataEndDate;
                 });
+                if (missing.length) throw new Error('标的元数据不完整：' + missing.join('、'));
+                CODES.forEach(code => {
+                    const r = byCode.get(code);
+                    META[code] = {
+                        name: r.underlyingName,
+                        marketType: Number(r.tdxMarketType),
+                        start: r.startDate,
+                        contracts: Number(r.contractCount),
+                        optionEnd: r.optionEndDate || null,
+                        underlyingEnd: r.underlyingEndDate || null,
+                        dataEnd: r.dataEndDate || minDate(r.optionEndDate, r.underlyingEndDate)
+                    };
+                });
+                metaReady = true;
                 renderUnds();
                 syncStartDateToEarliest();
                 refreshEndDateDefault(true);
                 update();
             } catch (e) { /* 离线时用默认元数据 */
-                syncStartDateToEarliest();
-                updateEndDateHint('无法获取最新 K 线日期，请刷新后重试');
+                metaError = e.message || '网络错误';
+                CODES.forEach(code => {
+                    META[code] = {};
+                });
+                renderUnds();
+                updateStartDateHint();
+                updateEndDateHint('标的元数据加载失败，请刷新重试');
                 update();
             }
         }
@@ -699,6 +721,7 @@
         }
 
         function earliestOptionInfo() {
+            if (!metaReady) return null;
             const all = state.underlyings
                 .map(code => ({code, start: META[code] && META[code].start}))
                 .filter(x => x.start)
@@ -711,6 +734,20 @@
             const info = earliestOptionInfo();
             const sd = $('#startDate'), coverage = $('#startCoverageHint'), section = $('#rangeStartHint');
             const tip = $('#startWaitTip');
+            if (!metaReady) {
+                if (sd) sd.removeAttribute('min');
+                if (coverage) {
+                    coverage.textContent = metaError
+                        ? '标的元数据加载失败，请刷新页面重试。'
+                        : '正在读取所选标的最早期权…';
+                    coverage.title = metaError || '';
+                }
+                if (section) section.textContent = metaError ? '标的元数据加载失败' : '正在读取所选标的最早期权…';
+                if (tip) tip.textContent = metaError
+                    ? '无法确定最早有效期权日，请刷新重试。'
+                    : '正在读取所选标的最早期权…';
+                return;
+            }
             if (!info) {
                 if (sd) sd.removeAttribute('min');
                 if (coverage) {
@@ -878,20 +915,30 @@
             $('#sumDays').textContent = (daily > 0 ? Math.ceil(maxPos / daily) : 0) + ' 个交易日';
             $('#sumData').textContent = state.underlyings.length >= 5 ? '~1.2M 根日K' : '~' + (state.underlyings.length * 0.24).toFixed(1) + 'M 根日K';
             const colors = ['#35d0ff', '#8b7bff', '#f3c24b', '#17c964', '#ff8a65'];
-            const names = state.underlyings.map(c => META[c].name);
-            if (names.length) {
+            const names = state.underlyings.map(c => META[c].name).filter(Boolean);
+            if (metaReady && names.length) {
                 const w = 100 / names.length;
                 $('#allocBar').innerHTML = names.map((n, i) => `<i style="width:${w}%;background:${colors[i % colors.length]}"></i>`).join('');
                 $('#allocLegend').innerHTML = names.map((n, i) => `<span><i style="background:${colors[i % colors.length]}"></i>${n} ${w.toFixed(0)}%</span>`).join('');
+            } else if (!metaReady) {
+                $('#allocBar').innerHTML = '';
+                $('#allocLegend').innerHTML = '<span style="color:var(--muted)">正在加载标的元数据…</span>';
             } else {
                 $('#allocBar').innerHTML = '';
                 $('#allocLegend').innerHTML = '<span style="color:var(--up)">至少选择 1 个标的</span>';
             }
-            const ok = valid();
+            const ok = metaReady ? valid() : false;
             const v = $('#validOk');
-            v.className = 'check-box ' + (ok ? 'ok' : 'bad');
-            v.textContent = ok ? '✓ 参数校验通过，可以创建' : '! 存在必填项/参数错误，请检查标红字段';
-            const blocked = !ok || bootLoading;
+            if (!metaReady) {
+                v.className = 'check-box ' + (metaError ? 'bad' : '');
+                v.textContent = metaError ? '! 标的元数据加载失败，请刷新重试' : '正在加载标的元数据…';
+            } else {
+                v.className = 'check-box ' + (ok ? 'ok' : 'bad');
+                v.textContent = ok ? '✓ 参数校验通过，可以创建' : '! 存在必填项/参数错误，请检查标红字段';
+            }
+            const blocked = !ok || bootLoading || !metaReady;
+            $('#btnAllUnd').disabled = !metaReady;
+            $('#btnNoneUnd').disabled = !metaReady;
             $('#btnCreate').disabled = blocked;
             $('#btnCreate2').disabled = blocked;
             $('#btnCreateTop').disabled = blocked;

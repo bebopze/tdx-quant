@@ -23,6 +23,9 @@ public class OptionBsUnderlyingMetaDTO {
     @Schema(description = "标的类型：1-ETF，2-指数")
     private Integer underlyingType;
 
+    @Schema(description = "交易所类型：0-深交所，1-上交所，47-中金所")
+    private Integer tdxMarketType;
+
     @Schema(description = "期权合约数")
     private Integer contractCount;
 
@@ -52,10 +55,12 @@ public class OptionBsUnderlyingMetaDTO {
         this.dataEndDate = min(this.optionEndDate, underlyingEndDate);
     }
 
+
     private static LocalDate min(LocalDate a, LocalDate b) {
         if (a == null) return b;
         if (b == null) return a;
         return a.isBefore(b) ? a : b;
     }
+
 
 }
