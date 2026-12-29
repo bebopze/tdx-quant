@@ -9,7 +9,6 @@ import com.google.common.collect.Maps;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
-import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
@@ -320,6 +319,12 @@ public class ConvertStock {
 
             arrDTO.C_MA250_偏离率[i] = of(dto.getC_MA250_偏离率());
             arrDTO.H_MA250_偏离率[i] = of(dto.getH_MA250_偏离率());
+
+
+            // ---------------------------------------------------
+
+
+            arrDTO.放量[i] = dto.get放量();
 
 
             // ---------------------------------------------------

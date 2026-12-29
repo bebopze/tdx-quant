@@ -200,6 +200,23 @@ public class ExtDataDTO implements Serializable {
     private double H_MA250_偏离率;
 
 
+    // --------------------------------------------------- 倍量/爆量/天量（AMO / 启动前_MA5/MA10/MA50）
+
+
+//    private double AMO_MA5_比率;
+//    private double AMO_MA10_比率;
+//    private double AMO_MA50_比率;
+
+
+//    private boolean 倍量;
+//    private boolean 爆量;
+//    private boolean 天量;
+
+
+    // 0-未放量；1-倍量；2-爆量；3-天量；
+    private int 放量;
+
+
     // ---------------------------------------------------
 
 

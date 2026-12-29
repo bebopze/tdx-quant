@@ -697,6 +697,142 @@ public class TdxExtFun {
 
 
     /**
+     * 放量                          ->   0-未放量；1-倍量；2-爆量；3-天量
+     *
+     * <pre>
+     * 涨停       : 涨停.涨停;
+     * 一字板     : 一字板.一字板;
+     *
+     * _AMO       : IF(一字板, AMO*5, IF(涨停, AMO*1.5, AMO));
+     *
+     * _AMO_MA5_比率  : _AMO / MA(AMO, 5);
+     * _AMO_MA10_比率 : _AMO / MA(AMO,10);
+     * _AMO_MA50_比率 : _AMO / MA(AMO,50);
+     *
+     * _倍量 : _AMO_MA5_比率>1.2 AND _AMO_MA10_比率>1.5 AND _AMO_MA50_比率>3;
+     *
+     * 启动_距今 : BARSLAST(REF(_倍量,1)=0 AND _倍量=1) + 1;
+     *
+     * AMO_MA5_比率  : _AMO / REF(MA(AMO, 5), 启动_距今);
+     * AMO_MA10_比率 : _AMO / REF(MA(AMO,10), 启动_距今);
+     * AMO_MA50_比率 : _AMO / REF(MA(AMO,50), 启动_距今);
+     *
+     * 倍量 : AMO_MA5_比率>1.2 AND AMO_MA10_比率>1.5 AND AMO_MA50_比率>3;
+     * 爆量 : AMO_MA5_比率>1.3 AND AMO_MA10_比率>1.7 AND AMO_MA50_比率>4;
+     * 天量 : AMO_MA5_比率>2   AND AMO_MA10_比率>3   AND AMO_MA50_比率>10;
+     * </pre>
+     *
+     * @param open  开盘价
+     * @param high  最高价
+     * @param low   最低价
+     * @param close 收盘价
+     * @param amo   成交额（原始 AMO）
+     * @param 涨停    是否涨停（现有 StockFun.涨停() 口径）
+     * @return 放量等级（0/1/2/3）
+     */
+    public static int[] 放量(double[] open,
+                             double[] high,
+                             double[] low,
+                             double[] close,
+                             double[] amo,
+                             boolean[] 涨停) {
+
+
+        int len = amo.length;
+        int[] result = new int[len];
+        if (len == 0) {
+            return result;
+        }
+
+
+        // 一字板 := 涨停 AND O==H==L==C
+        boolean[] 一字板 = new boolean[len];
+        for (int i = 0; i < len; i++) {
+            一字板[i] = 涨停[i] && open[i] == high[i] && high[i] == low[i] && low[i] == close[i];
+        }
+
+
+        // _AMO := IF(一字板, AMO*5, IF(涨停, AMO*1.5, AMO))
+        // 注意：MA 的分母仍使用原始 AMO
+        double[] _AMO = new double[len];
+        for (int i = 0; i < len; i++) {
+            _AMO[i] = amo[i] * (一字板[i] ? 5 : (涨停[i] ? 1.5 : 1));
+        }
+
+
+        double[] MA5 = MA(amo, 5);
+        double[] MA10 = MA(amo, 10);
+        double[] MA50 = MA(amo, 50);
+
+
+        // _倍量 := _AMO/MA(AMO,5)>1.2 AND _AMO/MA(AMO,10)>1.5 AND _AMO/MA(AMO,50)>3
+        boolean[] _倍量 = new boolean[len];
+        for (int i = 0; i < len; i++) {
+            _倍量[i] = _AMO[i] / MA5[i] > 1.2
+                    && _AMO[i] / MA10[i] > 1.5
+                    && _AMO[i] / MA50[i] > 3;
+        }
+
+
+        // REF(_倍量,1)=0 AND _倍量=1
+        // TdxFun.REF 入参为 double 序列，boolean 先转 0/1
+        double[] 倍量_01 = new double[len];
+        for (int i = 0; i < len; i++) {
+            倍量_01[i] = _倍量[i] ? 1 : 0;
+        }
+        double[] 前一日_倍量 = REF(倍量_01, 1);
+
+        boolean[] 启动 = new boolean[len];
+        for (int i = 0; i < len; i++) {
+            启动[i] = 前一日_倍量[i] == 0 && _倍量[i];
+        }
+
+
+        // 启动_距今 := BARSLAST(REF(_倍量,1)=0 AND _倍量=1) + 1
+        int[] 启动_距今 = BARSLAST(启动);
+        for (int i = 0; i < len; i++) {
+            启动_距今[i] = 启动_距今[i] + 1;
+        }
+
+
+        for (int i = 0; i < len; i++) {
+            // REF(MA(AMO,N), 启动_距今)：偏移量为变量，按启动_距今取历史 MA
+            int 基准_idx = i - 启动_距今[i];
+            if (基准_idx < 0) {
+                continue;
+            }
+
+            double MA5_基准 = MA5[基准_idx];
+            double MA10_基准 = MA10[基准_idx];
+            double MA50_基准 = MA50[基准_idx];
+
+            // MA 不足 N 根为 NaN；分母无效时当天不成立
+            if (!(MA5_基准 > 0 && MA10_基准 > 0 && MA50_基准 > 0)) {
+                continue;
+            }
+
+
+            double r5 = _AMO[i] / MA5_基准;
+            double r10 = _AMO[i] / MA10_基准;
+            double r50 = _AMO[i] / MA50_基准;
+
+
+            // 1-倍量；2-爆量；3-天量（取最高档）
+            if (r5 > 2 && r10 > 3 && r50 > 10) {
+                result[i] = 3;
+            } else if (r5 > 1.3 && r10 > 1.7 && r50 > 4) {
+                result[i] = 2;
+            } else if (r5 > 1.2 && r10 > 1.5 && r50 > 3) {
+                result[i] = 1;
+            }
+        }
+
+
+        return result;
+    }
+
+
+    /**
      * 近N日   最大值
      *
      * @param arr 序列

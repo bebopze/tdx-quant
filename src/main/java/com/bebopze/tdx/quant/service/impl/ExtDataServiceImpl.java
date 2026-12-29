@@ -1272,6 +1272,12 @@ public class ExtDataServiceImpl implements ExtDataService {
         // --------------------------------------------------
 
 
+        int[] 放量 = fun.放量();
+
+
+        // --------------------------------------------------
+
+
         boolean[] 上影大阴 = fun.上影大阴();
         boolean[] 高位爆量上影大阴 = fun.高位爆量上影大阴();
 
@@ -1504,6 +1510,9 @@ public class ExtDataServiceImpl implements ExtDataService {
 
             dto.set涨停(涨停[i]);
             dto.set跌停(跌停[i]);
+
+
+            dto.set放量(放量[i]);
 
 
             // ---------------------------------------------------

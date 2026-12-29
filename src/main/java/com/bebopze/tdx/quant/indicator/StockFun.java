@@ -305,6 +305,16 @@ public class StockFun {
     }
 
 
+    /**
+     * 放量：0-未放量；1-倍量；2-爆量；3-天量
+     *
+     * @return
+     */
+    public int[] 放量() {
+        return TdxExtFun.放量(open, high, low, close, amo, 涨停());
+    }
+
+
     public boolean is20CM() {
         return StockLimitEnum.is20CM(code, name);
     }
