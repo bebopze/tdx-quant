@@ -284,10 +284,10 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
 
     @TotalTime
     @Override
-    public int delAllKlineExtData() {
+    public int delAllExtData() {
 
-        int count = baseMapper.delAllKlineExtData();
-        log.info("delAllKlineExtData - block     >>>     count : {}", count);
+        int count = baseMapper.delAllExtData();
+        log.info("delAllExtData - option     >>>     count : {}", count);
 
         return count;
     }

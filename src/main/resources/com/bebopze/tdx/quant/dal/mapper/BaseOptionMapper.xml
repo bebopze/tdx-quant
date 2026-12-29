@@ -365,12 +365,16 @@
     </insert>
 
 
-    <update id="delAllKlineExtData">
+    <update id="delAllExtData">
         UPDATE base_option
 
 
-        SET kline_his            = NULL,
-            kline_his_raw_len    = 0,
+        SET
+
+            -- del ALL   ->   kline_ext_data（❌ 期权 -> 严禁 删除 历史kline   =>   [过期合约] -> 通达信 无历史kline数据 ）
+            -- kline_his            = NULL,
+            -- kline_his_raw_len    = 0,
+
             ext_data_his         = NULL,
             ext_data_his_raw_len = 0
     </update>

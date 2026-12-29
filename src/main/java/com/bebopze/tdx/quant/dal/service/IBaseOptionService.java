@@ -109,5 +109,5 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
      *
      * @return
      */
-    int delAllKlineExtData();
+    int delAllExtData();
 }

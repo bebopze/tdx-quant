@@ -110,5 +110,5 @@ public interface BaseOptionMapper extends BaseMapper<BaseOptionDO> {
     int batchInsertOrUpdate(@Param("list") List<BaseOptionDO> list);
 
 
-    int delAllKlineExtData();
+    int delAllExtData();
 }
