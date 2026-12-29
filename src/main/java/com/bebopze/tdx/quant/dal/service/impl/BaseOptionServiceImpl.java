@@ -79,6 +79,11 @@ public class BaseOptionServiceImpl extends ServiceImpl<BaseOptionMapper, BaseOpt
         return code_kline_map;
     }
 
+    @Override
+    public List<BaseOptionDO> listKlineHisForDateRange(LocalDate startDate, LocalDate endDate) {
+        return baseMapper.listKlineHisForDateRange(startDate, endDate);
+    }
+
 
     @Override
     public String getUnderlyingName(String underlyingCode) {

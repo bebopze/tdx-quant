@@ -411,4 +411,40 @@
     </select>
 
 
+    <!-- 期权认购/认沽双跌统计：按日期范围读取可能存续合约的完整历史K线 -->
+    <select id="listKlineHisForDateRange" resultType="com.bebopze.tdx.quant.dal.entity.BaseOptionDO">
+        SELECT
+
+        code,
+        symbol,
+        name,
+        call_put_type,
+        strike_price,
+        multiplier,
+        underlying_code,
+        underlying_name,
+        contract_month,
+        start_date,
+        end_date,
+        kline_his,
+        kline_his_raw_len
+
+        FROM base_option
+
+        WHERE kline_his IS NOT NULL
+        AND kline_his_raw_len IS NOT NULL
+        AND underlying_code IS NOT NULL
+
+        <if test="startDate != null">
+            <![CDATA[ AND LAST_DAY(STR_TO_DATE(CONCAT(contract_month, '01'), '%Y%m%d')) >= #{startDate} ]]>
+        </if>
+
+        <if test="endDate != null">
+            <![CDATA[ AND start_date <= #{endDate} ]]>
+        </if>
+
+        ORDER BY underlying_code, contract_month, strike_price, call_put_type, code
+    </select>
+
+
 </mapper>

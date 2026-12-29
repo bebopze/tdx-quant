@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.service;
 
 import com.bebopze.tdx.quant.common.domain.dto.option.MonthOptionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.option.OptionBothDownDateDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionEtfInfoDTO;
 import com.bebopze.tdx.quant.common.domain.dto.option.OptionKlineDTO;
@@ -9,6 +10,7 @@ import com.bebopze.tdx.quant.common.domain.dto.option.OptionUnderlyingKlineDTO;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.math.BigDecimal;
 
 /**
  * 期权
@@ -36,6 +38,21 @@ public interface OptionService {
      * @return 月份分组列表（按 标的 + 合约月份 升序）
      */
     List<MonthOptionDTO> listOptionInDate(String underlyingCode, LocalDate date);
+
+    /**
+     * 认购/认沽双跌、双涨日期列表（按交易日聚合）
+     *
+     * @param startDate          开始日期（null = 不限）
+     * @param endDate            结束日期（null = 不限）
+     * @param upThresholdPct     标的上涨日双跌占比阈值（%）；null = 默认 60
+     * @param downThresholdPct   标的下跌日双涨占比阈值（%）；null = 默认 60
+     * @param underlyingDirection 标的涨跌方向：null/空 = 上涨+下跌；UP/上涨；DOWN/下跌
+     * @param nearMonths         合约月份近N期：null = 默认 1（当期）
+     * @return 命中的日期列表（日期倒序）
+     */
+    List<OptionBothDownDateDTO> listBothDownDates(LocalDate startDate, LocalDate endDate,
+                                                  BigDecimal upThresholdPct, BigDecimal downThresholdPct,
+                                                  String underlyingDirection, Integer nearMonths);
 
 
     /**

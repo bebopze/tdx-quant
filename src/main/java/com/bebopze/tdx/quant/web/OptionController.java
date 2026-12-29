@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.web;
 
 import com.bebopze.tdx.quant.common.domain.Result;
 import com.bebopze.tdx.quant.common.domain.dto.option.MonthOptionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.option.OptionBothDownDateDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionEtfInfoDTO;
 import com.bebopze.tdx.quant.common.domain.dto.option.OptionKlineDTO;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -56,6 +58,61 @@ public class OptionController {
                                                          @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date) {
 
         return Result.SUC(optionService.listOptionInDate(underlyingCode, date));
+    }
+
+
+    /**
+     * 认购/认沽 双跌、双涨 日期列表（按日期聚合）
+     *
+     * <p>
+     * 标的上涨：认购、认沽同时下跌的配对数占比 > 阈值；
+     * 标的下跌：认购、认沽同时上涨的配对数占比 > 阈值；
+     * 标的平盘不命中。方向为空时同时包含上涨、下跌两种情形。
+     *
+     * @param startDate           开始日期（空 = 不限）
+     * @param endDate             结束日期（空 = 不限）
+     * @param underlyingDirection 标的涨跌方向：空 = 上涨+下跌；UP/上涨；DOWN/下跌
+     * @param threshold           共用默认阈值（%）；upThreshold/downThreshold 未传时使用，默认 60
+     * @param upThreshold         标的上涨日双跌占比阈值（%），不传则取 threshold
+     * @param downThreshold       标的下跌日双涨占比阈值（%），不传则取 threshold
+     * @param nearMonths          合约月份近N期：1=当期，2=当期+次级，3=当期+次级+次2级，4=再加次3级；默认 1
+     * @return 命中的日期列表（日期倒序）
+     */
+    @Operation(summary = "认购/认沽同向变动日期（标的上涨看双跌、标的下跌看双涨）",
+            description = "同一标的、同一到期月份、同一行权价、同一合约乘数（区分标准/除权调整系列），认购与认沽两腿为一组配对。" +
+                    "标的上涨日：两腿当日收盘价均低于上一交易日收盘价（双跌）的配对占比 > upThreshold（默认60%）才命中；" +
+                    "标的下跌日：两腿当日收盘价均高于上一交易日收盘价（双涨）的配对占比 > downThreshold（默认60%）才命中；标的平盘不命中。" +
+                    "underlyingDirection 为空表示同时包含标的上涨+下跌；nearMonths 按当日实际挂牌月份升序取近N期（默认1，范围1-4）。" +
+                    "只统计当日两腿都有日K的合约；" +
+                    "上市首日无前收盘价的合约计入分母但不计为涨跌；日期范围为空表示不限时间段；结果按日期倒序。")
+    @GetMapping(value = "/bothDownDates")
+    @Deprecated
+    public Result<List<OptionBothDownDateDTO>> bothDownDates(@Schema(description = "开始日期（yyyy-MM-dd；空 = 不限）", example = "2026-01-01")
+                                                             @RequestParam(required = false) LocalDate startDate,
+
+                                                             @Schema(description = "结束日期（yyyy-MM-dd；空 = 不限）", example = "2026-12-31")
+                                                             @RequestParam(required = false) LocalDate endDate,
+
+                                                             @Schema(description = "标的涨跌方向：空 = 上涨+下跌；UP（上涨）；DOWN（下跌）", example = "UP")
+                                                             @RequestParam(required = false) String underlyingDirection,
+
+                                                             @Schema(description = "合约月份近N期（按当日实际挂牌月份升序）：1=当期；2=当期+次级；3=再加次2级；4=再加次3级；默认 1，范围 1-4", example = "1")
+                                                             @RequestParam(required = false, defaultValue = "1") Integer nearMonths,
+
+                                                             @Schema(description = "标的上涨日双跌配对数占比阈值（%）；不传则使用 threshold；默认 60，范围 0-100", example = "60")
+                                                             @RequestParam(required = false) BigDecimal upThreshold,
+
+                                                             @Schema(description = "标的下跌日双涨配对数占比阈值（%）；不传则使用 threshold；默认 60，范围 0-100", example = "60")
+                                                             @RequestParam(required = false) BigDecimal downThreshold,
+
+                                                             @Schema(description = "共用默认阈值（%）；upThreshold/downThreshold 未传时使用；默认 60，范围 0-100", example = "60")
+                                                             @RequestParam(required = false, defaultValue = "60") BigDecimal threshold) {
+
+
+        BigDecimal up = upThreshold != null ? upThreshold : threshold;
+        BigDecimal down = downThreshold != null ? downThreshold : threshold;
+
+        return Result.SUC(optionService.listBothDownDates(startDate, endDate, up, down, underlyingDirection, nearMonths));
     }
 
 

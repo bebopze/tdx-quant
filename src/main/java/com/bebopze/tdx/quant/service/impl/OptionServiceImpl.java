@@ -1,7 +1,9 @@
 package com.bebopze.tdx.quant.service.impl;
 
 import com.bebopze.tdx.quant.common.convert.ConvertOptionTQuote;
+import com.bebopze.tdx.quant.common.convert.ConvertOptionBothDown;
 import com.bebopze.tdx.quant.common.domain.dto.option.MonthOptionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.option.OptionBothDownDateDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.base.OptionEtfInfoDTO;
 import com.bebopze.tdx.quant.common.domain.dto.option.OptionKlineDTO;
@@ -149,6 +151,38 @@ public class OptionServiceImpl implements OptionService {
         log.info("listOptionInDate - suc     >>>     date : {} , underlyingCode : {} , contractSize : {} , klineSize : {} , monthSize : {}",
                  queryDate, underlyingCodeVal, contractList.size(), code2KlineJson.size(), result.size());
 
+        return result;
+    }
+
+    @Override
+    public List<OptionBothDownDateDTO> listBothDownDates(LocalDate startDate, LocalDate endDate,
+                                                         BigDecimal upThresholdPct, BigDecimal downThresholdPct,
+                                                         String underlyingDirection, Integer nearMonths) {
+        ConvertOptionBothDown.validate(startDate, endDate, upThresholdPct, downThresholdPct,
+                                       underlyingDirection, nearMonths);
+
+        long begin = System.currentTimeMillis();
+        List<BaseOptionDO> contractList = baseOptionService.listKlineHisForDateRange(startDate, endDate);
+
+        Map<String, List<KlineDTO>> underlyingBarMap = new HashMap<>();
+        if (contractList != null) {
+            for (BaseOptionDO contract : contractList) {
+                String underlyingCode = contract == null ? null : contract.getUnderlyingCode();
+                if (StringUtils.hasText(underlyingCode) && !underlyingBarMap.containsKey(underlyingCode)) {
+                    underlyingBarMap.put(underlyingCode, etfBars(underlyingCode));
+                }
+            }
+        }
+
+        List<OptionBothDownDateDTO> result = ConvertOptionBothDown.build(contractList, underlyingBarMap,
+                                                                         startDate, endDate,
+                                                                         upThresholdPct, downThresholdPct,
+                                                                         underlyingDirection, nearMonths);
+
+        log.info("listBothDownDates - suc     >>>     startDate : {} , endDate : {} , upThreshold : {} , downThreshold : {} , underlyingDirection : {} , nearMonths : {} , contractSize : {} , underlyingSize : {} , dateSize : {} , cost : {}ms",
+                 startDate, endDate, upThresholdPct, downThresholdPct, underlyingDirection, nearMonths,
+                 contractList == null ? 0 : contractList.size(), underlyingBarMap.size(),
+                 result.size(), System.currentTimeMillis() - begin);
         return result;
     }
 

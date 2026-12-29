@@ -42,6 +42,15 @@ public interface IBaseOptionService extends IService<BaseOptionDO> {
      */
     Map<String, String> klineHisMapInDate(LocalDate date, String underlyingCode);
 
+    /**
+     * 指定日期范围内 可能存续的期权合约 的 kline_his（含合约基础字段）
+     *
+     * @param startDate 开始日期（null = 不限）
+     * @param endDate   结束日期（null = 不限）
+     * @return 合约列表
+     */
+    List<BaseOptionDO> listKlineHisForDateRange(LocalDate startDate, LocalDate endDate);
+
 
     /**
      * 标的name（期权表口径，如 50ETF / 300ETF）
