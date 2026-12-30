@@ -44,5 +44,5 @@ public interface BaseOptionUnderlyingMapper extends BaseMapper<BaseOptionUnderly
     int batchInsertOrUpdate(@Param("list") List<BaseOptionUnderlyingDO> list);
 
 
-    int delAllKlineExtData();
+    int delAllKlineExtData(Integer type);
 }

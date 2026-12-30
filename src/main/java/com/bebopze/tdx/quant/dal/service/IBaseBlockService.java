@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.dal.service;
 
+import com.bebopze.tdx.quant.common.constant.KlineExtDataEnum;
 import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
 import com.bebopze.tdx.quant.dal.entity.BaseBlockDO;
 import com.baomidou.mybatisplus.spring.service.IService;
@@ -77,8 +78,10 @@ public interface IBaseBlockService extends IService<BaseBlockDO> {
     /**
      * HIS 更新前     =>     先 del ALL   ->   kline_ext_data
      *
+     * @param klineExtDataEnum
      * @return
      */
-    int delAllKlineExtData();
+    int delAllKlineExtData(KlineExtDataEnum klineExtDataEnum);
+
 
 }

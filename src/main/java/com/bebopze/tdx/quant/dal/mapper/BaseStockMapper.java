@@ -68,6 +68,6 @@ public interface BaseStockMapper extends BaseMapper<BaseStockDO> {
     int batchInsertOrUpdate(@Param("list") List<BaseStockDO> list);
 
 
-    int delAllKlineExtData();
+    int delAllKlineExtData(Integer type);
 
 }

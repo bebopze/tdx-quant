@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.dal.service.impl;
 
 import com.bebopze.tdx.quant.common.config.anno.DBLimiter;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.constant.KlineExtDataEnum;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.ListUtil;
 import com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO;
@@ -215,10 +216,10 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
 
     @TotalTime
     @Override
-    public int delAllKlineExtData() {
+    public int delAllKlineExtData(KlineExtDataEnum klineExtDataEnum) {
 
-        int count = baseMapper.delAllKlineExtData();
-        log.info("delAllKlineExtData - block     >>>     count : {}", count);
+        int count = baseMapper.delAllKlineExtData(klineExtDataEnum.getType());
+        log.info("delAllKlineExtData - block     >>>     klineExtDataEnum : {} , count : {}", klineExtDataEnum, count);
 
         return count;
     }

@@ -202,10 +202,27 @@
         UPDATE base_option_underlying
 
 
-        SET kline_his            = NULL,
-            kline_his_raw_len    = 0,
-            ext_data_his         = NULL,
+        SET
+
+
+        <if test="type == 1">
+            kline_his = NULL,
+            kline_his_raw_len = 0
+        </if>
+
+
+        <if test="type == 2">
+            ext_data_his = NULL,
             ext_data_his_raw_len = 0
+        </if>
+
+
+        <if test="type == 3">
+            kline_his = NULL,
+            kline_his_raw_len = 0,
+            ext_data_his = NULL,
+            ext_data_his_raw_len = 0
+        </if>
     </update>
 
 </mapper>

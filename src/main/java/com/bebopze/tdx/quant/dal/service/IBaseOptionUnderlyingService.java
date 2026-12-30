@@ -1,5 +1,6 @@
 package com.bebopze.tdx.quant.dal.service;
 
+import com.bebopze.tdx.quant.common.constant.KlineExtDataEnum;
 import com.bebopze.tdx.quant.dal.entity.BaseOptionUnderlyingDO;
 import com.baomidou.mybatisplus.spring.service.IService;
 
@@ -56,8 +57,10 @@ public interface IBaseOptionUnderlyingService extends IService<BaseOptionUnderly
     /**
      * HIS 更新前     =>     先 del ALL   ->   kline_ext_data
      *
+     * @param klineExtDataEnum
      * @return
      */
-    int delAllKlineExtData();
+    int delAllKlineExtData(KlineExtDataEnum klineExtDataEnum);
+
 
 }

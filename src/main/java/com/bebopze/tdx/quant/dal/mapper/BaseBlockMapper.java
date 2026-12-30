@@ -59,6 +59,6 @@ public interface BaseBlockMapper extends BaseMapper<BaseBlockDO> {
     int batchInsertOrUpdate(@Param("list") List<BaseBlockDO> list);
 
 
-    int delAllKlineExtData();
+    int delAllKlineExtData(Integer type);
 
 }

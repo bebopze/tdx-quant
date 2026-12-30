@@ -2,6 +2,7 @@ package com.bebopze.tdx.quant.service.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.constant.KlineExtDataEnum;
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
 import com.bebopze.tdx.quant.common.constant.ThreadPoolType;
 import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
@@ -76,6 +77,22 @@ public class ExtDataServiceImpl implements ExtDataService {
     @TotalTime
     @Override
     public void refreshExtDataAll(UpdateTypeEnum updateTypeEnum) {
+
+
+        // ---------------------------------------------------------------------------
+
+
+        // DEL ALL   ->   old ext_data
+
+        baseStockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+        baseBlockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+        baseOptionUnderlyingService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+        baseOptionService.delAllExtData();
+
+
+        // ---------------------------------------------------------------------------
+
+
         // 板块
         calcBlockExtData(updateTypeEnum);
         // ETF

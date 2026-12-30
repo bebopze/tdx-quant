@@ -3,6 +3,7 @@ package com.bebopze.tdx.quant.dal.service.impl;
 import com.alibaba.fastjson2.JSON;
 import com.bebopze.tdx.quant.common.config.anno.DBLimiter;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
+import com.bebopze.tdx.quant.common.constant.KlineExtDataEnum;
 import com.bebopze.tdx.quant.common.constant.UpdateTypeEnum;
 import com.bebopze.tdx.quant.common.util.DateTimeUtil;
 import com.bebopze.tdx.quant.common.util.JsonFileWriterAndReader;
@@ -512,10 +513,10 @@ public class BaseStockServiceImpl extends ServiceImpl<BaseStockMapper, BaseStock
 
     @TotalTime
     @Override
-    public int delAllKlineExtData() {
+    public int delAllKlineExtData(KlineExtDataEnum klineExtDataEnum) {
 
-        int count = baseMapper.delAllKlineExtData();
-        log.info("delAllKlineExtData - stock     >>>     count : {}", count);
+        int count = baseMapper.delAllKlineExtData(klineExtDataEnum.getType());
+        log.info("delAllKlineExtData - stock     >>>     klineExtDataEnum : {} , count : {}", klineExtDataEnum, count);
 
         return count;
     }
