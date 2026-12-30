@@ -84,10 +84,13 @@ public class ExtDataServiceImpl implements ExtDataService {
 
         // DEL ALL   ->   old ext_data
 
-        baseStockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
-        baseBlockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
-        baseOptionUnderlyingService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
-        baseOptionService.delAllExtData();
+
+        if (updateTypeEnum == UpdateTypeEnum.HIS) {
+            baseStockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+            baseBlockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+            baseOptionUnderlyingService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
+            baseOptionService.delAllExtData();
+        }
 
 
         // ---------------------------------------------------------------------------
