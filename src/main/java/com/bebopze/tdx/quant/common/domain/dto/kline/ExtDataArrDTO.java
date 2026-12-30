@@ -153,6 +153,7 @@ public class ExtDataArrDTO implements Serializable {
     // ---------------------------------------------------
 
 
+    // 0-未放量；1-倍量；2-爆量；3-天量；
     public int[] 放量;
 
 

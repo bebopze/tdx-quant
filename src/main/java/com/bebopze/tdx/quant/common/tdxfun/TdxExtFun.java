@@ -1153,6 +1153,140 @@ public class TdxExtFun {
         return result;
     }
 
+
+    /**
+     * MA5  :=IF(MA(C,  5)=DRAWNULL, 0, MA(C,  5));
+     * MA10 :=IF(MA(C, 10)=DRAWNULL, 0, MA(C, 10));
+     * MA20 :=IF(MA(C, 20)=DRAWNULL, 0, MA(C, 20));
+     * MA50 :=IF(MA(C, 50)=DRAWNULL, 0, MA(C, 50));
+     * MA60 :=IF(MA(C, 60)=DRAWNULL, 0, MA(C, 60));
+     * MA100:=IF(MA(C,100)=DRAWNULL, 0, MA(C,100));
+     * MA200:=IF(MA(C,200)=DRAWNULL, 0, MA(C,200));
+     * MA250:=IF(MA(C,250)=DRAWNULL, 0, MA(C,250));
+     *
+     *
+     *
+     *
+     *
+     * 小均线多头1 :   C>{MA5 AND MA5>}MA10 AND MA10>MA20 AND MA20>MA50     AND     MA10>MA100 AND {MA10}C>MA200
+     *
+     *
+     * AND   {MA5>=REF(MA5,1)  AND}  MA10>=REF(MA10,1)  AND  MA20>=REF(MA20,1)
+     *
+     * AND   (   MA50>=REF(MA50,1)  ||  MA60>=REF(MA60,1)   )
+     *
+     * AND   MA100>=REF(MA100,1)  AND  MA200>=REF(MA200,1)       COLORMAGENTA NODRAW;
+     *
+     *
+     *
+     * 小均线多头2 :   C>MA5 AND MA5>MA10 AND MA10>MA20
+     *
+     * AND     MA10>MA50 AND MA10>MA100     AND     C>MA200 AND C>MA250
+     *
+     *
+     * AND   MA5>=REF(MA5,1)  AND  MA10>=REF(MA10,1)  AND  MA20>=REF(MA20,1)
+     *
+     * AND   (   MA50>=REF(MA50,1)  ||  MA60>=REF(MA60,1)   )
+     *
+     * AND   MA100>=REF(MA100,1)       COLORMAGENTA NODRAW;
+     *
+     *
+     *
+     * 小均线多头3 :   C>MA5 AND MA5>MA10 AND MA10>MA20
+     *
+     * AND    MA5>MA50 AND MA5>MA100     AND     C>MA200 AND C>MA250
+     *
+     *
+     * AND   MA5>=REF(MA5,1)  AND  MA10>=REF(MA10,1)  AND  MA20>=REF(MA20,1)
+     *
+     * AND   (   MA50>=REF(MA50,1)  ||  MA60>=REF(MA60,1)   )
+     *
+     * AND   MA100>=REF(MA100,1)       COLORMAGENTA NODRAW;
+     *
+     *
+     *
+     *
+     * 小均线多头 :     小均线多头1 || 小均线多头2 || 小均线多头3       COLORMAGENTA;
+     *
+     * @param close
+     * @return
+     */
+    public static boolean[] 小均线多头_2(double[] close) {
+        int n = close.length;
+
+        // MA(C,N)=DRAWNULL -> 0
+        double[] MA5 = NaN_2_0(MA(close, 5));
+        double[] MA10 = NaN_2_0(MA(close, 10));
+        double[] MA20 = NaN_2_0(MA(close, 20));
+        double[] MA50 = NaN_2_0(MA(close, 50));
+        double[] MA60 = NaN_2_0(MA(close, 60));
+        double[] MA100 = NaN_2_0(MA(close, 100));
+        double[] MA200 = NaN_2_0(MA(close, 200));
+        double[] MA250 = NaN_2_0(MA(close, 250));
+
+        // REF(X,1)
+        double[] MA5_1 = REF(MA5, 1);
+        double[] MA10_1 = REF(MA10, 1);
+        double[] MA20_1 = REF(MA20, 1);
+        double[] MA50_1 = REF(MA50, 1);
+        double[] MA60_1 = REF(MA60, 1);
+        double[] MA100_1 = REF(MA100, 1);
+        double[] MA200_1 = REF(MA200, 1);
+
+        boolean[] result = new boolean[n];
+
+        for (int i = 1; i < n; i++) {
+            boolean maUp_5_10_20 = MA5[i] >= MA5_1[i]
+                    && MA10[i] >= MA10_1[i]
+                    && MA20[i] >= MA20_1[i];
+            boolean maUp_50_or_60 = MA50[i] >= MA50_1[i] || MA60[i] >= MA60_1[i];
+            boolean maUp_100 = MA100[i] >= MA100_1[i];
+            boolean maUp_200 = MA200[i] >= MA200_1[i];
+
+            // 小均线多头1
+            boolean cond1 = close[i] > MA10[i]
+                    && MA10[i] > MA20[i]
+                    && MA20[i] > MA50[i]
+                    && MA10[i] > MA100[i]
+                    && close[i] > MA200[i]
+                    && MA10[i] >= MA10_1[i]
+                    && MA20[i] >= MA20_1[i]
+                    && maUp_50_or_60
+                    && maUp_100
+                    && maUp_200;
+
+            // 小均线多头2
+            boolean cond2 = close[i] > MA5[i]
+                    && MA5[i] > MA10[i]
+                    && MA10[i] > MA20[i]
+                    && MA10[i] > MA50[i]
+                    && MA10[i] > MA100[i]
+                    && close[i] > MA200[i]
+                    && close[i] > MA250[i]
+                    && maUp_5_10_20
+                    && maUp_50_or_60
+                    && maUp_100;
+
+            // 小均线多头3
+            boolean cond3 = close[i] > MA5[i]
+                    && MA5[i] > MA10[i]
+                    && MA10[i] > MA20[i]
+                    && MA5[i] > MA50[i]
+                    && MA5[i] > MA100[i]
+                    && close[i] > MA200[i]
+                    && close[i] > MA250[i]
+                    && maUp_5_10_20
+                    && maUp_50_or_60
+                    && maUp_100;
+
+            // 小均线多头 = 小均线多头1 || 小均线多头2 || 小均线多头3
+            result[i] = cond1 || cond2 || cond3;
+        }
+
+        return result;
+    }
+
+
     /**
      * 计算“大均线多头”布尔序列                            - bigMaBull
      *
@@ -2810,7 +2944,7 @@ public class TdxExtFun {
 
         // 小均线多头 :=  小均线多头.小均线多头;
         // 均线大多头 :=  均线大多头.均线大多头;
-        boolean[] 小均线多头 = 小均线多头(close);
+        boolean[] 小均线多头 = 小均线多头_2(close);
         boolean[] 均线大多头 = 均线大多头(close);
 
 

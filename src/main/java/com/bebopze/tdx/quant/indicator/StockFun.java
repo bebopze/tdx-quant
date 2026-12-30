@@ -410,7 +410,7 @@ public class StockFun {
 
 
     public boolean[] 小均线多头() {
-        return TdxExtFun.小均线多头(close);
+        return TdxExtFun.小均线多头_2(close);
     }
 
     public boolean[] 大均线多头() {
