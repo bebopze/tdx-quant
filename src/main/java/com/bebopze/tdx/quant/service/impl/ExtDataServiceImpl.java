@@ -82,7 +82,7 @@ public class ExtDataServiceImpl implements ExtDataService {
         // ---------------------------------------------------------------------------
 
 
-        // DEL ALL   ->   old ext_data
+        // DEL ALL   ->   old ext_data（仅 his 全量更新时，nd 更新 不DEL）
 
 
         if (updateTypeEnum == UpdateTypeEnum.HIS) {

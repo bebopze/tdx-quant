@@ -219,7 +219,7 @@ public class BaseOptionUnderlyingServiceImpl extends ServiceImpl<BaseOptionUnder
     public int delAllKlineExtData(KlineExtDataEnum klineExtDataEnum) {
 
         int count = baseMapper.delAllKlineExtData(klineExtDataEnum.getType());
-        log.info("delAllKlineExtData - block     >>>     klineExtDataEnum : {} , count : {}", klineExtDataEnum, count);
+        log.info("delAllKlineExtData - optionUnderlying     >>>     klineExtDataEnum : {} , count : {}", klineExtDataEnum, count);
 
         return count;
     }
