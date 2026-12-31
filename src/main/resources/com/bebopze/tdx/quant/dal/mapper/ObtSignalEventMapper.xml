@@ -12,13 +12,23 @@
 
     <insert id="batchInsert">
         INSERT INTO obt_signal_event
-        (task_id, signal_date, exec_date, prev_status, signal_type, cycle_id, ref_underlying,
-        ref_close, market_low_day, market_high_day, ma50_pct, position_pct, processed_flag)
+
+        (
+        task_id, signal_date, source_signal_date, applied_offset_days, exec_date,
+        prev_status, signal_type,
+        cycle_id, ref_underlying, ref_close, market_low_day,
+        market_high_day, ma50_pct, position_pct, processed_flag
+        )
+
         VALUES
+
         <foreach collection="list" item="e" separator=",">
-            (#{e.taskId}, #{e.signalDate}, #{e.execDate}, #{e.prevStatus}, #{e.signalType},
+            (
+            #{e.taskId}, #{e.signalDate}, #{e.sourceSignalDate}, #{e.appliedOffsetDays}, #{e.execDate},
+            #{e.prevStatus}, #{e.signalType},
             #{e.cycleId}, #{e.refUnderlying}, #{e.refClose}, #{e.marketLowDay},
-            #{e.marketHighDay}, #{e.ma50Pct}, #{e.positionPct}, #{e.processedFlag})
+            #{e.marketHighDay}, #{e.ma50Pct}, #{e.positionPct}, #{e.processedFlag}
+            )
         </foreach>
     </insert>
 

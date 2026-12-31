@@ -502,6 +502,11 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
             throw new IllegalArgumentException("至少选择 1 个标的");
         if (p.getStrikes() == null || p.getStrikes().isEmpty())
             throw new IllegalArgumentException("至少选择 1 个行权价档位");
+        if (p.getSignalDateShiftDays() < -OptionBtSignalShift.MAX_SHIFT_DAYS
+                || p.getSignalDateShiftDays() > OptionBtSignalShift.MAX_SHIFT_DAYS) {
+            throw new IllegalArgumentException("信号日期偏移天数必须在 -20 ~ +20 个交易日之间");
+        }
+        p.setSignalDateShiftScope(OptionBtSignalShift.normalizeScope(p.getSignalDateShiftScope()));
         if (!p.isEnableRight() && !p.isEnableLeft2() && !p.isEnableLeft1() && !p.isEnableStrong()
                 && !p.isEnableSignalSell() && !p.isEnableAccountTp() && !p.isEnableSingleTp()) {
             throw new IllegalArgumentException("至少启用 1 条卖出规则");
@@ -577,6 +582,18 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
 
             OptionBtDataLoader loader = new OptionBtDataLoader(signalMapper, optionMapper, underlyingMapper);
             OptionBtData data = loader.load(p);
+            if (p.getSignalDateShiftDays() != 0) {
+                OptionBtSignalShift.Resolution shift = OptionBtSignalShift.applyDeterministic(
+                        data, p.getSignalDateShiftScope(), p.getSignalDateShiftDays());
+                data.signalTimeline = shift.timeline;
+                data.initialSignal = shift.initialSignal;
+                repo.log(id, "INFO", "信号日期偏移 shift=" + p.getSignalDateShiftDays()
+                        + " scope=" + p.getSignalDateShiftScope()
+                        + " events=" + shift.timeline.size()
+                        + " preStart=" + (shift.initialSignal == null ? 0 : 1)
+                        + " conflictReduced=" + shift.conflictReduced
+                        + " droppedAfterEnd=" + shift.droppedAfterEnd);
+            }
             repo.updateProgress(id, 40);
             progressMap.put(id, 40);
             repo.log(id, "INFO", "数据加载完成 underlyings=" + data.underlyings.size()

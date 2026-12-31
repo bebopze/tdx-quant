@@ -526,6 +526,8 @@ public class OptionBtRepository {
             ObtSignalEventDO x = new ObtSignalEventDO();
             x.setTaskId(taskId);
             x.setSignalDate(e.date);
+            x.setSourceSignalDate(e.sourceDate == null ? e.date : e.sourceDate);
+            x.setAppliedOffsetDays(e.appliedOffsetDays == null ? 0 : e.appliedOffsetDays);
             x.setExecDate(e.date);
             x.setPrevStatus(e.prevStatus);
             x.setSignalType(e.type);

@@ -155,12 +155,25 @@ public class OptionBtModels {
      */
     public static class Signal {
         public LocalDate date;
+        /**
+         * 来源规范化信号日期；当前 date 仍是引擎实际使用的生效/执行日期。
+         * 旧版任务或默认路径可能为空，持久化时回退为 date。
+         */
+        public LocalDate sourceDate;
         public int type;             // 1 底 / 3 顶
         public int prevStatus;
         public Integer lowDay;
         public Integer highDay;
         public Double ma50Pct;
         public int cycleId;
+        /**
+         * 任务配置的初始偏移（逐事件随机时为该事件本轮抽取值）；仅用于审计，不持久化。
+         */
+        public Integer requestedOffsetDays;
+        /**
+         * 冲突降级后实际生效的交易日偏移；仅用于审计，持久化到 applied_offset_days。
+         */
+        public Integer appliedOffsetDays;
     }
 
     /**

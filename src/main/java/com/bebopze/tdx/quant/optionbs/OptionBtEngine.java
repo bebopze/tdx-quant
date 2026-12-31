@@ -1,8 +1,6 @@
 package com.bebopze.tdx.quant.optionbs;
 
 import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDate;
@@ -10,6 +8,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -121,8 +120,30 @@ public class OptionBtEngine {
 
     public Result run() {
         long st = System.currentTimeMillis();
-        if (data.benchmark != null) {
+        boolean shiftedTimeline = data.signalTimeline != null;
+        Map<LocalDate, Signal> shiftedByDate = null;
+        LocalDate firstCalendarDate = data.calendar.isEmpty() ? null : data.calendar.get(0);
+
+        if (shiftedTimeline) {
+            // 开始日前最后一个生效事件只用于初始化信号状态，不补记信号、不补交易。
+            if (data.initialSignal != null) {
+                primeInitialState(data.initialSignal);
+            }
+            shiftedByDate = new HashMap<>();
+            for (Signal s : data.signalTimeline) {
+                if (s == null || s.date == null) continue;
+                if (firstCalendarDate == null || !s.date.isBefore(firstCalendarDate)) {
+                    shiftedByDate.put(s.date, s);
+                }
+            }
+            this.prevStatus = data.initialSignal == null ? 0 : (data.initialSignal.type == 1 ? 2 : 4);
+        } else if (data.benchmark != null) {
             this.prevStatus = statusBefore(data.calendar.isEmpty() ? p.getStartDate() : data.calendar.get(0));
+        }
+        if (shiftedTimeline && firstCalendarDate != null && data.initialSignal != null) {
+            // 开始日前事件激活的建仓阶段：开始日才选择合约并开始交易。
+            if (callBuyActive) callContracts = selectContracts("C", firstCalendarDate);
+            if (putBuyActive) putContracts = selectContracts("P", firstCalendarDate);
         }
         r.actualStartDate = null;
         for (LocalDate date : data.calendar) {
@@ -130,13 +151,26 @@ public class OptionBtEngine {
             dayFee = 0;
             todaySignalType = null;
 
-            int status = statusAt(date);
-            if (status == 1 && prevStatus != 1) {
-                onBottom(date, statusMeta(date));
-            } else if (status == 3 && prevStatus != 3) {
-                onTop(date, statusMeta(date));
+            if (shiftedTimeline) {
+                Signal event = shiftedByDate == null ? null : shiftedByDate.get(date);
+                if (event != null) {
+                    if (event.type == 1) {
+                        onBottom(date, event);
+                        this.prevStatus = 2;
+                    } else if (event.type == 3) {
+                        onTop(date, event);
+                        this.prevStatus = 4;
+                    }
+                }
+            } else {
+                int status = statusAt(date);
+                if (status == 1 && prevStatus != 1) {
+                    onBottom(date, statusMeta(date));
+                } else if (status == 3 && prevStatus != 3) {
+                    onTop(date, statusMeta(date));
+                }
+                prevStatus = status;
             }
-            prevStatus = status;
 
             markPrices(date);
             processRolls(date);
@@ -149,6 +183,32 @@ public class OptionBtEngine {
         computeMetrics();
         r.durationMs = System.currentTimeMillis() - st;
         return r;
+    }
+
+
+    /**
+     * 用开始日前最后一个生效事件初始化信号阶段状态。
+     *
+     * <p>只初始化顶/底 regime 与买卖阶段，不补记开始日前信号，不创建开始日前持仓，
+     * 也不把开始日前事件计入周期号；开始日起仍按原资金和原交易规则运行。</p>
+     */
+    private void primeInitialState(Signal initial) {
+        if (initial == null) return;
+        if (initial.type == 1) {
+            bottomRegimeActive = true;
+            topRegimeActive = false;
+            callSellActive = false;
+            putSellActive = true;
+            putBuyActive = false;
+            if (p.allowCalls()) callBuyActive = true;
+        } else if (initial.type == 3) {
+            topRegimeActive = true;
+            bottomRegimeActive = false;
+            putSellActive = false;
+            callSellActive = true;
+            callBuyActive = false;
+            if (p.allowPuts()) putBuyActive = true;
+        }
     }
 
 
@@ -261,12 +321,15 @@ public class OptionBtEngine {
         if (!summaryOnly) {
             Signal s = new Signal();
             s.date = date;
+            s.sourceDate = meta != null && meta.sourceDate != null ? meta.sourceDate : date;
             s.type = type;
-            s.prevStatus = prevStatus;
+            s.prevStatus = meta != null && meta.prevStatus > 0 ? meta.prevStatus : prevStatus;
             s.lowDay = meta == null ? null : meta.lowDay;
             s.highDay = meta == null ? null : meta.highDay;
             s.ma50Pct = meta == null ? null : meta.ma50Pct;
             s.cycleId = cycleId;
+            s.requestedOffsetDays = meta == null ? null : meta.requestedOffsetDays;
+            s.appliedOffsetDays = meta == null || meta.appliedOffsetDays == null ? 0 : meta.appliedOffsetDays;
             r.signals.add(s);
         }
         r.signalCount++;
@@ -1590,4 +1653,5 @@ public class OptionBtEngine {
         rm.put("monthlyWinRate", monthly.isEmpty() ? 0 : monthly.values().stream().filter(x -> x > 0).count() * 100.0 / monthly.size());
         r.riskMetrics = rm;
     }
+
 }

@@ -689,6 +689,13 @@
                 </svg>
                 新建回测
             </div>
+            <div class="nav-item" onclick="location.href='stress.html'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="M3 17l5-6 4 3 6-8"/>
+                    <path d="M14 6h5v5"/>
+                </svg>
+                信号稳健性
+            </div>
         </div>
         <div class="side-foot">
             <div class="engine-pill"><span class="dot"></span>引擎 v1.0.0 · 在线</div>
@@ -716,6 +723,8 @@
                     <a class="btn ghost" id="exportXlsx" href="#">导出持仓</a>
                     <a class="btn ghost" id="btnViewConfig" href="#"
                        title="查看该任务创建时的完整原始配置（只读）">查看配置</a>
+                    <a class="btn ghost" id="btnStress" href="#"
+                       title="基于当前任务参数启动信号日期稳健性压力实验">稳健性压力测试</a>
                     <a class="btn primary" id="btnRerun" href="create.html">重新运行</a>
                 </div>
             </div>
@@ -1019,7 +1028,9 @@
                         <table>
                             <thead>
                             <tr>
-                                <th>信号日</th>
+                                <th>生效信号日</th>
+                                <th>源信号日</th>
+                                <th>实际偏移</th>
                                 <th>类型</th>
                                 <th>前状态</th>
                                 <th>周期</th>
@@ -1110,6 +1121,7 @@
                 }
                 $('#btnViewConfig').href = 'create.html?from=' + encodeURIComponent(id) + '&mode=view';
                 $('#btnRerun').href = 'create.html?from=' + encodeURIComponent(id);
+                $('#btnStress').href = 'stress.html?baseTaskId=' + encodeURIComponent(id);
                 const equalBenchmark = !!(task.params && task.params.benchmarkCode === 'EQUAL');
                 $('#chartHint').textContent = '策略 vs ' + (equalBenchmark ? '等权标的组合' : '沪深300');
                 renderHead();
@@ -1845,6 +1857,12 @@
                 ['牛熊配置', (p.marketRegimeMode || 'COMMON') === 'SEPARATE' ? '牛熊分开' : '牛熊通用'],
                 ['多空配置', (p.directionMode || 'COMMON') === 'SEPARATE' ? '多空分开' : '多空通用'],
                 ['信号模式', p.signalMode || task.signalMode],
+                ['信号日期偏移', p.signalDateShiftDays == null ? '0（不偏移）' : (p.signalDateShiftDays + ' 个交易日')],
+                ['日期偏移作用域', ({
+                    ALL: '顶 + 底',
+                    TOP: '仅顶',
+                    BOTTOM: '仅底'
+                })[p.signalDateShiftScope || 'ALL'] || (p.signalDateShiftScope || 'ALL')],
                 ['合约月份', O.monthModeLabel(p.monthMode || task.monthMode)],
                 ['行权价档位', (p.strikes || String(task.strikeMode || '').split(',')).join(' / ')],
                 ['每日建仓', p.dailyBuyPct != null ? (p.dailyBuyPct * 100).toFixed(0) + '%' : '—'],
@@ -2149,7 +2167,7 @@
             const bottoms = rows.filter(r => Number(r.signalType) === 1).length;
             const tops = rows.filter(r => Number(r.signalType) === 3).length;
             return `<tr class="sum-row">
-                <td class="sum-label">合计</td><td>底 ${bottoms} / 顶 ${tops}</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="sum-label">合计</td><td>底 ${bottoms} / 顶 ${tops}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
             </tr>`;
         }
 
@@ -2348,11 +2366,13 @@
         function renderSignalsTable(list) {
             const summary = summaryRow('signal');
             if (!list.length) {
-                $('#signalBody').innerHTML = summary + '<tr><td colspan="8" class="empty">暂无信号</td></tr>';
+                $('#signalBody').innerHTML = summary + '<tr><td colspan="10" class="empty">暂无信号</td></tr>';
                 return;
             }
             $('#signalBody').innerHTML = summary + list.map(s => `<tr>
                 <td class="num" style="color:var(--text)">${esc(s.signalDate)}</td>
+                <td class="num">${esc(s.sourceSignalDate || s.signalDate || '')}</td>
+                <td class="num">${s.appliedOffsetDays == null ? '—' : (Number(s.appliedOffsetDays) > 0 ? '+' : '') + s.appliedOffsetDays + ' 日'}</td>
                 <td><span class="tag ${Number(s.signalType) === 1 ? 'p' : 'c'}">${Number(s.signalType) === 1 ? '中期底' : '中期顶'}</span></td>
                 <td class="num">${s.prevStatus ?? '—'}</td><td class="num">#${s.cycleId}</td>
                 <td class="num r">${s.marketLowDay ?? '—'}</td><td class="num r">${s.marketHighDay ?? '—'}</td>

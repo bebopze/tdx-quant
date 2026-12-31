@@ -52,6 +52,20 @@ public class ObtSignalEventDO implements Serializable {
     private LocalDate signalDate;
 
     /**
+     * 原始规范化信号日期（未偏移前）
+     */
+    @Schema(description = "原始规范化信号日期（未偏移前）")
+    @TableField("source_signal_date")
+    private LocalDate sourceSignalDate;
+
+    /**
+     * 冲突降级后实际生效的交易日偏移
+     */
+    @Schema(description = "实际生效的交易日偏移（冲突降级后）")
+    @TableField("applied_offset_days")
+    private Integer appliedOffsetDays;
+
+    /**
      * 信号执行日期
      */
     @Schema(description = "信号执行日期")

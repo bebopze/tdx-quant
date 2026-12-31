@@ -127,6 +127,13 @@
                 </svg>
                 新建回测
             </div>
+            <div class="nav-item" onclick="location.href='stress.html'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="M3 17l5-6 4 3 6-8"/>
+                    <path d="M14 6h5v5"/>
+                </svg>
+                信号稳健性
+            </div>
             <div class="nav-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                     <path d="M4 19V5M4 19h16"/>
@@ -297,6 +304,26 @@
                                     <div class="help">
                                         按期权行情页实际挂牌月份，从近到远依次编号：当期（一般当月）→次级（一般次月）→次2级（一般当季）→次3级（一般次季）。可任意勾选组合，至少选
                                         1 期；层级先确定，之后仍按最小剩余天数过滤可买合约，DTE 不足的所选月份跳过。
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="grid-2" style="margin-top:12px">
+                                <div class="field"><label>信号日期偏移（交易日）</label>
+                                    <div class="unit"><input id="signalDateShiftDays" type="number" step="1"
+                                                             min="-20" max="20" value="0"><i>交易日</i></div>
+                                    <div class="help">默认 0。负值=提前、正值=延后；仅作用于所选顶底信号的生效日期，
+                                        不修改原始信号表。冲突的相邻顶底按各自当前偏移逐轮减半。
+                                    </div>
+                                    <div class="err">请输入 -20 ~ +20 的整数交易日</div>
+                                </div>
+                                <div class="field"><label>日期偏移作用域</label>
+                                    <select id="signalDateShiftScope">
+                                        <option value="ALL" selected>顶 + 底（默认）</option>
+                                        <option value="TOP">仅顶</option>
+                                        <option value="BOTTOM">仅底</option>
+                                    </select>
+                                    <div class="help">与上方“信号模式”独立：这里只决定偏移哪些事件，
+                                        不改变认购/认沽交易方向。
                                     </div>
                                 </div>
                             </div>
@@ -690,6 +717,7 @@
             const ruleTitle = keys.length === 1 ? '建仓规则' : `建仓规则（${currentRuleModeName()}）`;
             return [
                 `信号：${SIGNAL_FULL[mode] || mode}；标的：${state.underlyings.length}个（${underlyings || '未选择'}）；月份：${months}；行权价：${state.strikes.join('/')}（${state.strikes.length}档）；合约集合：${fixed}；到期处理：${expiry}。`,
+                `信号日期偏移：${+$('#signalDateShiftDays').value} 个交易日；作用域=${$('#signalDateShiftScope').selectedOptions[0].textContent}。`,
                 `${ruleTitle}：${ruleLines || '未配置'}。`,
                 `资金与成交：${O.allocationModeLabel($('#allocationMode').value)}；资金基数=${capitalBase}；收盘价成交。`
             ].join('\n');
@@ -968,6 +996,12 @@
                 mf.classList.add('invalid');
                 ok = false;
             } else mf.classList.remove('invalid');
+            const shiftField = $('#signalDateShiftDays').closest('.field');
+            const shift = Number($('#signalDateShiftDays').value);
+            if (!Number.isInteger(shift) || shift < -20 || shift > 20) {
+                shiftField.classList.add('invalid');
+                ok = false;
+            } else shiftField.classList.remove('invalid');
 
             const box = $('#buildRulesBox');
             activeRuleKeys().forEach(key => {
@@ -1081,6 +1115,8 @@
                 ...rp('bearShort', R.bearShort),
                 underlyingCodes: state.underlyings.slice(),
                 signalMode: $('#signalSeg .active').dataset.v,
+                signalDateShiftDays: +$('#signalDateShiftDays').value,
+                signalDateShiftScope: $('#signalDateShiftScope').value,
                 monthMode: state.monthLevels.slice().sort((a, b) => a - b).join(','),
                 strikes: state.strikes.slice(),
                 fixedContracts: $('#fixedContracts').value === 'true',
@@ -1246,6 +1282,8 @@
             update();
         }));
         ['capital', 'startDate', 'endDate', 'minBuyDte', 'rollDte'].forEach(id => $('#' + id).addEventListener('input', update));
+        $('#signalDateShiftDays').addEventListener('input', update);
+        $('#signalDateShiftScope').addEventListener('change', update);
         ['taskName', 'tags', 'remark'].forEach(id => $('#' + id).addEventListener('input', () => {
             autoIdentity[id] = false;
         }));
@@ -1398,6 +1436,8 @@
             if (p.signalMode != null) {
                 $$('#signalSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === p.signalMode));
             }
+            setControlValue('signalDateShiftDays', p.signalDateShiftDays == null ? 0 : p.signalDateShiftDays);
+            setControlValue('signalDateShiftScope', p.signalDateShiftScope || 'ALL');
 
             hydrateRuleValues(p);
 

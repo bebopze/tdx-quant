@@ -41,6 +41,15 @@ public class OptionBtParams {
      */
     private String signalMode = "BOTH";
     /**
+     * 信号日期平移交易日数（-20 ~ +20）。负值=提前，正值=延后，0=不偏移。
+     * 只作用于规范化顶/底事件的生效日期，不改写原始信号表。
+     */
+    private int signalDateShiftDays = 0;
+    /**
+     * 信号日期偏移作用域：ALL=顶+底，TOP=仅顶，BOTTOM=仅底。
+     */
+    private String signalDateShiftScope = "ALL";
+    /**
      * 合约月份选择：逗号分隔的挂牌层级（1=当期、2=次级、3=次2级、4=次3级），可任意勾选组合。
      * 兼容旧任务值 NEAREST / QUARTER / NEXT2；新任务由创建页提交如 "1,2,3"。
      */
