@@ -3,9 +3,11 @@ package com.bebopze.tdx.quant.backtest.v2.job;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bebopze.tdx.quant.common.domain.dto.kline.KlineDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
+import com.bebopze.tdx.quant.dal.entity.BaseBlockDO;
 import com.bebopze.tdx.quant.dal.entity.BaseStockDO;
 import com.bebopze.tdx.quant.dal.entity.BtTaskDO;
 import com.bebopze.tdx.quant.dal.entity.BtTradeRecordDO;
+import com.bebopze.tdx.quant.dal.service.IBaseBlockService;
 import com.bebopze.tdx.quant.dal.service.IBaseStockService;
 import com.bebopze.tdx.quant.dal.service.IBtTaskService;
 import com.bebopze.tdx.quant.dal.service.IBtTradeRecordService;
@@ -26,12 +28,15 @@ public class BtV2TaskQueryService {
 
     private final IBtTaskService taskService;
     private final IBaseStockService stockService;
+    private final IBaseBlockService blockService;
     private final IBtTradeRecordService tradeService;
 
     public BtV2TaskQueryService(IBtTaskService taskService, IBaseStockService stockService,
+                                IBaseBlockService blockService,
                                 IBtTradeRecordService tradeService) {
         this.taskService = taskService;
         this.stockService = stockService;
+        this.blockService = blockService;
         this.tradeService = tradeService;
     }
 
@@ -62,11 +67,17 @@ public class BtV2TaskQueryService {
         BtTaskDO task = taskService.getById(taskId);
         Assert.notNull(task, "任务不存在：" + taskId);
         BaseStockDO stock = stockService.getByCode(stockCode);
-        Assert.notNull(stock, "股票不存在：" + stockCode);
+        BaseBlockDO block = stock == null ? blockService.getByCode(stockCode) : null;
+        Assert.isTrue(stock != null || block != null, "股票/板块不存在：" + stockCode);
         BtV2StockKlineDTO dto = new BtV2StockKlineDTO();
         dto.setStockCode(stockCode);
-        dto.setStockName(stock.getName());
-        dto.setKlineList(stock.getKlineDTOList() == null ? List.of() : stock.getKlineDTOList());
+        if (stock != null) {
+            dto.setStockName(stock.getName());
+            dto.setKlineList(stock.getKlineDTOList() == null ? List.of() : stock.getKlineDTOList());
+        } else {
+            dto.setStockName(block.getName());
+            dto.setKlineList(block.getKlineDTOList() == null ? List.of() : block.getKlineDTOList());
+        }
         dto.setTradeList(tradeService.listByTaskIdAndStockCode(taskId, stockCode));
         return dto;
     }
@@ -76,9 +87,9 @@ public class BtV2TaskQueryService {
                                                         Integer failFastFlag, LocalDate startDate,
                                                         LocalDate endDate) {
         LambdaQueryWrapper<BtTaskDO> q = new LambdaQueryWrapper<>();
-        // 只取 V2 引擎任务。新格式的 engineVersion 在顶层 legacyExtData；
+        // V2/V4/V5 结果共用此列表；新格式的 engineVersion 在顶层 legacyExtData。
         // 不能用裸 LIKE 匹配紧凑 JSON——历史迁移后 MySQL JSON 会带空格。
-        q.apply("JSON_UNQUOTE(JSON_EXTRACT(ext_data, '$.legacyExtData.engineVersion')) = 'v2'");
+        q.apply("JSON_UNQUOTE(JSON_EXTRACT(ext_data, '$.legacyExtData.engineVersion')) IN ('v2','v4','v5')");
         if (taskId != null) q.eq(BtTaskDO::getId, taskId);
         if (batchNo != null) q.eq(BtTaskDO::getBatchNo, batchNo);
         if (status != null) q.eq(BtTaskDO::getStatus, status);

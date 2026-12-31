@@ -29,6 +29,8 @@
         ['jobs', 'jobs.html', '执行历史'],
         ['list', 'list.html', '结果列表'],
         ['detail', 'detail.html', '结果详情'],
+        ['v4', '../v4/create.html', '动量妖股 V4'],
+        ['v5', '../v5/create.html', '主线板块 V5'],
         ['dataset', 'dataset.html', '数据集 / ZST']
     ];
 
