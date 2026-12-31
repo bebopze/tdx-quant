@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="a">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>期权 BS 回测 · 信号日期稳健性压力测试</title>
+    <link rel="stylesheet" href="assets/common.css?v=20261222-d5752b56e93d">
+    <style>
+        .stress-wrap {
+            max-width: 1380px;
+            margin: 0 auto;
+        }
+
+        .stress-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+
+        .stress-head h1 {
+            margin: 0;
+        }
+
+        .stress-head .sub {
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .stress-grid {
+            display: grid;
+            grid-template-columns: minmax(280px, .72fr) minmax(0, 1.28fr);
+            gap: 14px;
+            align-items: start;
+        }
+
+        .stress-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .stress-card .card-head {
+            cursor: default;
+        }
+
+        .stress-body {
+            padding: 14px 16px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .form-grid .full {
+            grid-column: 1 / -1;
+        }
+
+        .form-grid label {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+
+        .form-grid input[type=text], .form-grid input[type=number], .form-grid input[type=date], .form-grid select {
+            width: 100%;
+            height: 34px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--input-bg);
+            color: var(--text);
+            font: 12px var(--sans);
+        }
+
+        .form-grid input:focus, .form-grid select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .help {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.6;
+            margin-top: 5px;
+        }
+
+        .check-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            min-height: 34px;
+            align-items: center;
+        }
+
+        .check-row label {
+            display: inline-flex;
+            gap: 5px;
+            align-items: center;
+            margin: 0;
+            color: var(--text-2);
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .check-row input {
+            accent-color: var(--accent);
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+
+        .base-task {
+            margin-bottom: 12px;
+        }
+
+        .base-task select {
+            width: 100%;
+        }
+
+        .base-info {
+            margin-top: 8px;
+            min-height: 34px;
+            padding: 8px 10px;
+            border: 1px dashed var(--border);
+            border-radius: 7px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11px;
+            line-height: 1.7;
+        }
+
+        .run-line {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 18px;
+            color: var(--text-2);
+            font-size: 11px;
+            margin-bottom: 10px;
+        }
+
+        .run-line b {
+            color: var(--text);
+            font-family: var(--mono);
+            font-weight: 600;
+        }
+
+        .progress {
+            height: 7px;
+            background: var(--panel-3);
+            border: 1px solid var(--border);
+            border-radius: 99px;
+            overflow: hidden;
+            margin: 8px 0 4px;
+        }
+
+        .progress > i {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, var(--accent-2), var(--accent));
+            transition: width .2s;
+        }
+
+        .result-note {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.7;
+            margin: 8px 0 12px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .metric {
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--panel-2);
+            min-width: 0;
+        }
+
+        .metric span {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .metric b {
+            display: block;
+            margin-top: 4px;
+            color: var(--text);
+            font: 13px var(--mono);
+            white-space: nowrap;
+        }
+
+        .metric b.up {
+            color: var(--up);
+        }
+
+        .metric b.down {
+            color: var(--down);
+        }
+
+        .stress-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 14px;
+        }
+
+        .stress-table {
+            width: 100%;
+            border-collapse: collapse;
+            white-space: nowrap;
+            font-size: 11px;
+        }
+
+        .stress-table th, .stress-table td {
+            padding: 7px 9px;
+            border-bottom: 1px solid var(--row-line);
+            text-align: right;
+        }
+
+        .stress-table th {
+            background: var(--table-head);
+            color: var(--muted);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .stress-table th:first-child, .stress-table td:first-child, .stress-table th:nth-child(2), .stress-table td:nth-child(2) {
+            text-align: left;
+        }
+
+        .stress-table tbody tr:hover {
+            background: var(--hover);
+        }
+
+        .stress-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            margin: 16px 0 8px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .section-title small {
+            font-size: 10px;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .danger {
+            color: var(--up);
+        }
+
+        .ok {
+            color: var(--down);
+        }
+
+        .empty-box {
+            padding: 22px 10px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 11px;
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+        }
+
+        .recent-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .recent-table th, .recent-table td {
+            text-align: left;
+            padding: 7px 8px;
+            border-bottom: 1px solid var(--row-line);
+        }
+
+        .recent-table th {
+            color: var(--muted);
+            font-weight: 500;
+        }
+
+        .recent-table tbody tr {
+            cursor: pointer;
+        }
+
+        .recent-table tbody tr:hover {
+            background: var(--hover);
+        }
+
+        .pill {
+            display: inline-block;
+            border: 1px solid var(--border-2);
+            border-radius: 99px;
+            padding: 2px 8px;
+            color: var(--text-2);
+            font-size: 10px;
+        }
+
+        .pill.ok {
+            color: var(--down);
+            border-color: rgba(23, 201, 100, .35);
+            background: rgba(23, 201, 100, .06);
+        }
+
+        .pill.err {
+            color: var(--up);
+            border-color: rgba(255, 77, 79, .35);
+            background: rgba(255, 77, 79, .06);
+        }
+
+        .pill.run {
+            color: var(--accent);
+            border-color: rgba(53, 208, 255, .35);
+            background: var(--accent-soft);
+        }
+
+        .message {
+            margin: 0 0 10px;
+            padding: 8px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11px;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.error {
+            border-color: rgba(255, 77, 79, .4);
+            color: var(--up);
+        }
+
+        @media (max-width: 980px) {
+            .stress-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .metric-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+    </style>
+    <script>
+        (function () {
+            var t = 'a';
+            try {
+                t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('obt.theme') || 'a';
+            } catch (e) {
+            }
+            document.documentElement.setAttribute('data-theme', t === 'b' ? 'b' : 'a');
+        })();
+    </script>
+    <script src="../js/config.js"></script>
+</head>
+<body>
+<div class="app">
+    <div class="main">
+        <div class="topbar">
+            <div class="crumb"><a href="list.html">期权 BS 回测</a> <i>/</i> <b>信号日期稳健性压力测试</b></div>
+            <div class="top-right">
+                <button class="theme-btn" id="themeBtn" title="切换显示模式"><span class="sw"></span><span
+                        id="themeLabel">A 终端</span></button>
+                <div class="top-user"><span class="avatar">BZ</span> bebopze</div>
+            </div>
+        </div>
+        <div class="page">
+            <div class="stress-wrap">
+                <div class="stress-head">
+                    <a class="btn ghost" href="list.html" style="height:30px;padding:0 9px">← 返回列表</a>
+                    <div style="min-width:0">
+                        <h1>信号日期 <em>稳健性压力测试</em></h1>
+                        <div class="sub">基于当前 qa_market_mid_cycle 的规范化顶底事件：确定性偏移网格 + 全局随机偏移 +
+                            逐事件独立随机偏移。
+                            输出盈利概率、收益 5% 分位与回撤尾部；不修改原始信号表。
+                        </div>
+                    </div>
+                </div>
+                <div id="message" class="message"></div>
+                <div class="stress-grid">
+                    <div>
+                        <div class="stress-card">
+                            <div class="card-head"><h3>基准任务</h3><span class="hint">复用其完整策略参数</span></div>
+                            <div class="stress-body">
+                                <div class="base-task">
+                                    <label style="display:block;color:var(--muted);font-size:11px;margin-bottom:5px">基准回测任务</label>
+                                    <select id="baseTask"></select>
+                                    <div id="baseInfo" class="base-info">加载任务列表…</div>
+                                </div>
+                                <div class="help">压力实验会自动把基准任务的“信号日期偏移/作用域”重置为 0 / 顶+底，
+                                    避免基准参数与实验偏移叠加。基准任务原始结果会在结果区单独展示。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stress-card">
+                            <div class="card-head"><h3>随机压力参数</h3><span
+                                    class="hint">本期范围：两种随机模型都测</span></div>
+                            <div class="stress-body">
+                                <div class="form-grid">
+                                    <div class="field full"><label>测试模型</label>
+                                        <div class="check-row" id="models">
+                                            <label><input type="checkbox" value="DETERMINISTIC" checked>
+                                                确定性全网格</label>
+                                            <label><input type="checkbox" value="GLOBAL" checked> 全局随机</label>
+                                            <label><input type="checkbox" value="PER_EVENT" checked>
+                                                逐事件独立随机</label>
+                                        </div>
+                                        <div class="help">确定性：每个作用域枚举 -20..+20 全部整数交易日；随机模型按 N
+                                            逐个采样。
+                                        </div>
+                                    </div>
+                                    <div class="field full"><label>信号作用域</label>
+                                        <div class="check-row" id="scopes">
+                                            <label><input type="checkbox" value="ALL" checked> 顶 + 底</label>
+                                            <label><input type="checkbox" value="TOP" checked> 仅顶</label>
+                                            <label><input type="checkbox" value="BOTTOM" checked> 仅底</label>
+                                        </div>
+                                    </div>
+                                    <div class="field"><label>随机最大偏移 N（交易日）</label>
+                                        <input id="nValues" type="text" value="1,3,5,10,20" placeholder="1,3,5,10,20">
+                                        <div class="help">逗号分隔，每项 1~20；N 为该组最大绝对偏移。</div>
+                                    </div>
+                                    <div class="field"><label>每个随机组合的试验次数</label>
+                                        <input id="trials" type="number" min="1" max="2000" step="1" value="100">
+                                        <div class="help">每【模型×作用域×N×分布】独立跑 M 轮；正式验收建议足够大。</div>
+                                    </div>
+                                    <div class="field full"><label>误差分布</label>
+                                        <div class="check-row" id="distributions">
+                                            <label><input type="checkbox" value="UNIFORM" checked> 均匀整数
+                                                [-N,N]</label>
+                                            <label><input type="checkbox" value="TRIANGULAR" checked> 三角整数（中心
+                                                0）</label>
+                                        </div>
+                                        <div class="help">
+                                            均匀用于保守上界；三角分布更贴近“大致准确、通常误差较小”的假设。
+                                        </div>
+                                    </div>
+                                    <div class="field"><label>随机种子</label>
+                                        <input id="seed" type="number" step="1" value="20270101">
+                                        <div class="help">相同种子、参数可复现同一批试验。</div>
+                                    </div>
+                                    <div class="field"><label>并行线程</label>
+                                        <input id="threads" type="number" min="1" max="8" step="1" value="4">
+                                        <div class="help">1~8；单机同时只运行一个压力实验。</div>
+                                    </div>
+                                    <div class="field full"><label>实验名称（可选）</label>
+                                        <input id="stressName" type="text" maxlength="128"
+                                               placeholder="自动使用基准任务编号命名">
+                                    </div>
+                                </div>
+                                <div class="actions">
+                                    <button class="btn primary" id="btnStart" type="button">启动压力实验</button>
+                                    <button class="btn ghost" id="btnCancel" type="button" style="display:none">
+                                        取消实验
+                                    </button>
+                                    <span id="estimate" class="help"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="stress-card" id="runCard">
+                            <div class="card-head"><h3>实验状态</h3><span class="hint" id="runHint">尚未启动</span>
+                            </div>
+                            <div class="stress-body" id="runBody">
+                                <div class="empty-box">选择基准任务并启动压力实验；也可点击下方历史记录加载已完成结果。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stress-card" id="resultCard" style="display:none">
+                            <div class="card-head"><h3>实验基线</h3><span class="hint" id="resultHint"></span></div>
+                            <div class="stress-body">
+                                <div id="baseMetrics" class="metric-grid"></div>
+                                <div id="resultNote" class="result-note"></div>
+                                <div class="section-title">确定性偏移全网格 <small>每个作用域 -20..+20 个交易日（如选择
+                                    DETERMINISTIC）</small></div>
+                                <div id="deterministicTables"></div>
+                                <div class="section-title">随机压力结果 <small>盈利概率 / 收益 5% 分位 /
+                                    回撤尾部</small></div>
+                                <div id="randomTables"></div>
+                            </div>
+                        </div>
+                        <div class="stress-card">
+                            <div class="card-head"><h3>最近实验</h3><span class="hint">点击加载结果</span></div>
+                            <div class="stress-body" style="padding:0">
+                                <table class="recent-table">
+                                    <thead>
+                                    <tr>
+                                        <th>实验</th>
+                                        <th>基准任务</th>
+                                        <th>状态</th>
+                                        <th>进度</th>
+                                        <th>创建时间</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody id="recentBody">
+                                    <tr>
+                                        <td colspan="5" class="muted" style="padding:14px">加载中…</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="assets/common.js?v=20261222-d5752b56e93d"></script>
+<script>
+    (() => {
+        const O = window.Obt;
+        const $ = id => document.getElementById(id);
+        const api = O.api;
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[c]));
+        const baseTaskId = Number(O.qs('baseTaskId', 0));
+        const stressId = Number(O.qs('stressId', 0));
+        let activeId = null, pollTimer = null, baseTask = null, recent = [];
+
+        const STATUS = {0: '排队', 1: '运行中', 2: '完成', 3: '失败', 4: '已取消', 5: '进程中断'};
+        const MODEL_LABEL = {
+            BASELINE: '基线',
+            DETERMINISTIC: '确定性全网格',
+            GLOBAL: '全局随机',
+            PER_EVENT: '逐事件独立随机'
+        };
+        const SCOPE_LABEL = {ALL: '顶+底', TOP: '仅顶', BOTTOM: '仅底'};
+        const DIST_LABEL = {UNIFORM: '均匀', TRIANGULAR: '三角'};
+
+        function msg(text, isError) {
+            const el = $('message');
+            if (!text) {
+                el.classList.remove('show');
+                return;
+            }
+            el.textContent = text;
+            el.classList.toggle('error', !!isError);
+            el.classList.add('show');
+        }
+
+        function fmtPct(v, signed) {
+            if (v == null || !Number.isFinite(Number(v))) return '—';
+            const n = Number(v);
+            return (signed && n > 0 ? '+' : '') + n.toFixed(2) + '%';
+        }
+
+        function fmtNum(v, digits) {
+            if (v == null || !Number.isFinite(Number(v))) return '—';
+            return Number(v).toFixed(digits == null ? 2 : digits);
+        }
+
+        function fmtMoney(v) {
+            if (v == null || !Number.isFinite(Number(v))) return '—';
+            return Number(v).toLocaleString('zh-CN', {maximumFractionDigits: 2});
+        }
+
+        function parseNValues(text) {
+            return String(text || '').split(',').map(x => Number(x.trim())).filter(x => Number.isFinite(x));
+        }
+
+        function checkedValues(id) {
+            return Array.from(document.querySelectorAll('#' + id + ' input[type=checkbox]:checked')).map(x => x.value);
+        }
+
+        function estimate() {
+            const models = checkedValues('models'), scopes = checkedValues('scopes');
+            const ns = parseNValues($('nValues').value), dists = checkedValues('distributions');
+            const trials = Math.max(0, Number($('trials').value) || 0);
+            const randomModels = ['GLOBAL', 'PER_EVENT'].filter(m => models.includes(m)).length;
+            let total = 1;
+            if (models.includes('DETERMINISTIC')) total += scopes.length * 41;
+            total += randomModels * scopes.length * ns.length * dists.length * trials;
+            $('estimate').textContent = `预计逻辑单元：${total.toLocaleString('zh-CN')}（基线 1 + 确定性网格 + 随机试验）`;
+        }
+
+        async function loadBaseTasks() {
+            try {
+                const page = await api('/api/option/backtest/page?page=1&size=100&sortBy=id&sortDir=desc');
+                const tasks = (page && page.list) || [];
+                const sel = $('baseTask');
+                sel.innerHTML = tasks.map(t => `<option value="${t.id}">#${t.id} · ${esc(t.taskNo || '')} · ${esc(t.taskName || '')}</option>`).join('');
+                if (!tasks.length) {
+                    $('baseInfo').textContent = '暂无可用回测任务';
+                    return;
+                }
+                if (baseTaskId && tasks.some(t => Number(t.id) === baseTaskId)) sel.value = String(baseTaskId);
+                sel.onchange = () => loadBaseInfo(Number(sel.value));
+                await loadBaseInfo(Number(sel.value));
+            } catch (e) {
+                $('baseInfo').textContent = '加载任务列表失败：' + e.message;
+                msg('加载基准任务失败：' + e.message, true);
+            }
+        }
+
+        async function loadBaseInfo(id) {
+            if (!id) return;
+            try {
+                baseTask = await api('/api/option/backtest/' + id);
+                const p = baseTask.params || {};
+                $('baseInfo').innerHTML = `<b>#${baseTask.id}</b> · ${esc(baseTask.taskNo || '')} · ${esc(baseTask.taskName || '')}<br>
+                区间 ${esc(baseTask.startDate)} → ${esc(baseTask.endDate)} · 信号模式 ${esc(p.signalMode || '—')} · 原始收益
+                <b class="${Number(baseTask.totalReturnPct) >= 0 ? 'ok' : 'danger'}">${fmtPct(baseTask.totalReturnPct)}</b> · 最大回撤
+                <b>${fmtPct(baseTask.maxDrawdownPct)}</b>`;
+            } catch (e) {
+                $('baseInfo').textContent = '加载基准任务失败：' + e.message;
+            }
+        }
+
+        function readConfig() {
+            const models = checkedValues('models'), scopes = checkedValues('scopes');
+            const dists = checkedValues('distributions'), ns = parseNValues($('nValues').value);
+            if (!baseTask || !Number($('baseTask').value)) throw new Error('请选择基准任务');
+            if (!models.length) throw new Error('至少选择 1 个测试模型');
+            if (!scopes.length) throw new Error('至少选择 1 个信号作用域');
+            if (!ns.length || ns.some(n => !Number.isInteger(n) || n < 1 || n > 20)) throw new Error('N 值需为 1~20 的逗号分隔整数');
+            if ((models.includes('GLOBAL') || models.includes('PER_EVENT')) && !dists.length) throw new Error('随机模型至少需要 1 个误差分布');
+            const trials = Number($('trials').value), threads = Number($('threads').value),
+                seed = Number($('seed').value);
+            if (!Number.isInteger(trials) || trials < 1 || trials > 2000) throw new Error('试验次数需为 1~2000 的整数');
+            if (!Number.isInteger(threads) || threads < 1 || threads > 8) throw new Error('线程数需为 1~8 的整数');
+            if (!Number.isFinite(seed)) throw new Error('随机种子非法');
+            return {
+                baseTaskId: Number($('baseTask').value),
+                models, scopes, nValues: ns, distributions: dists,
+                trials, seed, threads,
+                stressName: $('stressName').value.trim() || undefined
+            };
+        }
+
+        async function start() {
+            let cfg;
+            try {
+                cfg = readConfig();
+            } catch (e) {
+                msg(e.message, true);
+                return;
+            }
+            msg('');
+            $('btnStart').disabled = true;
+            try {
+                const job = await api('/api/option/backtest/stress/start', {method: 'POST', body: JSON.stringify(cfg)});
+                activeId = job.id;
+                renderJob(job);
+                loadRecent();
+                startPolling();
+            } catch (e) {
+                msg('启动失败：' + e.message, true);
+                $('btnStart').disabled = false;
+            }
+        }
+
+        function startPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(async () => {
+                if (!activeId) return;
+                try {
+                    const job = await api('/api/option/backtest/stress/' + activeId);
+                    renderJob(job);
+                    if (job.status === 2 || job.status === 3 || job.status === 4 || job.status === 5) {
+                        clearInterval(pollTimer);
+                        pollTimer = null;
+                        $('btnStart').disabled = false;
+                        loadRecent();
+                    }
+                } catch (e) { /* keep polling for transient failures */
+                }
+            }, 1500);
+        }
+
+        function setStatusClass(el, status) {
+            el.className = 'pill ' + (status === 2 ? 'ok' : (status === 3 ? 'err' : (status === 1 || status === 0 ? 'run' : '')));
+            el.textContent = STATUS[status] || ('状态' + status);
+        }
+
+        function renderJob(job) {
+            $('runHint').textContent = job.stressNo || ('#' + job.id);
+            const pct = job.totalTrials > 0 ? Math.min(100, Math.round((job.completedTrials || 0) * 100 / job.totalTrials)) : 0;
+            const body = $('runBody');
+            const base = (job.result && job.result.baseTask) || null;
+            let html = `<div class="run-line">
+            <span>实验 <b>#${job.id}</b> / ${esc(job.stressNo || '')}</span>
+            <span>基准任务 <b>#${job.baseTaskId}</b> ${esc(job.baseTaskNo || '')}</span>
+            <span>完成 <b>${job.completedTrials || 0}</b> / ${job.totalTrials || 0}</span>
+            <span>失败 <b>${job.failedTrials || 0}</b></span>
+            <span>${esc(job.startedAt || '')}</span>
+        </div>`;
+            html += `<div class="progress"><i style="width:${pct}%"></i></div>`;
+            html += `<div class="run-line"><span>${esc((STATUS[job.status] || '状态' + job.status))} · ${pct}%</span><span>${job.error ? esc(job.error) : ''}</span></div>`;
+            body.innerHTML = html;
+            $('btnCancel').style.display = (job.status === 0 || job.status === 1) ? 'inline-flex' : 'none';
+            if (job.result) renderResult(job);
+            else {
+                // 切换到排队/运行/失败/取消的实验时，不能保留上一份实验的结果卡片。
+                $('resultCard').style.display = 'none';
+                $('baseMetrics').innerHTML = '';
+                $('resultHint').textContent = '';
+            }
+            if (job.status === 3) msg('压力实验失败：' + (job.error || '未知错误'), true);
+            else if (job.status === 4) msg('压力实验已取消', false);
+        }
+
+        function renderResult(job) {
+            $('resultCard').style.display = 'block';
+            $('resultHint').textContent = job.stressNo || '';
+            const r = job.result || {};
+            const b = r.baseline || {};
+            $('baseMetrics').innerHTML = metric('基准任务原始收益', fmtPct(r.baseTask && r.baseTask.totalReturnPct, true), '') +
+                metric('实验基线收益', fmtPct(b.meanTotalReturnPct, true), cls(b.meanTotalReturnPct)) +
+                metric('实验基线最大回撤', fmtPct(b.meanMaxDrawdownPct), '') +
+                metric('实验基线Sharpe', fmtNum(b.meanSharpe, 4), '') +
+                metric('盈利概率', fmtPct(b.profitProbabilityPct), '') +
+                metric('收益5%分位', fmtPct(b.p05TotalReturnPct, true), cls(b.p05TotalReturnPct));
+            const base = r.baseTask || {};
+            $('resultNote').innerHTML = `实验基线由同一信号事件管线在 offset=0 下重新计算；基准任务原结果来自数据库任务 #${esc(base.id)}。
+            盈利概率 = 试验收益 &gt; 0 的比例；5% 分位为收益分布左尾；回撤尾部使用最大回撤的 95% 分位与最差值（数值越大回撤越深）。
+            若“基准任务原始收益”与“实验基线收益”不同，通常是因为基准任务保存的是旧信号数据下的历史结果：
+            qa_market_mid_cycle 只保留当前最新数据，实验始终按当前数据重算。可原样重跑基准任务复核（零偏移基线应与重跑结果一致）。
+            两套随机模型：GLOBAL=每轮随机抽取一个统一偏移；PER_EVENT=每个顶/底事件独立随机偏移。`;
+
+            const groups = r.groups || [];
+            renderDeterministic(groups.filter(g => g.model === 'DETERMINISTIC'));
+            renderRandom(groups.filter(g => g.model === 'GLOBAL' || g.model === 'PER_EVENT'));
+        }
+
+        function cls(v) {
+            const n = Number(v);
+            return !Number.isFinite(n) || n === 0 ? '' : (n > 0 ? 'up' : 'down');
+        }
+
+        function metric(label, value, klass) {
+            return `<div class="metric"><span>${esc(label)}</span><b class="${klass}">${esc(value)}</b></div>`;
+        }
+
+        function renderDeterministic(groups) {
+            const el = $('deterministicTables');
+            if (!groups.length) {
+                el.innerHTML = '<div class="empty-box">本次未选择 DETERMINISTIC 模型</div>';
+                return;
+            }
+            const byScope = {};
+            groups.forEach(g => {
+                (byScope[g.scope] = byScope[g.scope] || []).push(g);
+            });
+            el.innerHTML = Object.keys(byScope).sort().map(scope => {
+                const rows = byScope[scope].slice().sort((a, b) => Number(a.shiftDays) - Number(b.shiftDays));
+                return `<div class="card-head" style="padding:9px 0 5px"><h3>${esc(SCOPE_LABEL[scope] || scope)}</h3><span class="hint">基准任务策略参数 · 仅在 ${esc(SCOPE_LABEL[scope] || scope)} 作用域偏移</span></div>
+                <div class="stress-table-wrap"><table class="stress-table">
+                <thead><tr><th>偏移(交易日)</th><th>总收益</th><th>年化</th><th>最大回撤</th><th>Sharpe</th><th>Calmar</th><th>交易数</th><th>信号数</th></tr></thead>
+                <tbody>${rows.map(g => `<tr>
+                    <td>${Number(g.shiftDays) === 0 ? '0（基线）' : (Number(g.shiftDays) > 0 ? '+' : '') + g.shiftDays}</td>
+                    <td class="${cls(g.meanTotalReturnPct)}">${fmtPct(g.meanTotalReturnPct, true)}</td>
+                    <td class="${cls(g.meanAnnualReturnPct)}">${fmtPct(g.meanAnnualReturnPct, true)}</td>
+                    <td>${fmtPct(g.meanMaxDrawdownPct)}</td>
+                    <td>${fmtNum(g.meanSharpe, 4)}</td>
+                    <td>${fmtNum(g.meanCalmar, 3)}</td>
+                    <td>${fmtNum(g.meanTrades, 0)}</td>
+                    <td>${fmtNum(g.meanSignals, 0)}</td>
+                </tr>`).join('')}</tbody></table></div>`;
+            }).join('');
+        }
+
+        function renderRandom(groups) {
+            const el = $('randomTables');
+            if (!groups.length) {
+                el.innerHTML = '<div class="empty-box">本次未选择随机模型</div>';
+                return;
+            }
+            const models = ['GLOBAL', 'PER_EVENT'];
+            el.innerHTML = models.map(model => {
+                const gs = groups.filter(g => g.model === model);
+                if (!gs.length) return '';
+                const rows = gs.slice().sort((a, b) => Number(a.n) - Number(b.n)
+                    || String(a.scope).localeCompare(String(b.scope)) || String(a.distribution).localeCompare(String(b.distribution)));
+                return `<div class="card-head" style="padding:9px 0 5px"><h3>${esc(MODEL_LABEL[model] || model)}</h3>
+                    <span class="hint">${model === 'GLOBAL' ? '每轮一个统一偏移' : '每个顶/底独立偏移'} · 每次试验都按最终局部冲突规则降级</span></div>
+                <div class="stress-table-wrap"><table class="stress-table">
+                <thead><tr><th>作用域</th><th>N</th><th>分布</th><th>完成/计划</th><th>盈利概率</th><th>均值收益</th><th>5%分位</th><th>中位数</th><th>95%分位</th><th>回撤均值</th><th>回撤95%</th><th>最差回撤</th></tr></thead>
+                <tbody>${rows.map(g => `<tr>
+                    <td>${esc(SCOPE_LABEL[g.scope] || g.scope)}</td><td>${g.n}</td><td>${esc(DIST_LABEL[g.distribution] || g.distribution)}</td>
+                    <td>${g.completedTrials}/${g.plannedTrials}</td>
+                    <td>${fmtPct(g.profitProbabilityPct)}</td>
+                    <td class="${cls(g.meanTotalReturnPct)}">${fmtPct(g.meanTotalReturnPct, true)}</td>
+                    <td class="${cls(g.p05TotalReturnPct)}">${fmtPct(g.p05TotalReturnPct, true)}</td>
+                    <td>${fmtPct(g.medianTotalReturnPct, true)}</td><td>${fmtPct(g.p95TotalReturnPct, true)}</td>
+                    <td>${fmtPct(g.meanMaxDrawdownPct)}</td><td>${fmtPct(g.p95MaxDrawdownPct)}</td><td>${fmtPct(g.worstMaxDrawdownPct)}</td>
+                </tr>`).join('')}</tbody></table></div>`;
+            }).join('') || '<div class="empty-box">暂无随机结果</div>';
+        }
+
+        async function loadRecent() {
+            try {
+                recent = await api('/api/option/backtest/stress/recent?limit=20');
+                $('recentBody').innerHTML = (recent && recent.length) ? recent.map(r => `<tr data-id="${r.id}">
+                <td><b>#${r.id}</b> · ${esc(r.stressNo || '')}<br><span class="muted">${esc(r.stressName || '')}</span></td>
+                <td>#${r.baseTaskId} ${esc(r.baseTaskNo || '')}</td>
+                <td><span class="pill ${Number(r.status) === 2 ? 'ok' : (Number(r.status) === 3 ? 'err' : 'run')}">${esc(STATUS[r.status] || r.status)}</span></td>
+                <td>${r.completedTrials}/${r.totalTrials}</td>
+                <td>${esc(r.createdAt || '')}</td>
+            </tr>`).join('') : '<tr><td colspan="5" class="muted" style="padding:14px">暂无历史压力实验</td></tr>';
+                document.querySelectorAll('#recentBody tr[data-id]').forEach(tr => tr.addEventListener('click', () => loadJob(Number(tr.dataset.id))));
+            } catch (e) {
+                $('recentBody').innerHTML = '<tr><td colspan="5" class="muted" style="padding:14px">加载历史失败</td></tr>';
+            }
+        }
+
+        async function loadJob(id) {
+            try {
+                const job = await api('/api/option/backtest/stress/' + id);
+                activeId = job.id;
+                const sel = $('baseTask');
+                if (sel && job.baseTaskId && Array.from(sel.options).some(o => Number(o.value) === Number(job.baseTaskId))) {
+                    sel.value = String(job.baseTaskId);
+                    loadBaseInfo(Number(job.baseTaskId));
+                }
+                renderJob(job);
+                if (job.status === 0 || job.status === 1) startPolling();
+            } catch (e) {
+                msg('加载实验失败：' + e.message, true);
+            }
+        }
+
+        async function cancelJob() {
+            if (!activeId) return;
+            try {
+                const job = await api('/api/option/backtest/stress/' + activeId + '/cancel', {method: 'POST'});
+                renderJob(job);
+            } catch (e) {
+                msg('取消失败：' + e.message, true);
+            }
+        }
+
+        $('btnStart').addEventListener('click', start);
+        $('btnCancel').addEventListener('click', cancelJob);
+        ['models', 'scopes', 'distributions'].forEach(id => document.querySelectorAll('#' + id + ' input').forEach(x => x.addEventListener('change', estimate)));
+        ['nValues', 'trials'].forEach(id => $(id) && $(id).addEventListener('input', estimate));
+        loadBaseTasks().then(() => {
+            estimate();
+            if (stressId) loadJob(stressId);
+        });
+        loadRecent();
+    })();
+</script>
+</body>
+</html>
