@@ -6,6 +6,7 @@ import com.bebopze.tdx.quant.dal.entity.*;
 import com.bebopze.tdx.quant.dal.mapper.*;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
@@ -346,6 +347,14 @@ public class OptionBtRepository {
 
     public List<OptionBsSellReasonDTO> sellReasons(long id, String from, String to) {
         return tradeMapper.listSellReasons(id, parseDate(from), parseDate(to));
+    }
+
+    /**
+     * 卖出原因收益贡献：从完整买卖流水逐笔重建移动平均成本，按每次卖出的真实原因归因。
+     * 不复用 close_record 的最终平仓原因，否则分批卖出的收益会被错误归到最后一个原因。
+     */
+    public List<OptionBsSellReasonContributionDTO> sellReasonContribution(long id, String from, String to) {
+        return OptionBtSellReasonPnl.aggregate(tradeMapper.listAllByTaskId(id), parseDate(from), parseDate(to));
     }
 
     public List<OptionBsContributionDTO> contribution(long id) {

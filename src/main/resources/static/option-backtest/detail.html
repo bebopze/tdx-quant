@@ -495,6 +495,10 @@
             grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         }
 
+        .stats-grid.one {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
         .share-body {
             display: grid;
             grid-template-columns: minmax(190px, .82fr) minmax(0, 1.18fr);
@@ -880,6 +884,18 @@
                 </div>
             </div>
 
+            <div class="stats-grid one">
+                <div class="card">
+                    <div class="card-head"><h3>卖出原因收益贡献</h3><span class="hint"
+                                                                          title="按每笔卖出实际触发的卖出原因归属已实现盈亏；已实现盈亏 =（卖出价 - 移动加权平均成本）× 数量 × 合约乘数 - 卖出费用；占比 = 该原因已实现盈亏 / 全部卖出原因已实现盈亏合计">已实现盈亏 · 贡献占比</span>
+                    </div>
+                    <div class="share-body">
+                        <div id="reasonContribChart" class="chart-sm"></div>
+                        <div id="reasonContribList" class="share-list"></div>
+                    </div>
+                </div>
+            </div>
+
             <section class="card table-card" id="detailTableCard">
                 <div class="tabs-bar">
                     <button class="tab active" data-tab="pos">每日持仓 <span class="cnt" id="cntPos">—</span></button>
@@ -1059,7 +1075,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20261228-sell-reason-pct"></script>
+<script src="assets/common.js?v=20270102-sell-reason-pnl"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -1669,15 +1685,18 @@
             return prefix + ' ' + (fromDate || '—') + ' ~ ' + (toDate || '—');
         }
 
-        function renderShareRows(el, rows, valueKey, pctKey, valueLabel, signed) {
+        function renderShareRows(el, rows, valueKey, pctKey, valueLabel, signed, opts) {
             if (!el) return;
             rows = rows || [];
+            opts = opts || {};
+            const nameLabel = opts.nameLabel || '标的';
+            const nameOf = typeof opts.nameOf === 'function' ? opts.nameOf : x => O.undName(x.underlyingCode);
             if (!rows.length) {
                 el.innerHTML = '<div class="share-empty">暂无数据</div>';
                 return;
             }
             const colors = O.sharePalette();
-            const head = `<div class="share-head"><i></i><span>标的</span><span>${valueLabel}</span><span>占比</span></div>`;
+            const head = `<div class="share-head"><i></i><span>${esc(nameLabel)}</span><span>${valueLabel}</span><span>占比</span></div>`;
             el.innerHTML = head + rows.map((x, i) => {
                 const raw = x[valueKey];
                 const n = Number(raw);
@@ -1686,8 +1705,11 @@
                 const pctValue = Number(x[pctKey]);
                 const pct = x[pctKey] == null || !Number.isFinite(pctValue) ? '—' : pctValue.toFixed(2) + '%';
                 const tone = signed && valid ? O.cls(n) : '';
-                const name = O.undName(x.underlyingCode);
-                return `<div class="share-row" title="${esc(name + ' ' + valueLabel + ' ' + amount + '，占比 ' + pct)}">
+                const name = nameOf(x);
+                const cnt = opts.countKey && x[opts.countKey] != null ? Number(x[opts.countKey]) : null;
+                const countText = cnt != null && Number.isFinite(cnt)
+                    ? '，触发 ' + cnt.toLocaleString('zh-CN') + ' 笔' : '';
+                return `<div class="share-row" title="${esc(name + ' ' + valueLabel + ' ' + amount + '，占比 ' + pct + countText)}">
                     <i class="share-dot" style="background:${colors[i % colors.length]}"></i>
                     <span class="share-name">${esc(name)}</span>
                     <span class="share-amt ${tone}">${amount}</span>
@@ -1705,6 +1727,15 @@
             const buyAllocation = view.buyAllocation || [];
             O.renderBuyAllocation($('#buyChart'), buyAllocation);
             renderShareRows($('#buyList'), buyAllocation, 'buyAmount', 'buyAmountPct', '买入金额', false);
+
+            const reasonContribution = view.sellReasonContribution || [];
+            O.renderReasonContribution($('#reasonContribChart'), reasonContribution);
+            renderShareRows($('#reasonContribList'), reasonContribution, 'pnl', 'contributionPct', '已实现盈亏', true,
+                {
+                    nameLabel: '卖出原因',
+                    nameOf: x => x.reasonDesc || x.reasonCode || '—',
+                    countKey: 'cnt'
+                });
         }
 
         function renderKpi(view) {

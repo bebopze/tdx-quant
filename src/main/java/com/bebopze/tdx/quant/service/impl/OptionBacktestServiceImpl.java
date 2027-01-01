@@ -309,6 +309,7 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         result.setRiskMetrics(risk);
         result.setMonthlyReturns(monthly);
         result.setSellReasons(repo.sellReasons(id, from, to));
+        result.setSellReasonContribution(repo.sellReasonContribution(id, from, to));
         result.setContribution(repo.contribution(id, from, to));
         List<OptionBsBuyAllocationDTO> buyAllocation = repo.buyAllocation(id, from, to);
         result.setBuyAllocation(buyAllocation == null ? new ArrayList<>() : buyAllocation);

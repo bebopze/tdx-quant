@@ -550,14 +550,16 @@
 
     function sharePalette(t) {
         t = t || chartTheme();
-        return [t.strategy, '#8b7bff', '#f3c24b', '#ff8a65', '#17c964'];
+        return [t.strategy, '#8b7bff', '#f3c24b', '#ff8a65', '#17c964', '#ff5d8f', '#36cfc9', '#b37feb'];
     }
 
     function renderSharePie(el, rows, opts) {
         const o = opts || {};
         const c = chart(el), t = chartTheme(), colors = sharePalette(t);
+        const nameOf = typeof o.nameOf === 'function'
+            ? o.nameOf : x => undName(x.underlyingCode);
         const data = (rows || []).map((x, i) => ({
-            name: undName(x.underlyingCode),
+            name: nameOf(x),
             value: Math.abs(Number(x[o.valueKey] || 0)),
             itemStyle: {color: colors[i % colors.length]}
         }));
@@ -571,7 +573,7 @@
                     const amount = (raw < 0 ? '-' : '') + money(Math.abs(raw), 2);
                     const pctValue = Number(x[o.pctKey]);
                     const pct = x[o.pctKey] == null || !isFinite(pctValue) ? '—' : pctValue.toFixed(2) + '%';
-                    return `${p.marker}${undName(x.underlyingCode)}<br/>${o.label} ${amount}<br/>占比 ${pct}`;
+                    return `${p.marker}${nameOf(x)}<br/>${o.label} ${amount}<br/>占比 ${pct}`;
                 }
             }),
             series: [{
@@ -585,6 +587,13 @@
 
     function renderContribution(el, rows) {
         renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏'});
+    }
+
+    function renderReasonContribution(el, rows) {
+        renderSharePie(el, rows, {
+            valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏',
+            nameOf: x => (x && (x.reasonDesc || x.reasonCode)) || '—'
+        });
     }
 
     function renderBuyAllocation(el, rows) {
@@ -692,7 +701,7 @@
         api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel, allocationModeLabel,
         initTheme, setTheme, currentTheme, chartTheme, sharePalette,
         renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons,
-        renderContribution, renderBuyAllocation,
+        renderContribution, renderReasonContribution, renderBuyAllocation,
         renderPager, csvDownload, toast
     };
 

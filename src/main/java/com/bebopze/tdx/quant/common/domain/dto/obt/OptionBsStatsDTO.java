@@ -32,6 +32,9 @@ public class OptionBsStatsDTO {
     @Schema(description = "卖出原因统计")
     private List<OptionBsSellReasonDTO> sellReasons = new ArrayList<>();
 
+    @Schema(description = "卖出原因收益贡献：按每笔卖出实际原因归属已实现盈亏")
+    private List<OptionBsSellReasonContributionDTO> sellReasonContribution = new ArrayList<>();
+
     @Schema(description = "标的收益贡献")
     private List<OptionBsContributionDTO> contribution = new ArrayList<>();
 
