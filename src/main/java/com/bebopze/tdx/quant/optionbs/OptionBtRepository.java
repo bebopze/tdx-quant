@@ -373,13 +373,19 @@ public class OptionBtRepository {
      * 阶段区间标的盈亏贡献（与阶段权益收益一致）：
      * 区间卖出已实现盈亏 + 期末未实现 - 期初未实现 - 区间买入费用。
      *
-     * <p>仅 from/to 均存在且 from <= to 时有效；全区间视图仍使用“已实现盈亏” contribution。</p>
+     * <p>from/to 均存在：计算阶段区间；from/to 均为空：计算全区间累计盈亏（期初未实现为 0）。</p>
      */
     public List<OptionBsPeriodContributionDTO> periodContribution(long id, String from, String to) {
         LocalDate start = parseDate(from);
         LocalDate end = parseDate(to);
-        if (start == null || end == null || end.isBefore(start)) return new ArrayList<>();
-        Map<String, Double> uFrom = toUnrealizedMap(positionMapper.sumUnrealizedByUnderlying(id, start));
+        if (start == null && end == null) {
+            end = positionMapper.maxTradeDate(id);
+            if (end == null) return new ArrayList<>();
+        } else if (start == null || end == null || end.isBefore(start)) {
+            return new ArrayList<>();
+        }
+        Map<String, Double> uFrom = start == null ? new LinkedHashMap<>()
+                : toUnrealizedMap(positionMapper.sumUnrealizedByUnderlying(id, start));
         Map<String, Double> uTo = toUnrealizedMap(positionMapper.sumUnrealizedByUnderlying(id, end));
         return OptionBtPeriodContribution.calculate(tradeMapper.listAllByTaskId(id), start, end, uFrom, uTo);
     }

@@ -866,7 +866,7 @@
             <div class="stats-grid even">
                 <div class="card">
                     <div class="card-head"><h3>标的收益贡献</h3><span class="hint" id="contribHint"
-                                                                      title="收益贡献占比 = 标的已实现盈亏 / 全部标的已实现盈亏合计">已实现盈亏 · 贡献占比</span>
+                                                                      title="累计盈亏 = 全部卖出已实现盈亏 + 期末未实现盈亏 - 全部买入费用；贡献占比 = 标的累计盈亏 / 全部标的累计盈亏合计">累计盈亏 · 贡献占比</span>
                     </div>
                     <div class="share-body">
                         <div id="contribChart" class="chart-sm"></div>
@@ -1075,7 +1075,7 @@
         </div>
     </main>
 </div>
-<script src="assets/common.js?v=20270102-period-contrib"></script>
+<script src="assets/common.js?v=20270102-unified-contrib"></script>
 <script src="assets/contract-bs.js?v=af6a41695c4a"></script>
 <script>
     (function () {
@@ -1721,17 +1721,16 @@
         function renderShareModules(view) {
             view = view || {};
             const isPhase = !!view.__phase;
-            const contribution = (isPhase ? view.periodContribution : view.contribution) || [];
-            const contributionLabel = isPhase ? '阶段盈亏' : '已实现盈亏';
+            const contribution = view.periodContribution || [];
+            const contributionLabel = isPhase ? '阶段盈亏' : '累计盈亏';
             const contribHint = $('#contribHint');
             if (contribHint) {
                 contribHint.textContent = contributionLabel + ' · 贡献占比';
                 contribHint.title = isPhase
                     ? '阶段盈亏 = 区间卖出已实现盈亏 + 期末未实现盈亏 - 期初未实现盈亏 - 区间买入费用；与阶段权益收益率口径一致，起始日当天的盈亏已计入期初权益。'
-                    : '收益贡献占比 = 标的已实现盈亏 / 全部标的已实现盈亏合计';
+                    : '累计盈亏 = 全部卖出已实现盈亏 + 期末未实现盈亏 - 全部买入费用；与全区间总收益口径一致。贡献占比 = 标的累计盈亏 / 全部标的累计盈亏合计。';
             }
-            if (isPhase) O.renderPeriodContribution($('#contribChart'), contribution);
-            else O.renderContribution($('#contribChart'), contribution);
+            O.renderPeriodContribution($('#contribChart'), contribution, contributionLabel);
             renderShareRows($('#contribList'), contribution, 'pnl', 'contributionPct', contributionLabel, true);
 
             const buyAllocation = view.buyAllocation || [];

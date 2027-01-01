@@ -589,8 +589,8 @@
         renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏'});
     }
 
-    function renderPeriodContribution(el, rows) {
-        renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '阶段盈亏'});
+    function renderPeriodContribution(el, rows, label) {
+        renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: label || '阶段盈亏'});
     }
 
     function renderReasonContribution(el, rows) {
