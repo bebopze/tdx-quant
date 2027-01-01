@@ -2430,8 +2430,9 @@
         }
 
         function addDays(dateStr, days) {
-            const d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00');
-            d.setDate(d.getDate() + days);
+            // 这里处理的是“纯日期”，必须全程用 UTC，避免本地时间 toISOString() 转成 UTC 后再减一天。
+            const d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00Z');
+            d.setUTCDate(d.getUTCDate() + days);
             return d.toISOString().slice(0, 10);
         }
 
