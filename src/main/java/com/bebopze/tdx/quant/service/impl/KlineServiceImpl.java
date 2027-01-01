@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.service.impl;
 
 import com.alibaba.fastjson2.JSON;
+import com.bebopze.tdx.quant.client.TdxTqAPI;
 import com.bebopze.tdx.quant.client.TdxTqKlineAPI;
 import com.bebopze.tdx.quant.common.config.anno.DistributedLock;
 import com.bebopze.tdx.quant.common.config.anno.TotalTime;
@@ -94,6 +95,14 @@ public class KlineServiceImpl implements KlineService {
     @DistributedLock(value = 7200, autoRenew = true, renewInterval = 60, keyPrefix = OPTION_KLINE_WRITE__LOCK_KEY)
     @Override
     public void refreshKlineAll(UpdateTypeEnum updateTypeEnum) {
+
+
+        // 检查 通达信 TQ 服务 是否正常
+        checkTqServiceHealth();
+
+
+        // -------------------------------------------------------------------------------------------------------------
+
 
         // 行情-板块
         Future<?> task1 = klineExecutor.submit(() -> fillBlockKlineAll(updateTypeEnum));
@@ -195,6 +204,10 @@ public class KlineServiceImpl implements KlineService {
 
 
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // 检查 通达信 TQ 服务 是否正常
+        checkTqServiceHealth();
 
 
         // del ALL   ->   kline_ext_data
@@ -507,8 +520,6 @@ public class KlineServiceImpl implements KlineService {
     @TotalTime
     @Override
     public void fillOptionUnderlyingKlineAll() {
-
-
         long[] start = {System.currentTimeMillis()};
 
         AtomicInteger count = new AtomicInteger(0);
@@ -517,6 +528,10 @@ public class KlineServiceImpl implements KlineService {
 
 
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // 检查 通达信 TQ 服务 是否正常
+        checkTqServiceHealth();
 
 
         // del ALL   ->   kline_ext_data
@@ -778,6 +793,10 @@ public class KlineServiceImpl implements KlineService {
 
 
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // 检查 通达信 TQ 服务 是否正常
+        checkTqServiceHealth();
 
 
         // del ALL   ->   ext_data（❌ 期权 -> 严禁 删除 历史kline   =>   [过期合约] -> 通达信 无历史kline数据 ）
@@ -1173,6 +1192,10 @@ public class KlineServiceImpl implements KlineService {
 
 
         // -------------------------------------------------------------------------------------------------------------
+
+
+        // 检查 通达信 TQ 服务 是否正常
+        checkTqServiceHealth();
 
 
         // del ALL   ->   kline_ext_data
@@ -1929,5 +1952,12 @@ public class KlineServiceImpl implements KlineService {
     private void errInfoList(Map<String, List<String>> code_errInfoList__Map, String code, String errInfo) {
         code_errInfoList__Map.computeIfAbsent(code, k -> Lists.newArrayList()).add(errInfo);
     }
+
+
+    private void checkTqServiceHealth() {
+        // 检查 通达信 TQ 服务 是否正常
+        TdxTqAPI.checkTqServiceHealth();
+    }
+
 
 }

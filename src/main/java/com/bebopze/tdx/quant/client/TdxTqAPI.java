@@ -3,6 +3,7 @@ package com.bebopze.tdx.quant.client;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.bebopze.tdx.quant.common.config.BizException;
 import com.bebopze.tdx.quant.common.constant.StockTypeEnum;
 import com.bebopze.tdx.quant.common.constant.tq.DividendTypeEnum;
 import com.bebopze.tdx.quant.common.constant.tq.GetStockListEnum;
@@ -36,6 +37,32 @@ import static com.bebopze.tdx.quant.parser.tdxdata.LdayParser.KLINE_START_DATE;
  */
 @Slf4j
 public class TdxTqAPI {
+
+
+    /**
+     * 检查 通达信 TQ 服务 是否正常
+     */
+    public static void checkTqServiceHealth() {
+
+
+        String code = "880515";
+        LocalDate now = LocalDate.now();
+
+
+        try {
+
+            List<KlineDTO> tq_klineDTOList = TdxTqAPI.get_market_data(code,
+                                                                      PeriodEnum.DAY,
+                                                                      now.minusYears(1),
+                                                                      now,
+                                                                      DividendTypeEnum.FRONT);
+
+
+        } catch (Exception e) {
+
+            throw new BizException("通达信 TQ 服务异常     >>>     " + e.getMessage());
+        }
+    }
 
 
     // -------------------------------------------- 分类/板块成份股 ------------------------------------------------------

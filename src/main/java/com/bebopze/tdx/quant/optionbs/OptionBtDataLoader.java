@@ -88,6 +88,18 @@ public class OptionBtDataLoader {
             }
         }
 
+        // 数据源缺失时必须失败，不能把“行情为空、0 交易”保存成一个成功的 0% 收益任务。
+        // 尤其是盘后刷新期间 base_option_underlying.kline_his 为空时，应让用户看到明确的数据错误。
+        if (data.underlyings.isEmpty() || data.calendar.isEmpty() || data.contracts.isEmpty()) {
+            throw new IllegalStateException(
+                    "回测输入数据不完整，任务已终止（不会保存 0 收益成功结果）：underlyings=" + data.underlyings.size()
+                            + "，策略剩余标的=" + p.getUnderlyingCodes().size()
+                            + "，contracts=" + data.contracts.values().stream().mapToInt(List::size).sum()
+                            + "，calendar=" + data.calendar.size()
+                            + "，signals=" + data.statusByDate.size()
+                            + "。请检查 base_option_underlying 的标的 K 线、base_option 的期权行情，以及所选策略标的/区间。");
+        }
+
         log.info("OptionBsDataLoader - 完成 underlyings={} contracts={} calendar={} signals={}",
                  data.underlyings.size(),
                  data.contracts.values().stream().mapToInt(List::size).sum(),
