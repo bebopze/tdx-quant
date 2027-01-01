@@ -107,6 +107,7 @@
 
         WHERE task_id = #{taskId}
         AND trade_type = 1
+        AND reason_code != 'ROLL_BUY'
 
         <if test="startDate != null">
             <![CDATA[ AND trade_date >= #{startDate} ]]>

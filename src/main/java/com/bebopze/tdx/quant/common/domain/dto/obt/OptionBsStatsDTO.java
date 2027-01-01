@@ -38,7 +38,7 @@ public class OptionBsStatsDTO {
     @Schema(description = "标的收益贡献")
     private List<OptionBsContributionDTO> contribution = new ArrayList<>();
 
-    @Schema(description = "标的买入金额及占比")
+    @Schema(description = "标的买入金额及占比（仅新开仓/加仓，不含换月建仓）")
     private List<OptionBsBuyAllocationDTO> buyAllocation = new ArrayList<>();
 
     @Schema(description = "信号事件")
