@@ -38,6 +38,9 @@ public class OptionBsStatsDTO {
     @Schema(description = "标的收益贡献")
     private List<OptionBsContributionDTO> contribution = new ArrayList<>();
 
+    @Schema(description = "阶段区间标的盈亏贡献（仅 from/to 区间统计返回；含期初持仓市值变动、期末浮盈和买入费用）")
+    private List<OptionBsPeriodContributionDTO> periodContribution = new ArrayList<>();
+
     @Schema(description = "标的买入金额及占比（仅新开仓/加仓，不含换月建仓）")
     private List<OptionBsBuyAllocationDTO> buyAllocation = new ArrayList<>();
 

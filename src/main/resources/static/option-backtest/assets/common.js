@@ -589,6 +589,10 @@
         renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏'});
     }
 
+    function renderPeriodContribution(el, rows) {
+        renderSharePie(el, rows, {valueKey: 'pnl', pctKey: 'contributionPct', label: '阶段盈亏'});
+    }
+
     function renderReasonContribution(el, rows) {
         renderSharePie(el, rows, {
             valueKey: 'pnl', pctKey: 'contributionPct', label: '已实现盈亏',
@@ -701,7 +705,7 @@
         api, apiUrl, qs, num, money, pct, cls, statusHtml, undName, monthModeLabel, allocationModeLabel,
         initTheme, setTheme, currentTheme, chartTheme, sharePalette,
         renderEquity, renderDrawdown, renderDaily, renderMonthly, renderHeatmap, renderSellReasons,
-        renderContribution, renderReasonContribution, renderBuyAllocation,
+        renderContribution, renderPeriodContribution, renderReasonContribution, renderBuyAllocation,
         renderPager, csvDownload, toast
     };
 

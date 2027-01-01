@@ -72,6 +72,19 @@
     </select>
 
 
+    <select id="sumUnrealizedByUnderlying" resultType="com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnrealizedByUnderlyingDTO">
+        SELECT underlying_code                  AS underlyingCode,
+               SUM(COALESCE(unrealized_pnl, 0)) AS unrealizedPnl
+
+        FROM obt_daily_position
+
+        WHERE task_id = #{taskId}
+          AND trade_date = #{tradeDate}
+
+        GROUP BY underlying_code
+    </select>
+
+
     <select id="listAllByTaskId" resultType="com.bebopze.tdx.quant.dal.entity.ObtDailyPositionDO">
         SELECT *
 

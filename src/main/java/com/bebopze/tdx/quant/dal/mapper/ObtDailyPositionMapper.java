@@ -1,6 +1,7 @@
 package com.bebopze.tdx.quant.dal.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnrealizedByUnderlyingDTO;
 import com.bebopze.tdx.quant.dal.entity.ObtDailyPositionDO;
 import org.apache.ibatis.annotations.Param;
 
@@ -38,6 +39,10 @@ public interface ObtDailyPositionMapper extends BaseMapper<ObtDailyPositionDO> {
 
 
     List<LocalDate> listTradeDates(@Param("taskId") Long taskId);
+
+
+    List<OptionBsUnrealizedByUnderlyingDTO> sumUnrealizedByUnderlying(@Param("taskId") Long taskId,
+                                                                      @Param("tradeDate") LocalDate tradeDate);
 
 
     List<ObtDailyPositionDO> listAllByTaskId(@Param("taskId") Long taskId);

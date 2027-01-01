@@ -97,9 +97,9 @@ mysql --version
 
 ```sql
 CREATE
-DATABASE IF NOT EXISTS tdx
-  DEFAULT CHARACTER SET utf8mb4
-  COLLATE utf8mb4_general_ci;
+    DATABASE IF NOT EXISTS tdx
+    DEFAULT CHARACTER SET utf8mb4
+    COLLATE utf8mb4_general_ci;
 ```
 
 ```bash
@@ -190,7 +190,7 @@ mvn spring-boot:run \
 | 回测任务    | <http://localhost:7001/backtest/backtest-list.html> |
 | 主线板块    | <http://localhost:7001/topblock/topblock.html>      |
 | 定时任务    | <http://localhost:7001/task/task.html>              |
-| 股票 K 线  | <http://localhost:7001/stock/stock-kline.html>      |
+| 股票 K 线  | <http://localhost:7001/kline/kline.html>            |
 
 页面由 Spring Boot 直接提供静态资源。重新打包并重启服务后，如果浏览器仍显示旧页面，请执行强制刷新：
 

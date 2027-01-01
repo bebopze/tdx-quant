@@ -8,6 +8,8 @@ import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPeriodContributionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnrealizedByUnderlyingDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
@@ -22,7 +24,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -363,6 +367,31 @@ public class OptionBtRepository {
 
     public List<OptionBsContributionDTO> contribution(long id, String from, String to) {
         return closeMapper.listContribution(id, parseDate(from), parseDate(to));
+    }
+
+    /**
+     * 阶段区间标的盈亏贡献（与阶段权益收益一致）：
+     * 区间卖出已实现盈亏 + 期末未实现 - 期初未实现 - 区间买入费用。
+     *
+     * <p>仅 from/to 均存在且 from <= to 时有效；全区间视图仍使用“已实现盈亏” contribution。</p>
+     */
+    public List<OptionBsPeriodContributionDTO> periodContribution(long id, String from, String to) {
+        LocalDate start = parseDate(from);
+        LocalDate end = parseDate(to);
+        if (start == null || end == null || end.isBefore(start)) return new ArrayList<>();
+        Map<String, Double> uFrom = toUnrealizedMap(positionMapper.sumUnrealizedByUnderlying(id, start));
+        Map<String, Double> uTo = toUnrealizedMap(positionMapper.sumUnrealizedByUnderlying(id, end));
+        return OptionBtPeriodContribution.calculate(tradeMapper.listAllByTaskId(id), start, end, uFrom, uTo);
+    }
+
+    private static Map<String, Double> toUnrealizedMap(List<OptionBsUnrealizedByUnderlyingDTO> rows) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (rows == null) return out;
+        for (OptionBsUnrealizedByUnderlyingDTO row : rows) {
+            if (row == null || row.getUnderlyingCode() == null) continue;
+            out.put(row.getUnderlyingCode(), row.getUnrealizedPnl() == null ? 0 : row.getUnrealizedPnl().doubleValue());
+        }
+        return out;
     }
 
     public List<OptionBsBuyAllocationDTO> buyAllocation(long id) {
