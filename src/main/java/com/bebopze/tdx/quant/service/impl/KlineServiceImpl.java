@@ -210,9 +210,9 @@ public class KlineServiceImpl implements KlineService {
         checkTqServiceHealth();
 
 
-        // del ALL   ->   kline_ext_data
+        // del ALL   ->   kline_ext_data（暂不需要删除 kline，kline更新 = DEL + INSERT）
         if (updateTypeEnum == UpdateTypeEnum.HIS) {
-            baseBlockService.delAllKlineExtData(KlineExtDataEnum.ALL);
+            baseBlockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
         }
 
 
@@ -534,8 +534,8 @@ public class KlineServiceImpl implements KlineService {
         checkTqServiceHealth();
 
 
-        // del ALL   ->   kline_ext_data
-        baseOptionUnderlyingService.delAllKlineExtData(KlineExtDataEnum.ALL);
+        // del ALL   ->   kline_ext_data（暂不需要删除 kline，kline更新 = DEL + INSERT）
+        baseOptionUnderlyingService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
 
 
         // -------------------------------------------------------------------------------------------------------------
@@ -1198,9 +1198,9 @@ public class KlineServiceImpl implements KlineService {
         checkTqServiceHealth();
 
 
-        // del ALL   ->   kline_ext_data
+        // del ALL   ->   kline_ext_data（暂不需要删除 kline，kline更新 = DEL + INSERT）
         if (updateTypeEnum == UpdateTypeEnum.HIS) {
-            baseStockService.delAllKlineExtData(KlineExtDataEnum.ALL);
+            baseStockService.delAllKlineExtData(KlineExtDataEnum.EXT_DATA);
         }
 
 
