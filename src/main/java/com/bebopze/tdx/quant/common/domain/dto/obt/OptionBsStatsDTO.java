@@ -41,6 +41,9 @@ public class OptionBsStatsDTO {
     @Schema(description = "标的盈亏贡献（全区间累计或 from/to 阶段；已实现+未实现变动-买入费用）")
     private List<OptionBsPeriodContributionDTO> periodContribution = new ArrayList<>();
 
+    @Schema(description = "阶段方向盈亏拆分：本轮买入方向 vs 上轮结转方向（仅阶段请求返回）")
+    private OptionBsPhaseDirectionContributionDTO phaseDirectionContribution;
+
     @Schema(description = "标的买入金额及占比（仅新开仓/加仓，不含换月建仓）")
     private List<OptionBsBuyAllocationDTO> buyAllocation = new ArrayList<>();
 

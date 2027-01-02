@@ -9,7 +9,9 @@ import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsSellReasonContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPeriodContributionDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPhaseDirectionContributionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnrealizedByUnderlyingDTO;
+import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnrealizedByDirectionDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsBuyAllocationDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPageDTO;
 import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsPositionPageDTO;
@@ -396,6 +398,48 @@ public class OptionBtRepository {
         for (OptionBsUnrealizedByUnderlyingDTO row : rows) {
             if (row == null || row.getUnderlyingCode() == null) continue;
             out.put(row.getUnderlyingCode(), row.getUnrealizedPnl() == null ? 0 : row.getUnrealizedPnl().doubleValue());
+        }
+        return out;
+    }
+
+    /**
+     * 阶段方向盈亏拆分：本轮方向由阶段起始信号决定（底→认购、顶→认沽），
+     * 反方向为期初已持有的上轮结转仓位。
+     */
+    public OptionBsPhaseDirectionContributionDTO phaseDirectionContribution(long id,
+                                                                            String from,
+                                                                            String to,
+                                                                            String currentDirection,
+                                                                            Double phaseStartEquity,
+                                                                            Double phaseEndEquity) {
+        LocalDate start = parseDate(from);
+        LocalDate end = parseDate(to);
+        if (start == null || end == null || end.isBefore(start) || currentDirection == null) return null;
+        List<OptionBsUnrealizedByDirectionDTO> startRows = positionMapper.sumUnrealizedByDirection(id, start);
+        Map<String, Double> uFrom = toUnrealizedDirectionMap(startRows);
+        Map<String, Double> uTo = toUnrealizedDirectionMap(positionMapper.sumUnrealizedByDirection(id, end));
+        Map<String, Double> marketValueFrom = toMarketValueDirectionMap(startRows);
+        return OptionBtPhaseDirectionContribution.calculate(tradeMapper.listAllByTaskId(id), start, end,
+                                                            currentDirection, uFrom, uTo, marketValueFrom,
+                                                            phaseStartEquity, phaseEndEquity);
+    }
+
+    private static Map<String, Double> toUnrealizedDirectionMap(List<OptionBsUnrealizedByDirectionDTO> rows) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (rows == null) return out;
+        for (OptionBsUnrealizedByDirectionDTO row : rows) {
+            if (row == null || row.getCallPutType() == null) continue;
+            out.put(row.getCallPutType(), row.getUnrealizedPnl() == null ? 0 : row.getUnrealizedPnl().doubleValue());
+        }
+        return out;
+    }
+
+    private static Map<String, Double> toMarketValueDirectionMap(List<OptionBsUnrealizedByDirectionDTO> rows) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (rows == null) return out;
+        for (OptionBsUnrealizedByDirectionDTO row : rows) {
+            if (row == null || row.getCallPutType() == null) continue;
+            out.put(row.getCallPutType(), row.getMarketValue() == null ? 0 : row.getMarketValue().doubleValue());
         }
         return out;
     }

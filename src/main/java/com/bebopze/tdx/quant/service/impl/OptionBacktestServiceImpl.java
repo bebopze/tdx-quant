@@ -23,6 +23,7 @@ import com.bebopze.tdx.quant.common.domain.dto.obt.OptionBsUnderlyingMetaDTO;
 import com.bebopze.tdx.quant.optionbs.*;
 import com.bebopze.tdx.quant.service.OptionBacktestService;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -312,6 +313,27 @@ public class OptionBacktestServiceImpl implements OptionBacktestService {
         result.setSellReasonContribution(repo.sellReasonContribution(id, from, to));
         result.setContribution(repo.contribution(id, from, to));
         result.setPeriodContribution(repo.periodContribution(id, from, to));
+
+        if (StringUtils.isNotBlank(from) && StringUtils.isNotBlank(to)) {
+            String currentDirection = null;
+
+            for (ObtSignalEventDO sig : signals) {
+                if (sig.getSignalDate() == null || !String.valueOf(sig.getSignalDate()).equals(from)) continue;
+                Integer type = sig.getSignalType();
+                if (type != null && type == 1) currentDirection = "CALL";
+                else if (type != null && type == 3) currentDirection = "PUT";
+                break;
+            }
+
+            if (currentDirection != null) {
+                Double phaseStartEquity = equity.isEmpty() || equity.getFirst().getEquity() == null
+                        ? null : equity.getFirst().getEquity().doubleValue();
+                Double phaseEndEquity = equity.isEmpty() || equity.getLast().getEquity() == null
+                        ? null : equity.getLast().getEquity().doubleValue();
+                result.setPhaseDirectionContribution(repo.phaseDirectionContribution(id, from, to, currentDirection, phaseStartEquity, phaseEndEquity));
+            }
+        }
+
         List<OptionBsBuyAllocationDTO> buyAllocation = repo.buyAllocation(id, from, to);
         result.setBuyAllocation(buyAllocation == null ? new ArrayList<>() : buyAllocation);
         result.setSignals(signals);

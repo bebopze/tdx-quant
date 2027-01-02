@@ -12,6 +12,93 @@
             }
         }
 
+        @media (min-width: 1450px) {
+            #kpis.k12, #kpis.k16 {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+            }
+        }
+
+        @media (min-width: 1201px) and (max-width: 1449px) {
+            #kpis.k12, #kpis.k16 {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+            }
+        }
+
+        /* KPI 金额可能很长（如 12 位以上权益/盈亏），保持完整数值但按长度自适应字号，禁止负号后断行。 */
+        .kpi .k-val {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .kpi .k-val.num-m {
+            font-size: 19px;
+            letter-spacing: -.65px;
+        }
+
+        .kpi .k-val.num-l {
+            font-size: 16px;
+            letter-spacing: -.75px;
+        }
+
+        .kpi .k-val.num-xl {
+            font-size: 14px;
+            letter-spacing: -.7px;
+        }
+
+        /* 方向指标（本轮买入 / 上轮结转）：三个指标合并到一张卡片，总金额为主数字，盈亏率/盈亏/占比为紧凑行。 */
+        .kpi .k-tag {
+            display: inline-block;
+            margin-left: 5px;
+            font-size: 9px;
+            font-weight: 400;
+            color: var(--dim);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 0 4px;
+            line-height: 15px;
+            white-space: nowrap;
+        }
+
+        .kpi .k-lines {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-top: 7px;
+        }
+
+        .kpi .k-line {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 10.5px;
+            line-height: 1.45;
+            white-space: nowrap;
+        }
+
+        .kpi .k-line .k-l {
+            flex: none;
+            color: var(--muted);
+        }
+
+        .kpi .k-line .k-r {
+            font-family: var(--mono);
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .kpi .k-line.k-note {
+            font-size: 9.5px;
+            color: var(--dim);
+        }
+
+        .kpi .k-line.k-note .k-r {
+            font-weight: 400;
+            color: var(--dim);
+        }
+
         /* ===== 顶/底周期收益时间线（P5 内嵌联动） ===== */
         .cycle-module {
             margin-bottom: 12px;
@@ -1750,12 +1837,23 @@
         function renderKpi(view) {
             view = view || stats;
             const phase = view && view.__phase;
+            const signedMoney = v => {
+                if (v == null || v === '') return '—';
+                const n = Number(v);
+                if (!Number.isFinite(n)) return '—';
+                return (n < 0 ? '-' : '') + O.money(Math.abs(n), 0);
+            };
+            const valueSizeClass = v => {
+                const len = String(v == null ? '' : v).length;
+                return len >= 21 ? ' num-xl' : (len >= 17 ? ' num-l' : (len >= 13 ? ' num-m' : ''));
+            };
             let items;
             if (phase) {
                 const rows = view.equity || [];
                 const first = rows.length ? Number(rows[0].equity) : 0;
                 const last = rows.length ? Number(rows[rows.length - 1].equity) : 0;
                 const ret = first > 0 ? (last / first - 1) * 100 : 0;
+                const totalPnl = last - first;
                 const days = rows.length;
                 const annualize365 = !!(task.params && task.params.annualize365 !== false);
                 let annual = 0;
@@ -1783,9 +1881,19 @@
                 const calmar = Math.abs(mdd) > 0 ? annual / Math.abs(mdd) : 0;
                 const p = view.phase || {};
                 const rfPct = task.params && task.params.rf != null ? Number(task.params.rf) * 100 : 2;
+                const pd = view.phaseDirectionContribution;
+                const phaseStartEqText = O.money(pd && pd.phaseStartEquity != null ? pd.phaseStartEquity : first);
+                const phaseEndEqText = O.money(pd && pd.phaseEndEquity != null ? pd.phaseEndEquity : last);
+                const totalPnlTip = '阶段总盈亏 = 阶段期末权益 - 阶段期初权益 = 本轮买入方向阶段盈亏 + 上轮结转方向阶段盈亏。'
+                    + `本阶段：${phaseEndEqText} - ${phaseStartEqText} = ${signedMoney(totalPnl)}`
+                    + (pd && pd.currentDirection
+                        ? `；方向拆分：(${signedMoney(pd.currentDirectionPnl)}) + (${signedMoney(pd.carryInPnl)}) = ${signedMoney(pd.phaseTotalPnl)}（两口径因分位四舍五入可能有 0.01~0.02 元尾差）`
+                        : '') + '。';
                 items = [
                     ['阶段期末权益', O.money(last), `${p.start || ''} ~ ${p.end || ''}`, '', '阶段最后一个净值日的账户总权益：现金 + 持仓市值'],
-                    ['阶段收益率', O.pct(ret), '区间权益变化', O.cls(ret), '阶段末权益 / 阶段首个净值日权益 - 1；阶段累计涨跌幅，不是年化收益率'],
+                    ['阶段收益率<span class="k-tag">区间权益变化</span>', O.pct(ret),
+                        `<div class="k-lines"><div class="k-line"><span class="k-l">阶段总盈亏</span><span class="k-r ${O.cls(totalPnl)}">${signedMoney(totalPnl)}</span></div></div>`,
+                        O.cls(ret), '阶段末权益 / 阶段首个净值日权益 - 1；阶段累计涨跌幅，不是年化收益率。' + totalPnlTip],
                     ['阶段年化', O.pct(annual), annualSub, O.cls(annual), annualTip],
                     ['最大回撤（峰→谷）', mdd.toFixed(2) + '%', drawdownDates('前高→后低', r.maxDrawdownPeakDate, r.maxDrawdownTroughDate), O.cls(mdd), '区间内 任一前高 → 其后最低点 的[最大跌幅]；前高 不一定是 区间起点，也不一定是 区间最高点'],
                     ['最大回撤（起点→谷）', startDd, drawdownDates('起点→低点', r.startDrawdownStartDate, r.startDrawdownLowDate), startDdRaw == null ? '' : O.cls(startDdRaw), '区间起点 → 区间最低点的跌幅，仅以区间起点为基准'],
@@ -1795,6 +1903,50 @@
                     ['阶段胜率', Number(r.winRatePct || 0).toFixed(1) + '%', '盈利交易日', '', '阶段内日收益率 > 0 的交易日占比；首个净值日无前收，不计入'],
                     ['阶段交易笔数', O.num(view.tradeCount || 0), '区间成交', '', '阶段区间内的成交流水笔数，买入和卖出分别计一笔；不是开平配对后的交易次数']
                 ];
+                if (pd && pd.currentDirection) {
+                    const share = v => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(2) + '%';
+                    const directionTip = (prefix, label, pnl, realized, unrealized, fee, pct) =>
+                        `${prefix}方向（${label}）阶段盈亏 = 区间卖出已实现盈亏 ${signedMoney(realized)} + 未实现盈亏变动 ${signedMoney(unrealized)} - 区间买入费用 ${O.money(fee)} = ${signedMoney(pnl)}；贡献占比 = 该方向阶段盈亏 / 阶段总盈亏 = ${share(pct)}。`;
+                    const startEquityText = O.money(pd.phaseStartEquity);
+                    /* 三个指标合并为一张卡片：总金额为主数字；盈亏率、方向盈亏、仓位占比、占阶段总盈亏为卡片内紧凑行。 */
+                    const mergedCard = (title, tag, amountText, pnlText, pnlRate, pnl, pct, lineLabel, positionLabel, positionPct, tip) => [
+                        `${title}<span class="k-tag">${tag}</span>`,
+                        amountText,
+                        `<div class="k-lines">`
+                        + `<div class="k-line"><span class="k-l">盈亏率</span><span class="k-r ${O.cls(pnlRate)}">${O.pct(pnlRate)}</span></div>`
+                        + `<div class="k-line"><span class="k-l">${lineLabel}</span><span class="k-r ${O.cls(pnl)}">${pnlText}</span></div>`
+                        + `<div class="k-line"><span class="k-l">${positionLabel}</span><span class="k-r">${share(positionPct)}</span></div>`
+                        + `<div class="k-line k-note"><span class="k-l">占阶段总盈亏</span><span class="k-r">${share(pct)}</span></div>`
+                        + `</div>`,
+                        '',
+                        tip,
+                    ];
+                    items.splice(2, 0,
+                        mergedCard(
+                            `本轮买入 · ${pd.currentDirectionLabel}`, '不含换月建仓',
+                            O.money(pd.currentDirectionBuyAmount), signedMoney(pd.currentDirectionPnl),
+                            pd.currentDirectionPnlRatePct, pd.currentDirectionPnl, pd.currentDirectionContributionPct,
+                            `${pd.currentDirectionLabel}盈亏`,
+                            '本轮买入仓位占比', pd.currentDirectionBuyPositionPct,
+                            '本轮买入总金额 = 阶段内本轮方向买入成交额合计（含起始日买入，不含换月建仓 ROLL_BUY）。'
+                            + '本轮买入盈亏率 = 本轮方向阶段盈亏 / 本轮买入总金额 × 100%；阶段简单累计盈亏率，不是年化收益率。'
+                            + `本轮买入仓位占比 = 本轮买入总金额 / 阶段期初总权益 × 100%；阶段期初总权益取阶段首个净值日收盘总权益（现金 + 持仓市值，${startEquityText}）。`
+                            + directionTip('本轮买入', pd.currentDirectionLabel, pd.currentDirectionPnl,
+                                pd.currentDirectionRealizedPnl, pd.currentDirectionUnrealizedChangePnl,
+                                pd.currentDirectionBuyFee, pd.currentDirectionContributionPct)),
+                        mergedCard(
+                            `上轮结转 · ${pd.carryInDirectionLabel}`, '期初持仓市值',
+                            O.money(pd.carryInStartMarketValue), signedMoney(pd.carryInPnl),
+                            pd.carryInPnlRatePct, pd.carryInPnl, pd.carryInContributionPct,
+                            `${pd.carryInDirectionLabel}盈亏`,
+                            '上轮结转仓位占比', pd.carryInPositionPct,
+                            '上轮结转总金额 = 阶段起始日该结转方向持仓的市值（不是历史原始买入成本），用于衡量本阶段结转风险基数。'
+                            + '上轮结转盈亏率 = 上轮结转方向阶段盈亏 / 阶段期初该方向持仓市值 × 100%。'
+                            + `上轮结转仓位占比 = 上轮结转总金额 / 阶段期初总权益 × 100%；阶段期初总权益取阶段首个净值日收盘总权益（现金 + 持仓市值，${startEquityText}）。`
+                            + directionTip('上轮结转', pd.carryInDirectionLabel, pd.carryInPnl,
+                                pd.carryInRealizedPnl, pd.carryInUnrealizedChangePnl,
+                                pd.carryInBuyFee, pd.carryInContributionPct)));
+                }
             } else {
                 const t = task || {};
                 const r = (view && view.riskMetrics) || (stats && stats.riskMetrics) || {};
@@ -1825,11 +1977,12 @@
                 ];
             }
             const kpiEl = $('#kpis');
-            kpiEl.className = 'kpis' + (items.length >= 9 ? ' k9' : '');
-            kpiEl.innerHTML = items.map(([k, v, sub, c, tip]) => `<div class="kpi"${tip ? ` title="${esc(tip)}"` : ''}><div class="k-label">${k}</div><div class="k-val ${c}">${v}</div><div class="k-sub">${sub}</div></div>`).join('');
+            kpiEl.className = 'kpis' + (items.length >= 16 ? ' k16' : (items.length >= 12 ? ' k12' : (items.length >= 9 ? ' k9' : '')));
+            kpiEl.innerHTML = items.map(([k, v, sub, c, tip]) => `<div class="kpi"${tip ? ` title="${esc(tip)}"` : ''}><div class="k-label">${k}</div><div class="k-val ${c}${valueSizeClass(v)}" title="${esc(String(v == null ? '' : v))}">${v}</div><div class="k-sub">${sub}</div></div>`).join('');
         }
 
         function renderRisk(view) {
+            view = view || stats || {};
             const phase = view && view.__phase;
             const r = (view && view.riskMetrics) || stats.riskMetrics || {};
             const calmar = phase && Math.abs(Number(r.maxDrawdownPct) || 0) > 0
@@ -1853,6 +2006,52 @@
                 ['平均持仓', Number(r.avgHoldDays || 0).toFixed(1) + ' 天', '', '已清仓合约的平均持有天数（按清仓记录的 hold_days 统计）'],
                 ['信号次数', O.num(r.signals), '', '所选区间内命中的中期顶 / 底信号事件数（按信号日期统计）']
             ];
+            const signedMoney = v => {
+                if (v == null || v === '') return '—';
+                const n = Number(v);
+                if (!Number.isFinite(n)) return '—';
+                return (n < 0 ? '-' : '') + O.money(Math.abs(n));
+            };
+            const share = v => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(2) + '%';
+            const missing = [];
+            const eqRows = (view && view.equity) || [];
+            if (phase) {
+                const firstEq = eqRows.length ? Number(eqRows[0].equity) || 0 : 0;
+                const lastEq = eqRows.length ? Number(eqRows[eqRows.length - 1].equity) || 0 : 0;
+                const periodReturn = firstEq > 0 ? (lastEq / firstEq - 1) * 100 : 0;
+                const annual = Number(view.__phaseAnnualPct || 0);
+                missing.push(
+                    ['阶段期末权益', O.money(lastEq), '', '阶段最后一个净值日的账户总权益：现金 + 持仓市值'],
+                    ['阶段收益率', O.pct(periodReturn), O.cls(periodReturn), '阶段末权益 / 阶段首个净值日权益 - 1；区间权益变化'],
+                    ['阶段总盈亏', signedMoney(lastEq - firstEq), O.cls(lastEq - firstEq), `阶段总盈亏 = 阶段期末权益 - 阶段期初权益 = 本轮买入方向阶段盈亏 + 上轮结转方向阶段盈亏；本阶段 ${O.money(lastEq)} - ${O.money(firstEq)} = ${signedMoney(lastEq - firstEq)}（与方向拆分合计可能有 0.01~0.02 元分位舍入尾差）`],
+                    ['阶段年化', O.pct(annual), O.cls(annual), '按阶段起止自然日折算的年化收益率（365 自然日口径）'],
+                    ['阶段交易笔数', O.num(view.tradeCount || 0), '', '阶段区间内的成交流水笔数，买入和卖出分别计一笔']
+                );
+                const pd = view.phaseDirectionContribution;
+                if (pd && pd.currentDirection) {
+                    missing.push(
+                        ['本轮买入总金额', O.money(pd.currentDirectionBuyAmount), '', '本轮方向买入成交额合计，含起始日买入，不含换月建仓 ROLL_BUY'],
+                        ['本轮买入盈亏率', O.pct(pd.currentDirectionPnlRatePct), O.cls(pd.currentDirectionPnlRatePct), '本轮方向阶段盈亏 / 本轮买入总金额 × 100%；阶段简单累计收益率，不是年化收益率'],
+                        ['本轮买入仓位占比', share(pd.currentDirectionBuyPositionPct), '', `本轮买入总金额 / 阶段期初总权益 × 100%；阶段期初总权益 = 阶段首个净值日收盘总权益（现金 + 持仓市值），${O.money(pd.phaseStartEquity)}`],
+                        [`本轮买入·${pd.currentDirectionLabel}盈亏`, signedMoney(pd.currentDirectionPnl), O.cls(pd.currentDirectionPnl), '本轮方向阶段盈亏 = 区间卖出已实现盈亏 + 未实现盈亏变动 - 区间买入费用'],
+                        [`本轮买入·${pd.currentDirectionLabel}盈亏占比`, share(pd.currentDirectionContributionPct), '', '本轮方向阶段盈亏 / 阶段总盈亏 × 100%'],
+                        ['上轮结转总金额', O.money(pd.carryInStartMarketValue), '', '阶段期初上轮结转方向持仓的市值，不是历史原始成本'],
+                        ['上轮结转盈亏率', O.pct(pd.carryInPnlRatePct), O.cls(pd.carryInPnlRatePct), '上轮结转方向阶段盈亏 / 阶段期初该方向持仓市值 × 100%'],
+                        ['上轮结转仓位占比', share(pd.carryInPositionPct), '', `上轮结转总金额 / 阶段期初总权益 × 100%；阶段期初总权益 = 阶段首个净值日收盘总权益（现金 + 持仓市值），${O.money(pd.phaseStartEquity)}`],
+                        [`上轮结转·${pd.carryInDirectionLabel}盈亏`, signedMoney(pd.carryInPnl), O.cls(pd.carryInPnl), '上轮结转方向阶段盈亏 = 区间卖出已实现盈亏 + 未实现盈亏变动 - 区间买入费用'],
+                        [`上轮结转·${pd.carryInDirectionLabel}盈亏占比`, share(pd.carryInContributionPct), '', '上轮结转方向阶段盈亏 / 阶段总盈亏 × 100%']
+                    );
+                }
+            } else {
+                const t = task || {};
+                missing.push(
+                    ['期末权益', O.money(t.finalEquity), '', '回测最后一个净值日的账户总权益：现金 + 持仓市值'],
+                    ['总收益率', O.pct(t.totalReturnPct), O.cls(t.totalReturnPct), '期末权益 / 初始本金 - 1，整个回测区间的累计收益率'],
+                    ['年化收益率', O.pct(t.annualReturnPct), O.cls(t.annualReturnPct), '按实际数据起止自然日/交易日折算的年化收益率'],
+                    ['交易笔数', O.num(t.totalTrades), '', '回测区间内的成交流水笔数，买入和卖出分别计一笔']
+                );
+            }
+            items.unshift(...missing);
             $('#riskList').innerHTML = items.map(([k, v, c, tip]) => `<div class="risk-row"${tip ? ` title="${esc(tip)}"` : ''}><span class="n">${k}</span><span class="v ${c}">${v}</span></div>`).join('');
         }
 

@@ -129,7 +129,8 @@ public final class OptionBtSellReasonPnl {
                     ? "UNKNOWN" : t.getReasonCode();
             String reasonDesc = t.getReasonDesc() == null || t.getReasonDesc().isBlank()
                     ? reasonCode : t.getReasonDesc();
-            sells.add(new SellPnl(t.getTradeDate(), t.getUnderlyingCode(), reasonCode, reasonDesc, realizedPnl, soldQty));
+            sells.add(new SellPnl(t.getTradeDate(), t.getUnderlyingCode(), t.getCallPutType(),
+                                  reasonCode, reasonDesc, realizedPnl, soldQty));
         }
         return sells;
     }
@@ -183,8 +184,9 @@ public final class OptionBtSellReasonPnl {
     /**
      * 一笔卖出流水的已实现盈亏（已扣卖出费用）
      */
-    record SellPnl(LocalDate tradeDate, String underlyingCode, String reasonCode, String reasonDesc,
-                   double pnl, long qty) {
+    record SellPnl(LocalDate tradeDate, String underlyingCode, String callPutType,
+                   String reasonCode, String reasonDesc, double pnl, long qty) {
     }
+
 
 }
